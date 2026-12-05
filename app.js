@@ -12,8 +12,8 @@
   const STORAGE_KEYS = {
     SESSION_TOKEN: "phys_alevel_session_token_v1",
     SESSION_EMAIL: "phys_alevel_session_email_v1",
-    GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v1",
-    CLIENT_ID_OVERRIDE: "phys_alevel_client_id_override_v1",
+    GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v2",
+    CLIENT_ID_OVERRIDE: "phys_alevel_client_id_override_v2",
     EXAM_PREFIX: "phys_alevel_attempt_cache_",
   };
 
@@ -58,9 +58,19 @@
 
   function ingestUrlQueryOverrides() {
     try {
+      localStorage.removeItem("phys_alevel_gas_url_override_v1");
       const params = new URLSearchParams(window.location.search);
       const apiParam = params.get("api");
       const cidParam = params.get("cid");
+      const showSetup = params.get("setup") === "1";
+      const cfg = window.APP_CONFIG || {};
+
+      // ซ่อนปุ่มตั้งค่าระบบจากหน้าจอนักเรียนทั่วไปเมื่อผูก GAS_WEB_APP_URL ถาวรแล้ว (ครูเปิดได้ด้วย ?setup=1)
+      const setupBtn = document.getElementById("btn-open-setup");
+      if (setupBtn && cfg.GAS_WEB_APP_URL && !showSetup) {
+        setupBtn.classList.add("hidden");
+      }
+
       let updated = false;
       if (apiParam && apiParam.startsWith("https://script.google.com/")) {
         localStorage.setItem(STORAGE_KEYS.GAS_URL_OVERRIDE, apiParam.trim());

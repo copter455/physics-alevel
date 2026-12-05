@@ -3,8 +3,8 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  // วางลิงก์ Web App URL (/exec) จาก Google Apps Script ที่นี่เมื่อ Deploy เสร็จ
-  GAS_WEB_APP_URL: "",
+  // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
+  GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
 
   // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
   GOOGLE_CLIENT_ID: "",
