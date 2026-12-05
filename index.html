@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ระบบสุ่มข้อสอบฟิสิกส์ วิชาสามัญ &amp; A-Level | ฝึกทำข้อสอบเสมือนจริง 90 นาที</title>
+  <meta name="description" content="ระบบฝึกทำข้อสอบฟิสิกส์ วิชาสามัญ และ A-Level ออนไลน์ สุ่มครบ 20 บทตาม Blueprint ทปอ. จับเวลา 90 นาที พร้อมวิเคราะห์จุดอ่อนรายบทและเฉลยละเอียด" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX Math Typesetting -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Google Identity Services (Sign in with Google) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ====================================================================
+       GLOBAL SITE HEADER (แสดงเฉพาะหน้าเข้าสู่ระบบ / แดชบอร์ด / ใบตรวจ)
+       ==================================================================== -->
+  <header id="site-header" class="site-header">
+    <div class="site-header-inner">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">Φ</div>
+        <div class="brand-titles">
+          <p class="brand-title">ระบบสุ่มข้อสอบฟิสิกส์ A-Level &amp; วิชาสามัญ</p>
+          <p class="brand-subtitle">มาตรฐานโครงสร้าง ทปอ. 20 บทเรียน • 30 ข้อ • 90 นาที</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-open-setup" type="button" class="btn btn-ghost btn-sm" title="ตั้งค่าเชื่อมต่อหลังบ้านสำหรับครู">
+          ตั้งค่าระบบ (ครู)
+        </button>
+        <button id="btn-edit-profile" type="button" class="btn btn-secondary btn-sm hidden">
+          ข้อมูลส่วนตัว
+        </button>
+        <button id="btn-logout" type="button" class="btn btn-ghost btn-sm hidden">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       VIEW 1: AUTH / LANDING SCREEN
+       ==================================================================== -->
+  <main id="view-auth" class="container">
+    <div class="auth-layout">
+      <section class="hero-panel" aria-labelledby="landing-main-heading">
+        <span class="hero-kicker">คลังข้อสอบจริง วิชาสามัญ &amp; A-Level ฟิสิกส์</span>
+        <h1 id="landing-main-heading" class="hero-heading">
+          ฝึกทำข้อสอบฟิสิกส์เสมือนจริง จับเวลา 90 นาที พร้อมวิเคราะห์ความแม่นยำครบ 20 บท
+        </h1>
+        <p class="hero-lead">
+          ระบบสุ่มข้อสอบอัจฉริยะที่คัดเลือกโจทย์ตามสัดส่วน Blueprint ทปอ. โดยดึงข้อที่คุณยังไม่เคยทำขึ้นมาให้ฝึกก่อนเสมอ รองรับการเปิดใช้งานเต็มจอบน Safari (iPad / iPhone) และคอมพิวเตอร์ทุกระบบ
+        </p>
+
+        <div class="spec-list">
+          <div class="spec-item">
+            <p class="spec-item-title">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (25 ข้อ)</p>
+            <p class="spec-item-desc">ข้อละ 3 คะแนน รวม 75 คะแนน สมการและรูปประกอบคมชัดทุกขนาดหน้าจอ</p>
+          </div>
+          <div class="spec-item">
+            <p class="spec-item-title">ตอนที่ 2 : อัตนัยเติมคำตอบ (5 ข้อ)</p>
+            <p class="spec-item-desc">ข้อละ 5 คะแนน รวม 25 คะแนน ระบบกรอกตัวเลข <code>_ _ _ _ . _ _</code> มาตรฐานห้องสอบจริง</p>
+          </div>
+          <div class="spec-item">
+            <p class="spec-item-title">ป้องกันเน็ตหลุด &amp; ปิดแท็บเผลอ</p>
+            <p class="spec-item-desc">บันทึกคำตอบชั่วคราวอัตโนมัติ เปิดกลับเข้ามาทำต่อได้ภายในเวลาที่เหลือจริง</p>
+          </div>
+          <div class="spec-item">
+            <p class="spec-item-title">ตรวจทันทีพร้อมภาพวิธีทำเฉลย</p>
+            <p class="spec-item-desc">สรุปคะแนนรายบทและแสดงภาพวิธีทำละเอียดรายข้อทันทีหลังส่งกระดาษคำตอบ</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="login-card" aria-label="เข้าสู่ระบบสำหรับนักเรียน">
+        <h2>เข้าสู่ระบบนักเรียน</h2>
+        <p>ใช้อีเมล Gmail เพื่อบันทึกประวัติการสอบและสถิติความแม่นยำรายบทของคุณอย่างถาวร</p>
+
+        <!-- แจ้งเตือนกรณีครูยังไม่ได้วางลิงก์ GAS Web App URL -->
+        <div id="unconfigured-banner" class="setup-notice hidden">
+          <strong>สำหรับคุณครู (เชื่อมต่อระบบครั้งแรก):</strong><br />
+          ขณะนี้หน้าเว็บบน GitHub Pages พร้อมใช้งานแล้ว กรุณากดปุ่ม <strong>“ตั้งค่าระบบ (ครู)”</strong> มุมขวาบนเพื่อวางลิงก์ Google Apps Script Web App URL หรือกดปุ่มด้านล่างเพื่อทดสอบหน้าจอทำข้อสอบบน Safari ได้ทันที
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="btn-launch-ui-demo" type="button" class="btn btn-primary btn-sm">
+              เปิดโหมดจำลองหน้าจอสอบบน Safari
+            </button>
+            <button id="btn-open-setup-inline" type="button" class="btn btn-secondary btn-sm">
+              วางลิงก์เชื่อมต่อ Google Sheets
+            </button>
+          </div>
+        </div>
+
+        <!-- ปุ่ม Sign in with Google ทางการ -->
+        <div id="google-signin-section" class="google-btn-wrap">
+          <div id="google-signin-button"></div>
+        </div>
+
+        <!-- โหมดเข้าสู่ระบบด้วย Gmail สำหรับทดสอบ (แสดงเฉพาะเมื่อยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID แต่ต่อ GAS แล้ว) -->
+        <div id="preview-email-login-box" class="hidden">
+          <div class="divider-text">เข้าสู่ระบบด้วยบัญชี Gmail</div>
+          <form id="form-preview-login" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label for="input-preview-email" class="form-label">อีเมล Gmail ของผู้เข้าสอบ</label>
+              <input
+                id="input-preview-email"
+                type="email"
+                class="form-input"
+                placeholder="student@gmail.com"
+                required
+                autocomplete="email"
+              />
+            </div>
+            <button id="btn-preview-login-submit" type="submit" class="btn btn-primary btn-lg">
+              เข้าสู่ระบบด้วย Gmail
+            </button>
+          </form>
+        </div>
+
+        <p id="auth-status-msg" style="margin-top: 14px; margin-bottom: 0; font-size: 13.5px; color: var(--ink-muted);"></p>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ====================================================================
+       VIEW 2: STUDENT PORTAL DASHBOARD
+       ==================================================================== -->
+  <main id="view-portal" class="container hidden">
+    <section class="portal-top-bar" aria-label="ข้อมูลผู้เข้าสอบ">
+      <div class="student-meta">
+        <h1 id="portal-student-name">สวัสดีผู้เข้าสอบ</h1>
+        <p id="portal-student-detail">—</p>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-pill">
+          <span class="stat-pill-label">จำนวนครั้งที่สอบ</span>
+          <span id="stat-total-attempts" class="stat-pill-val">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-label">คะแนนสูงสุด</span>
+          <span id="stat-highest-score" class="stat-pill-val">0/100</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-label">คะแนนเฉลี่ย</span>
+          <span id="stat-average-score" class="stat-pill-val">0.0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- แบนเนอร์กู้คืนข้อสอบที่ทำค้างไว้ -->
+    <section id="active-attempt-banner" class="resume-banner hidden" aria-live="polite">
+      <div>
+        <strong style="font-size: 16px; color: var(--brand-navy);">พบชุดข้อสอบที่คุณกำลังทำค้างไว้</strong>
+        <p id="active-attempt-desc" style="margin: 4px 0 0 0; font-size: 14px; color: var(--ink-secondary);">
+          ระบบบันทึกคำตอบล่าสุดไว้บนเบราว์เซอร์เรียบร้อยแล้ว สามารถเปิดกลับเข้าไปทำต่อได้ทันที
+        </p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="btn-resume-exam" type="button" class="btn btn-accent">
+          ทำข้อสอบชุดเดิมต่อทันที
+        </button>
+        <button id="btn-discard-and-new" type="button" class="btn btn-secondary btn-sm">
+          สละสิทธิ์ชุดเดิมและสุ่มชุดใหม่
+        </button>
+      </div>
+    </section>
+
+    <div class="portal-grid">
+      <!-- การ์ดเริ่มทำข้อสอบใหม่ -->
+      <section class="card" aria-labelledby="start-exam-heading">
+        <h2 id="start-exam-heading" class="card-title">เริ่มสุ่มชุดข้อสอบใหม่</h2>
+        <p id="bank-status-text" class="card-subtitle">
+          โครงสร้างข้อสอบ 30 ข้อ • 100 คะแนน • เวลา 90 นาที
+        </p>
+
+        <div id="mode-selector-group" role="radiogroup" aria-label="เลือกโหมดข้อสอบ">
+          <label id="mode-card-new" class="mode-option selected">
+            <div class="mode-option-head">
+              <input type="radio" name="exam_mode_main" value="NEW" checked />
+              <div>
+                <div class="mode-option-title">1. โหมดหลักสูตรใหม่ล้วน (ปี 2564–2569)</div>
+                <div class="mode-option-desc">เน้นแนวโจทย์วิเคราะห์ตามกรอบ A-Level ยุคปัจจุบัน</div>
+              </div>
+            </div>
+          </label>
+
+          <div id="mode-card-mixed" class="mode-option">
+            <label class="mode-option-head" style="cursor: pointer;">
+              <input type="radio" name="exam_mode_main" value="MIXED" />
+              <div>
+                <div class="mode-option-title">2. โหมดผสมหลักสูตรใหม่ + เก่า (ปี 2556–2569)</div>
+                <div class="mode-option-desc">รวมคลังโจทย์คำนวณเข้มข้นจากวิชาสามัญเดิม</div>
+              </div>
+            </label>
+
+            <div id="mixed-suboptions" class="submode-box hidden">
+              <label class="submode-label">
+                <input type="radio" name="exam_mode_sub" value="MIXED_IN_2560" checked />
+                <span><strong>ตัวเลือก ก:</strong> เฉพาะข้อเก่าที่ตรงกับหลักสูตรปรับปรุง 2560</span>
+              </label>
+              <label class="submode-label">
+                <input type="radio" name="exam_mode_sub" value="MIXED_ALL" />
+                <span><strong>ตัวเลือก ข:</strong> รวมข้อสอบเก่านอกหลักสูตร 2560 ด้วย (เช่น การหมุน, RLC เฟเซอร์)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-secondary); margin: 16px 0;">
+          • <strong>การจับเวลา:</strong> นับถอยหลัง 90 นาที เมื่อครบเวลาจะล็อกและส่งตรวจทันที<br />
+          • <strong>Unseen-First:</strong> ดึงข้อที่คุณยังไม่เคยสุ่มเจอในแต่ละบทขึ้นมาให้ทำก่อนเสมอ
+        </div>
+
+        <button id="btn-start-exam" type="button" class="btn btn-primary btn-lg" style="width: 100%;">
+          เริ่มจับเวลาทำข้อสอบ (90 นาที)
+        </button>
+      </section>
+
+      <!-- แท็บสถิติรายบท & ประวัติการสอบ -->
+      <section class="card">
+        <div class="tab-bar" role="tablist">
+          <button id="tab-btn-chapters" type="button" class="tab-btn active" role="tab" aria-selected="true">
+            ความแม่นยำสะสม 20 บท
+          </button>
+          <button id="tab-btn-history" type="button" class="tab-btn" role="tab" aria-selected="false">
+            ประวัติการสอบย้อนหลัง
+          </button>
+        </div>
+
+        <div id="tab-panel-chapters" role="tabpanel">
+          <div id="chapters-accuracy-container"></div>
+        </div>
+
+        <div id="tab-panel-history" class="hidden" role="tabpanel">
+          <div id="attempts-history-container" class="attempt-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ====================================================================
+       VIEW 3: FULL-SCREEN EXAM INTERFACE (ไร้ Header ปกติ เพื่อพื้นที่เต็มจอ Safari)
+       ==================================================================== -->
+  <section id="view-exam" class="exam-screen hidden" aria-label="หน้าจอทำข้อสอบ">
+    <header class="exam-topbar">
+      <div class="exam-topbar-inner">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div id="exam-timer-box" class="timer-box" aria-live="off">
+            <span id="exam-timer-display">90:00</span>
+          </div>
+          <span id="exam-progress-text" style="font-size: 13.5px; opacity: 0.9;">ตอบแล้ว 0/30</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button id="btn-open-constants" type="button" class="topbar-btn">
+            ค่าคงตัวฟิสิกส์
+          </button>
+          <button id="btn-open-mobile-palette" type="button" class="topbar-btn mobile-only">
+            ข้อ 1–30
+          </button>
+          <button id="btn-submit-exam-top" type="button" class="topbar-btn topbar-btn-submit">
+            ส่งข้อสอบ
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="exam-workspace">
+      <!-- กระดาษโจทย์รายข้อ -->
+      <article class="question-sheet">
+        <div id="demo-exam-banner" class="setup-notice hidden">
+          <strong>โหมดจำลองหน้าจอสอบบน Safari (ตัวอย่าง UI):</strong> คุณครูสามารถทดสอบสมการ KaTeX, ซูมภาพโจทย์, ช่องกรอกอัตนัย <code>_ _ _ _ . _ _</code>, ปุ่มค่าคงตัวฟิสิกส์ และนาฬิกาจับเวลาได้เลย
+          <button id="btn-exit-demo" type="button" class="btn btn-secondary btn-sm" style="margin-left: 10px;">
+            ออกจากโหมดจำลอง
+          </button>
+        </div>
+
+        <div class="q-meta-bar">
+          <div class="q-number-badge">
+            <span id="q-current-pill" class="q-num-pill">ข้อที่ 1 / 30</span>
+            <span id="q-part-label" class="q-part-tag">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (3 คะแนน)</span>
+          </div>
+          <button id="btn-toggle-flag" type="button" class="flag-btn">
+            ติดธงทบทวน
+          </button>
+        </div>
+
+        <div id="q-stem-text" class="q-stem"></div>
+
+        <figure id="q-figure-box" class="q-figure hidden">
+          <img id="q-figure-img" src="" alt="ภาพประกอบโจทย์ฟิสิกส์" />
+          <figcaption class="q-figure-hint">แตะที่ภาพเพื่อขยายดูรายละเอียดเต็มจอ</figcaption>
+        </figure>
+
+        <!-- ตัวเลือกปรนัย 1–5 -->
+        <div id="q-mc-container" class="choices-list"></div>
+
+        <!-- ช่องกรอกอัตนัย _ _ _ _ . _ _ (ข้อ 26–30) -->
+        <div id="q-num-container" class="numeric-answer-panel hidden">
+          <p class="numeric-help">
+            <strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ 5 คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้
+          </p>
+
+          <div class="quick-num-row">
+            <input
+              id="input-num-quick"
+              type="text"
+              inputmode="decimal"
+              class="form-input"
+              placeholder="พิมพ์ตัวเลข เช่น 25.5 หรือ 120 แล้วจัดรูปแบบอัตโนมัติ"
+              aria-label="พิมพ์คำตอบตัวเลขด่วน"
+            />
+            <button id="btn-clear-num" type="button" class="btn btn-secondary btn-sm">
+              ล้างค่า
+            </button>
+          </div>
+
+          <div class="digit-grid-row" role="group" aria-label="ช่องตัวเลข 6 หลัก">
+            <input id="digit-0" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักพัน" />
+            <input id="digit-1" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักร้อย" />
+            <input id="digit-2" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักสิบ" />
+            <input id="digit-3" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักหน่วย" />
+            <span class="digit-dot" aria-hidden="true">.</span>
+            <input id="digit-4" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 1" />
+            <input id="digit-5" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 2" />
+          </div>
+
+          <div class="formatted-preview">
+            รหัสคำตอบที่ระบบบันทึก: <code id="num-formatted-code">ยังไม่ได้ระบุคำตอบ</code>
+          </div>
+        </div>
+
+        <div class="q-footer-nav">
+          <button id="btn-prev-q" type="button" class="btn btn-secondary">
+            ← ข้อก่อนหน้า
+          </button>
+          <button id="btn-clear-mc" type="button" class="btn btn-ghost btn-sm">
+            ล้างคำตอบข้อนี้
+          </button>
+          <button id="btn-next-q" type="button" class="btn btn-primary">
+            ข้อถัดไป →
+          </button>
+        </div>
+      </article>
+
+      <!-- แถบเลือกข้อสอบ 1–30 (Desktop / iPad Landscape) -->
+      <aside class="palette-card desktop-palette" aria-label="แถบข้ามข้อสอบ">
+        <p class="palette-section-label">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (ข้อ 1–25)</p>
+        <div id="palette-grid-mc" class="palette-grid"></div>
+
+        <p class="palette-section-label">ตอนที่ 2 : เติมคำตอบตัวเลข (ข้อ 26–30)</p>
+        <div id="palette-grid-num" class="palette-grid"></div>
+
+        <div class="palette-legend">
+          <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
+          <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ตอบ</span>
+          <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       VIEW 4: SCORE SUMMARY & HANDWRITTEN SOLUTION REVIEW
+       ==================================================================== -->
+  <main id="view-review" class="container hidden">
+    <div style="margin-bottom: 16px;">
+      <button id="btn-back-to-portal" type="button" class="btn btn-secondary btn-sm">
+        ← กลับหน้าแดชบอร์ดนักเรียน
+      </button>
+    </div>
+
+    <section class="score-hero" aria-label="สรุปผลคะแนนสอบ">
+      <div class="score-circle">
+        <span id="review-total-score" class="score-big">0</span>
+        <span class="score-max">เต็ม 100 คะแนน</span>
+      </div>
+      <div>
+        <h1 id="review-headline" style="margin: 0 0 6px 0; font-size: 24px;">สรุปผลการทำข้อสอบ</h1>
+        <p id="review-submeta" style="margin: 0; opacity: 0.9; font-size: 14.5px;">—</p>
+        <div class="score-submetrics">
+          <div class="score-chip">ตอนที่ 1 (ปรนัย): <strong id="review-mc-score">0 / 75</strong></div>
+          <div class="score-chip">ตอนที่ 2 (เติมคำ): <strong id="review-num-score">0 / 25</strong></div>
+          <div class="score-chip">เวลาที่ใช้: <strong id="review-duration">00:00 นาที</strong></div>
+        </div>
+        <p id="review-weak-chapters" style="margin: 14px 0 0 0; font-size: 13.5px; opacity: 0.92;"></p>
+      </div>
+    </section>
+
+    <!-- สรุปคะแนนรายบทในรอบนี้ -->
+    <section class="card" style="margin-bottom: 22px;">
+      <h2 class="card-title" style="margin-bottom: 12px;">วิเคราะห์ผลคะแนนรายบทในชุดนี้</h2>
+      <div id="review-chapter-breakdown" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px;"></div>
+    </section>
+
+    <!-- ตัวกรองและรายการเฉลยละเอียด 30 ข้อ -->
+    <div class="filter-pills" role="group" aria-label="กรองข้อสอบในใบตรวจ">
+      <button type="button" class="filter-pill active" data-filter="ALL">ทั้งหมด</button>
+      <button type="button" class="filter-pill" data-filter="WRONG">เฉพาะข้อที่ผิด / ไม่ได้ตอบ</button>
+      <button type="button" class="filter-pill" data-filter="CORRECT">เฉพาะข้อที่ถูก</button>
+    </div>
+
+    <div id="review-items-container"></div>
+  </main>
+
+  <!-- ====================================================================
+       MODAL 1: ลงทะเบียนครั้งแรก / แก้ไขข้อมูลส่วนตัว 6 ช่อง
+       ==================================================================== -->
+  <div id="modal-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-profile-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-profile-title">ข้อมูลทะเบียนผู้เข้าสอบ</h3>
+        <button id="btn-close-profile-modal" type="button" class="btn btn-ghost btn-sm hidden">ปิด</button>
+      </div>
+      <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 18px 0;">
+        กรอกข้อมูลส่วนตัวเพียงครั้งแรกเดียว ระบบจะผูกประวัติการสอบทั้งหมดไว้กับบัญชี <strong id="profile-modal-email"></strong>
+      </p>
+
+      <form id="form-student-profile" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+        <div class="form-group">
+          <label for="prof-firstname" class="form-label">ชื่อจริง *</label>
+          <input id="prof-firstname" type="text" class="form-input" required placeholder="เช่น ธนภัทร" />
+        </div>
+        <div class="form-group">
+          <label for="prof-lastname" class="form-label">นามสกุล *</label>
+          <input id="prof-lastname" type="text" class="form-input" required placeholder="เช่น วงศ์สวัสดิ์" />
+        </div>
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label for="prof-school" class="form-label">โรงเรียน *</label>
+          <input id="prof-school" type="text" class="form-input" required placeholder="ระบุชื่อโรงเรียน" />
+        </div>
+        <div class="form-group">
+          <label for="prof-grade" class="form-label">ระดับชั้น *</label>
+          <select id="prof-grade" class="form-select" required>
+            <option value="">— เลือกระดับชั้น —</option>
+            <option value="ม.4">มัธยมศึกษาปีที่ 4 (ม.4)</option>
+            <option value="ม.5">มัธยมศึกษาปีที่ 5 (ม.5)</option>
+            <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+            <option value="เตรียมสอบซ้ำ (เด็กซิ่ว)">เตรียมสอบซ้ำ (เด็กซิ่ว)</option>
+            <option value="ครูผู้สอน / บุคลากร">ครูผู้สอน / บุคลากร</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="prof-phone" class="form-label">เบอร์โทรศัพท์ *</label>
+          <input id="prof-phone" type="tel" inputmode="tel" class="form-input" required placeholder="เช่น 0812345678" />
+        </div>
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label for="prof-line" class="form-label">ID Line *</label>
+          <input id="prof-line" type="text" class="form-input" required placeholder="ระบุ Line ID สำหรับติดต่อ" />
+        </div>
+        <div style="grid-column: 1 / -1; margin-top: 8px; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-save-profile" type="submit" class="btn btn-primary btn-lg" style="width: 100%;">
+            บันทึกข้อมูลและเข้าสู่หน้าเลือกโหมดสอบ
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 2: ค่าคงตัวทางฟิสิกส์
+       ==================================================================== -->
+  <div id="modal-constants" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-constants-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-constants-title">ค่าคงตัวทางฟิสิกส์และข้อมูลอ้างอิง</h3>
+        <button id="btn-close-constants" type="button" class="btn btn-secondary btn-sm">ปิดหน้าต่าง</button>
+      </div>
+      <table class="constants-table">
+        <tbody id="constants-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 3: แถบเลือกข้อสอบ 1–30 สำหรับมือถือ / iPad แนวตั้ง
+       ==================================================================== -->
+  <div id="modal-mobile-palette" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-palette-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-palette-title">กระดาษคำตอบ (เลือกข้อที่ต้องการข้ามไปทำ)</h3>
+        <button id="btn-close-mobile-palette" type="button" class="btn btn-secondary btn-sm">ปิด</button>
+      </div>
+      <p class="palette-section-label">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (ข้อ 1–25)</p>
+      <div id="mobile-palette-mc" class="palette-grid"></div>
+      <p class="palette-section-label">ตอนที่ 2 : เติมคำตอบตัวเลข (ข้อ 26–30)</p>
+      <div id="mobile-palette-num" class="palette-grid"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 4: ยืนยันการส่งกระดาษคำตอบ
+       ==================================================================== -->
+  <div id="modal-confirm-submit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-submit-title">
+    <div class="modal-panel" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 id="modal-submit-title">ยืนยันการส่งกระดาษคำตอบ</h3>
+      </div>
+      <p id="confirm-submit-summary" style="font-size: 15px; color: var(--ink-secondary); margin: 0 0 22px 0; line-height: 1.7;"></p>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button id="btn-cancel-submit" type="button" class="btn btn-secondary">กลับไปทบทวน</button>
+        <button id="btn-confirm-submit-now" type="button" class="btn btn-primary">ยืนยันส่งข้อสอบทันที</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 5: ตั้งค่าเชื่อมต่อระบบสำหรับคุณครู (GAS URL & Google Client ID)
+       ==================================================================== -->
+  <div id="modal-teacher-setup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-setup-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-setup-title">ตั้งค่าการเชื่อมต่อหลังบ้าน (สำหรับคุณครู)</h3>
+        <button id="btn-close-setup" type="button" class="btn btn-secondary btn-sm">ปิด</button>
+      </div>
+      <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 16px 0; line-height: 1.65;">
+        วางลิงก์ <strong>Web App URL (ลงท้ายด้วย <code>/exec</code>)</strong> ที่ได้จากเมนู <em>Deploy &gt; New deployment</em> ใน Google Apps Script เพื่อทดสอบเชื่อมต่อกับฐานข้อมูล Google Sheets บนเครื่องนี้ทันที (และส่งลิงก์ให้ผู้ดูแลอัปเดตลง <code>config.js</code> ถาวรสำหรับนักเรียนทุกคน)
+      </p>
+      <form id="form-teacher-setup" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-group">
+          <label for="setup-gas-url" class="form-label">Google Apps Script Web App URL (<code>https://script.google.com/macros/s/.../exec</code>)</label>
+          <input id="setup-gas-url" type="url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-group">
+          <label for="setup-client-id" class="form-label">Google OAuth Client ID (ไม่บังคับในช่วงทดสอบแรก)</label>
+          <input id="setup-client-id" type="text" class="form-input" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" />
+        </div>
+        <div id="setup-ping-result" style="font-size: 13.5px; color: var(--ink-secondary);"></div>
+        <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <button id="btn-test-connection" type="button" class="btn btn-secondary">ทดสอบการเชื่อมต่อ</button>
+          <div style="display: flex; gap: 8px;">
+            <button id="btn-reset-setup" type="button" class="btn btn-ghost btn-sm">ล้างค่าที่บันทึกไว้</button>
+            <button type="submit" class="btn btn-primary">บันทึกและใช้งานทันที</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       LIGHTBOX ซูมดูภาพโจทย์และภาพวิธีทำเฉลยลายมือคมชัดเต็มจอ
+       ==================================================================== -->
+  <div id="lightbox-overlay" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="ขยายภาพเต็มจอ">
+    <img id="lightbox-img" src="" alt="ภาพขยายเต็มจอ" />
+    <div style="margin-top: 14px;">
+      <button id="btn-close-lightbox" type="button" class="btn btn-secondary btn-sm">
+        ปิดภาพขยาย (แตะพื้นหลังเพื่อปิด)
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
+  <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

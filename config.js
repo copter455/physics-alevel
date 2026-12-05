@@ -1,0 +1,109 @@
+/**
+ * การตั้งค่าหน้าเว็บสอบฟิสิกส์ วิชาสามัญ & A-Level (GitHub Pages Frontend)
+ * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
+ */
+window.APP_CONFIG = {
+  // วางลิงก์ Web App URL (/exec) จาก Google Apps Script ที่นี่เมื่อ Deploy เสร็จ
+  GAS_WEB_APP_URL: "",
+
+  // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
+  GOOGLE_CLIENT_ID: "",
+
+  EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที
+
+  GROUPS: [
+    { groupNo: 1, name: "กลศาสตร์", quotaDesc: "9–10 ข้อ" },
+    { groupNo: 2, name: "คลื่นกลและแสง", quotaDesc: "5–6 ข้อ" },
+    { groupNo: 3, name: "ไฟฟ้า แม่เหล็ก และคลื่นแม่เหล็กไฟฟ้า", quotaDesc: "7 ข้อ" },
+    { groupNo: 4, name: "ความร้อน แก๊ส และสมบัติของสาร", quotaDesc: "4–5 ข้อ" },
+    { groupNo: 5, name: "ฟิสิกส์แผนใหม่", quotaDesc: "3–4 ข้อ" }
+  ],
+
+  CHAPTERS: [
+    { no: 1, groupNo: 1, name: "ธรรมชาติและพัฒนาการทางฟิสิกส์" },
+    { no: 2, groupNo: 1, name: "การเคลื่อนที่แนวตรง" },
+    { no: 3, groupNo: 1, name: "แรงและกฎการเคลื่อนที่" },
+    { no: 4, groupNo: 1, name: "สมดุลกล" },
+    { no: 5, groupNo: 1, name: "งานและพลังงาน" },
+    { no: 6, groupNo: 1, name: "โมเมนตัมและการชน" },
+    { no: 7, groupNo: 1, name: "การเคลื่อนที่แนวโค้ง (โพรเจกไทล์ & วงกลม)" },
+    { no: 8, groupNo: 1, name: "การเคลื่อนที่แบบฮาร์มอนิกอย่างง่าย (SHM)" },
+    { no: 9, groupNo: 2, name: "คลื่นกล" },
+    { no: 10, groupNo: 2, name: "แสงเชิงคลื่น" },
+    { no: 11, groupNo: 2, name: "แสงเชิงรังสี" },
+    { no: 12, groupNo: 2, name: "เสียง" },
+    { no: 13, groupNo: 3, name: "ไฟฟ้าสถิต" },
+    { no: 14, groupNo: 3, name: "ไฟฟ้ากระแสตรง" },
+    { no: 15, groupNo: 3, name: "แม่เหล็กและไฟฟ้า" },
+    { no: 16, groupNo: 3, name: "คลื่นแม่เหล็กไฟฟ้า" },
+    { no: 17, groupNo: 4, name: "ความร้อนและแก๊ส" },
+    { no: 18, groupNo: 4, name: "ของแข็งและของไหล" },
+    { no: 19, groupNo: 5, name: "ฟิสิกส์อะตอม" },
+    { no: 20, groupNo: 5, name: "ฟิสิกส์นิวเคลียร์และฟิสิกส์อนุภาค" }
+  ],
+
+  PHYSICS_CONSTANTS: [
+    { name: "ขนาดความเร่งโน้มถ่วงที่ผิวโลก", latex: "g = 9.8\\text{ m/s}^2" },
+    { name: "อัตราเร็วแสงในสุญญากาศ", latex: "c = 3.0 \\times 10^8\\text{ m/s}" },
+    { name: "ประจุไฟฟ้าของอิเล็กตรอน (ขนาด)", latex: "e = 1.6 \\times 10^{-19}\\text{ C}" },
+    { name: "มวลของอิเล็กตรอน", latex: "m_e = 9.1 \\times 10^{-31}\\text{ kg}" },
+    { name: "มวลของโปรตอน / นิวตรอน", latex: "m_p \\approx m_n = 1.67 \\times 10^{-27}\\text{ kg}" },
+    { name: "ค่าคงตัวของพลังค์", latex: "h = 6.63 \\times 10^{-34}\\text{ J}\\cdot\\text{s}" },
+    { name: "ค่าคงตัวของโบลต์ซมันน์", latex: "k_B = 1.38 \\times 10^{-23}\\text{ J/K}" },
+    { name: "เลขอาโวกาโดร", latex: "N_A = 6.02 \\times 10^{23}\\text{ mol}^{-1}" },
+    { name: "ค่าคงตัวแก๊สอุดมคติ", latex: "R = 8.31\\text{ J/(mol}\\cdot\\text{K)}" },
+    { name: "ค่าคงตัวความโน้มถ่วงสากล", latex: "G = 6.67 \\times 10^{-11}\\text{ N}\\cdot\\text{m}^2/\\text{kg}^2" },
+    { name: "ค่าคงตัวของคูลอมบ์", latex: "k = \\dfrac{1}{4\\pi\\varepsilon_0} = 9.0 \\times 10^9\\text{ N}\\cdot\\text{m}^2/\\text{C}^2" },
+    { name: "สภาพยอมของสุญญากาศ", latex: "\\varepsilon_0 = 8.85 \\times 10^{-12}\\text{ C}^2/(\\text{N}\\cdot\\text{m}^2)" },
+    { name: "สภาพซึมได้ของสุญญากาศ", latex: "\\mu_0 = 4\\pi \\times 10^{-7}\\text{ T}\\cdot\\text{m/A}" },
+    { name: "หน่วยมวลอะตอม", latex: "1\\text{ u} = 1.66 \\times 10^{-27}\\text{ kg} = 931.5\\text{ MeV}/c^2" },
+    { name: "อิเล็กตรอนโวลต์", latex: "1\\text{ eV} = 1.6 \\times 10^{-19}\\text{ J}" },
+    { name: "อัตราส่วนตรีโกณมิติที่ใช้บ่อย", latex: "\\sin 37^\\circ \\approx \\dfrac{3}{5},\\; \\cos 37^\\circ \\approx \\dfrac{4}{5},\\; \\tan 37^\\circ \\approx \\dfrac{3}{4}" }
+  ],
+
+  // โจทย์ตัวอย่างสำหรับทดสอบหน้าจอ UI บน Safari ก่อนเชื่อมต่อ Google Apps Script เท่านั้น (ไม่ใช่ข้อสอบจริงและไม่มีเฉลย)
+  UI_DEMO_QUESTIONS: [
+    {
+      seqNo: 1,
+      questionId: "DEMO_MC_01",
+      yearBE: 2567,
+      questionType: "MC",
+      groupNo: 1,
+      chapterNo: 2,
+      chapterName: "การเคลื่อนที่แนวตรง",
+      questionText: "[ตัวอย่างทดสอบหน้าจอ UI] อนุภาคหนึ่งเคลื่อนที่แนวตรงด้วยความเร็วต้น $u = 4.0\\text{ m/s}$ และมีความเร่งคงตัว $a = 2.0\\text{ m/s}^2$ เป็นเวลา $t = 5.0\\text{ s}$ การกระจัดในช่วงเวลานี้มีค่าเท่าใด",
+      questionImageUrl: "",
+      choices: ["$20\\text{ m}$", "$35\\text{ m}$", "$45\\text{ m}$", "$50\\text{ m}$", "$65\\text{ m}$"]
+    },
+    {
+      seqNo: 2,
+      questionId: "DEMO_MC_02",
+      yearBE: 2567,
+      questionType: "MC",
+      groupNo: 1,
+      chapterNo: 3,
+      chapterName: "แรงและกฎการเคลื่อนที่",
+      questionText: "[ตัวอย่างทดสอบหน้าจอ UI] ทดสอบการแสดงผลรูปประกอบโจทย์และสมการเศษส่วน $\\sum \\vec{F} = m\\vec{a}$ เมื่อออกแรงดึงกล่องมวล $m = 0.5\\text{ kg}$ ดังรูป (สามารถแตะที่รูปเพื่อซูมขยายเต็มจอได้)",
+      questionImageUrl: "assets/questions/2567/AL67_02.png",
+      choices: [
+        "$\\dfrac{F}{m}$",
+        "$\\dfrac{2F - \\mu_k(mg + F)}{m}$",
+        "$\\dfrac{2F - \\mu_k mg}{m}$",
+        "$\\sqrt{2gL}$",
+        "$90^\\circ - \\sin^{-1}\\!\\left(\\sqrt{\\dfrac{2}{3}}\\right)$"
+      ]
+    },
+    {
+      seqNo: 26,
+      questionId: "DEMO_NUM_26",
+      yearBE: 2567,
+      questionType: "NUM",
+      groupNo: 1,
+      chapterNo: 8,
+      chapterName: "การเคลื่อนที่แบบฮาร์มอนิกอย่างง่าย (SHM)",
+      questionText: "[ตัวอย่างทดสอบช่องกรอกอัตนัย] ทดสอบการกรอกคำตอบตัวเลขรูปแบบ A-Level `_ _ _ _ . _ _` สามารถพิมพ์ตัวเลขปกติ (เช่น `25.5` หรือ `120`) หรือพิมพ์ทีละหลักลงในช่องด้านล่าง ระบบจะจัดรูปแบบเป็น `0025.50` อัตโนมัติ",
+      questionImageUrl: "",
+      choices: []
+    }
+  ]
+};
