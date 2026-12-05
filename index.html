@@ -356,8 +356,33 @@
         </div>
       </article>
 
-      <!-- แถบเลือกข้อสอบ 1–30 (Desktop / iPad Landscape) -->
-      <aside class="palette-card desktop-palette" aria-label="แถบข้ามข้อสอบ">
+      <!-- แถบสถานะกระดาษคำตอบด้านข้าง (แสดงถาวรบนคอมพิวเตอร์และ iPad ทั้งแนวนอน/แนวตั้ง) -->
+      <aside class="palette-card desktop-palette" aria-label="แถบสถานะข้อสอบที่ตอบแล้วและข้อที่ข้าม">
+        <div class="palette-header-title">สถานะกระดาษคำตอบ</div>
+
+        <div class="palette-summary-strip">
+          <div class="pal-stat-box stat-done">
+            <span id="side-count-answered" class="pal-stat-num">0</span>
+            <span class="pal-stat-lbl">ตอบแล้ว</span>
+          </div>
+          <div class="pal-stat-box stat-skip">
+            <span id="side-count-skipped" class="pal-stat-num">0</span>
+            <span class="pal-stat-lbl">ข้ามมา</span>
+          </div>
+          <div class="pal-stat-box stat-left">
+            <span id="side-count-unanswered" class="pal-stat-num">30</span>
+            <span class="pal-stat-lbl">ยังไม่ตอบ</span>
+          </div>
+        </div>
+
+        <div id="side-skipped-alert" class="skipped-list-alert hidden">
+          <div id="side-skipped-text" class="skipped-list-text"></div>
+        </div>
+
+        <button id="btn-jump-unanswered-side" type="button" class="btn btn-secondary btn-sm" style="width: 100%; margin-bottom: 14px;">
+          ไปข้อที่ยังไม่ได้ตอบถัดไป →
+        </button>
+
         <p class="palette-section-label">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (ข้อ 1–25)</p>
         <div id="palette-grid-mc" class="palette-grid"></div>
 
@@ -366,11 +391,18 @@
 
         <div class="palette-legend">
           <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
-          <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ตอบ</span>
+          <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
+          <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
           <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
         </div>
       </aside>
     </div>
+
+    <!-- ปุ่มแท็บลอยขอบขวาสำหรับจอมือถือแนวตั้ง (<720px) เพื่อเปิดแถบด้านข้างได้ตลอดเวลา -->
+    <button id="btn-floating-side-drawer" type="button" class="floating-side-tab mobile-only" aria-label="เปิดแถบเช็กข้อที่ตอบแล้วและข้อที่ข้าม">
+      <span>◀ เช็กข้อสอบ</span>
+      <strong id="floating-unanswered-badge">0/30</strong>
+    </button>
   </section>
 
   <!-- ====================================================================
@@ -486,19 +518,51 @@
   </div>
 
   <!-- ====================================================================
-       MODAL 3: แถบเลือกข้อสอบ 1–30 สำหรับมือถือ / iPad แนวตั้ง
+       DRAWER ด้านข้างสำหรับจอมือถือแนวตั้ง (<720px) แสดงข้อที่ตอบแล้วและข้อที่ข้าม
        ==================================================================== -->
-  <div id="modal-mobile-palette" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-palette-title">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h3 id="modal-palette-title">กระดาษคำตอบ (เลือกข้อที่ต้องการข้ามไปทำ)</h3>
-        <button id="btn-close-mobile-palette" type="button" class="btn btn-secondary btn-sm">ปิด</button>
+  <div id="modal-mobile-palette" class="side-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-palette-title">
+    <aside class="side-drawer-panel">
+      <div class="modal-header" style="margin-bottom: 12px;">
+        <h3 id="modal-palette-title" style="font-size: 17px;">สถานะกระดาษคำตอบ (1–30)</h3>
+        <button id="btn-close-mobile-palette" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
       </div>
+
+      <div class="palette-summary-strip">
+        <div class="pal-stat-box stat-done">
+          <span id="mob-count-answered" class="pal-stat-num">0</span>
+          <span class="pal-stat-lbl">ตอบแล้ว</span>
+        </div>
+        <div class="pal-stat-box stat-skip">
+          <span id="mob-count-skipped" class="pal-stat-num">0</span>
+          <span class="pal-stat-lbl">ข้ามมา</span>
+        </div>
+        <div class="pal-stat-box stat-left">
+          <span id="mob-count-unanswered" class="pal-stat-num">30</span>
+          <span class="pal-stat-lbl">ยังไม่ตอบ</span>
+        </div>
+      </div>
+
+      <div id="mob-skipped-alert" class="skipped-list-alert hidden">
+        <div id="mob-skipped-text" class="skipped-list-text"></div>
+      </div>
+
+      <button id="btn-jump-unanswered-mob" type="button" class="btn btn-secondary btn-sm" style="width: 100%; margin-bottom: 14px;">
+        ไปข้อที่ยังไม่ได้ตอบถัดไป →
+      </button>
+
       <p class="palette-section-label">ตอนที่ 1 : ปรนัย 5 ตัวเลือก (ข้อ 1–25)</p>
       <div id="mobile-palette-mc" class="palette-grid"></div>
+
       <p class="palette-section-label">ตอนที่ 2 : เติมคำตอบตัวเลข (ข้อ 26–30)</p>
       <div id="mobile-palette-num" class="palette-grid"></div>
-    </div>
+
+      <div class="palette-legend">
+        <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
+        <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
+        <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
+        <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
+      </div>
+    </aside>
   </div>
 
   <!-- ====================================================================

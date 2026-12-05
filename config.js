@@ -61,49 +61,68 @@ window.APP_CONFIG = {
     { name: "อัตราส่วนตรีโกณมิติที่ใช้บ่อย", latex: "\\sin 37^\\circ \\approx \\dfrac{3}{5},\\; \\cos 37^\\circ \\approx \\dfrac{4}{5},\\; \\tan 37^\\circ \\approx \\dfrac{3}{4}" }
   ],
 
-  // โจทย์ตัวอย่างสำหรับทดสอบหน้าจอ UI บน Safari ก่อนเชื่อมต่อ Google Apps Script เท่านั้น (ไม่ใช่ข้อสอบจริงและไม่มีเฉลย)
-  UI_DEMO_QUESTIONS: [
-    {
-      seqNo: 1,
-      questionId: "DEMO_MC_01",
-      yearBE: 2567,
-      questionType: "MC",
-      groupNo: 1,
-      chapterNo: 2,
-      chapterName: "การเคลื่อนที่แนวตรง",
-      questionText: "[ตัวอย่างทดสอบหน้าจอ UI] อนุภาคหนึ่งเคลื่อนที่แนวตรงด้วยความเร็วต้น $u = 4.0\\text{ m/s}$ และมีความเร่งคงตัว $a = 2.0\\text{ m/s}^2$ เป็นเวลา $t = 5.0\\text{ s}$ การกระจัดในช่วงเวลานี้มีค่าเท่าใด",
-      questionImageUrl: "",
-      choices: ["$20\\text{ m}$", "$35\\text{ m}$", "$45\\text{ m}$", "$50\\text{ m}$", "$65\\text{ m}$"]
-    },
-    {
-      seqNo: 2,
-      questionId: "DEMO_MC_02",
-      yearBE: 2567,
-      questionType: "MC",
-      groupNo: 1,
-      chapterNo: 3,
-      chapterName: "แรงและกฎการเคลื่อนที่",
-      questionText: "[ตัวอย่างทดสอบหน้าจอ UI] ทดสอบการแสดงผลรูปประกอบโจทย์และสมการเศษส่วน $\\sum \\vec{F} = m\\vec{a}$ เมื่อออกแรงดึงกล่องมวล $m = 0.5\\text{ kg}$ ดังรูป (สามารถแตะที่รูปเพื่อซูมขยายเต็มจอได้)",
-      questionImageUrl: "assets/questions/2567/AL67_02.png",
-      choices: [
-        "$\\dfrac{F}{m}$",
-        "$\\dfrac{2F - \\mu_k(mg + F)}{m}$",
-        "$\\dfrac{2F - \\mu_k mg}{m}$",
-        "$\\sqrt{2gL}$",
-        "$90^\\circ - \\sin^{-1}\\!\\left(\\sqrt{\\dfrac{2}{3}}\\right)$"
-      ]
-    },
-    {
-      seqNo: 26,
-      questionId: "DEMO_NUM_26",
-      yearBE: 2567,
-      questionType: "NUM",
-      groupNo: 1,
-      chapterNo: 8,
-      chapterName: "การเคลื่อนที่แบบฮาร์มอนิกอย่างง่าย (SHM)",
-      questionText: "[ตัวอย่างทดสอบช่องกรอกอัตนัย] ทดสอบการกรอกคำตอบตัวเลขรูปแบบ A-Level `_ _ _ _ . _ _` สามารถพิมพ์ตัวเลขปกติ (เช่น `25.5` หรือ `120`) หรือพิมพ์ทีละหลักลงในช่องด้านล่าง ระบบจะจัดรูปแบบเป็น `0025.50` อัตโนมัติ",
-      questionImageUrl: "",
-      choices: []
+  // โจทย์ตัวอย่างครบ 30 ช่อง (ปรนัย 1–25 และอัตนัย 26–30) สำหรับทดสอบหน้าจอและแถบเช็กข้อข้ามบน Safari ก่อนเชื่อม Google Apps Script (ไม่มีเฉลยเก็บไว้บน GitHub)
+  UI_DEMO_QUESTIONS: (function () {
+    const items = [
+      {
+        seqNo: 1,
+        questionId: "DEMO_01",
+        yearBE: 2567,
+        questionType: "MC",
+        groupNo: 1,
+        chapterNo: 2,
+        chapterName: "การเคลื่อนที่แนวตรง",
+        questionText: "[ตัวอย่างทดสอบหน้าจอ UI ข้อที่ 1] อนุภาคหนึ่งเคลื่อนที่แนวตรงด้วยความเร็วต้น $u = 4.0\\text{ m/s}$ และมีความเร่งคงตัว $a = 2.0\\text{ m/s}^2$ เป็นเวลา $t = 5.0\\text{ s}$ การกระจัดในช่วงเวลานี้มีค่าเท่าใด (ลองกดเลือกคำตอบ หรือกดปุ่ม “ข้อถัดไป” เพื่อทดสอบสถานะข้อที่ข้ามในแถบด้านข้าง)",
+        questionImageUrl: "",
+        choices: ["$20\\text{ m}$", "$35\\text{ m}$", "$45\\text{ m}$", "$50\\text{ m}$", "$65\\text{ m}$"]
+      },
+      {
+        seqNo: 2,
+        questionId: "DEMO_02",
+        yearBE: 2567,
+        questionType: "MC",
+        groupNo: 1,
+        chapterNo: 3,
+        chapterName: "แรงและกฎการเคลื่อนที่",
+        questionText: "[ตัวอย่างทดสอบหน้าจอ UI ข้อที่ 2] ทดสอบการแสดงผลรูปประกอบโจทย์และสมการเศษส่วน $\\sum \\vec{F} = m\\vec{a}$ เมื่อออกแรงดึงกล่องมวล $m = 0.5\\text{ kg}$ ดังรูป (แตะที่รูปเพื่อซูมขยายเต็มจอได้)",
+        questionImageUrl: "assets/questions/2567/AL67_02.png",
+        choices: [
+          "$\\dfrac{F}{m}$",
+          "$\\dfrac{2F - \\mu_k(mg + F)}{m}$",
+          "$\\dfrac{2F - \\mu_k mg}{m}$",
+          "$\\sqrt{2gL}$",
+          "$90^\\circ - \\sin^{-1}\\!\\left(\\sqrt{\\dfrac{2}{3}}\\right)$"
+        ]
+      }
+    ];
+    for (let i = 3; i <= 25; i++) {
+      items.push({
+        seqNo: i,
+        questionId: "DEMO_" + String(i).padStart(2, "0"),
+        yearBE: 2567,
+        questionType: "MC",
+        groupNo: ((i - 1) % 5) + 1,
+        chapterNo: ((i - 1) % 20) + 1,
+        chapterName: "ตัวอย่างบทเรียนฟิสิกส์",
+        questionText: "[ตัวอย่างทดสอบแถบสถานะด้านข้าง — ปรนัยข้อที่ " + i + "] ทดสอบการทำข้อสอบหรือกดข้ามข้อ เพื่อดูแถบสถานะด้านข้างแสดงแยกสีระหว่าง “ตอบแล้ว”, “ข้ามมา (ยังไม่ได้ตอบ)” และ “ยังไม่ถึง” สำหรับสมการ $E_k = \\dfrac{1}{2}mv^2$",
+        questionImageUrl: "",
+        choices: ["ตัวเลือกที่ $1$", "ตัวเลือกที่ $2$", "ตัวเลือกที่ $3$", "ตัวเลือกที่ $4$", "ตัวเลือกที่ $5$"]
+      });
     }
-  ]
+    for (let i = 26; i <= 30; i++) {
+      items.push({
+        seqNo: i,
+        questionId: "DEMO_" + String(i).padStart(2, "0"),
+        yearBE: 2567,
+        questionType: "NUM",
+        groupNo: ((i - 1) % 5) + 1,
+        chapterNo: ((i - 1) % 20) + 1,
+        chapterName: "ตัวอย่างบทเรียนอัตนัย",
+        questionText: "[ตัวอย่างทดสอบช่องกรอกอัตนัย ข้อที่ " + i + "] ทดสอบการกรอกคำตอบตัวเลขรูปแบบ A-Level `_ _ _ _ . _ _` สามารถพิมพ์ตัวเลขปกติ (เช่น `25.5` หรือ `120`) หรือพิมพ์ทีละหลักลงในช่องด้านล่าง ระบบจะจัดรูปแบบเป็น `0025.50` และอัปเดตสถานะในแถบด้านข้างทันที",
+        questionImageUrl: "",
+        choices: []
+      });
+    }
+    return items;
+  })()
 };

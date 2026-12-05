@@ -635,6 +635,7 @@
     state.exam.currentIndex = 0;
     state.exam.answers = {};
     state.exam.flags = {};
+    state.exam.visited = {};
     state.exam.warned15 = opts.remainingSeconds <= 15 * 60;
     state.exam.warned5 = opts.remainingSeconds <= 5 * 60;
     state.exam.isSubmitting = false;
@@ -648,6 +649,7 @@
         if (parsed && typeof parsed === "object") {
           state.exam.answers = parsed.answers || {};
           state.exam.flags = parsed.flags || {};
+          state.exam.visited = parsed.visited || {};
           if (
             typeof parsed.currentIndex === "number" &&
             parsed.currentIndex >= 0 &&
@@ -658,6 +660,10 @@
         }
       }
     } catch (_) {}
+
+    if (state.exam.questions[state.exam.currentIndex]) {
+      state.exam.visited[state.exam.questions[state.exam.currentIndex].questionId] = true;
+    }
 
     document.getElementById("demo-exam-banner").classList.toggle("hidden", !state.exam.isDemo);
 
@@ -680,6 +686,7 @@
         JSON.stringify({
           answers: state.exam.answers,
           flags: state.exam.flags,
+          visited: state.exam.visited || {},
           currentIndex: state.exam.currentIndex,
           savedAt: Date.now(),
         })
@@ -733,6 +740,8 @@
     if (!qs || qs.length === 0) return;
     const idx = state.exam.currentIndex;
     const q = qs[idx];
+    if (!state.exam.visited) state.exam.visited = {};
+    state.exam.visited[q.questionId] = true;
 
     document.getElementById("q-current-pill").textContent =
       "ข้อที่ " + q.seqNo + " / " + (state.exam.isDemo ? "30 (จำลอง)" : qs.length);
@@ -928,34 +937,148 @@
     persistLocalExamProgress();
   }
 
-  function renderExamPalettes() {
+  function computeQuestionStatuses() {
     const qs = state.exam.questions || [];
+    const visited = state.exam.visited || {};
+    let highestAnsweredIdx = -1;
+    qs.forEach(function (q, idx) {
+      if (state.exam.answers[q.questionId]) {
+        highestAnsweredIdx = idx;
+      }
+    });
+
+    let answeredCount = 0;
+    const skippedSeqs = [];
+    const statuses = qs.map(function (q, idx) {
+      const ans = state.exam.answers[q.questionId] || "";
+      const isAns = Boolean(ans);
+      const isCur = idx === state.exam.currentIndex;
+      const isFlag = Boolean(state.exam.flags[q.questionId]);
+      if (isAns) answeredCount++;
+
+      // ข้อที่ข้ามมา: ยังไม่ได้ตอบ ไม่ใช่ข้อที่กำลังเปิดดูอยู่ และ (เคยเปิดผ่านแล้ว หรือ อยู่ก่อนหน้าข้อที่ตอบไปแล้ว)
+      const isSkipped = !isAns && !isCur && (Boolean(visited[q.questionId]) || idx < highestAnsweredIdx);
+      if (isSkipped) {
+        skippedSeqs.push(q.seqNo);
+      }
+      return { q: q, idx: idx, ans: ans, isAns: isAns, isCur: isCur, isFlag: isFlag, isSkipped: isSkipped };
+    });
+
+    return {
+      statuses: statuses,
+      answeredCount: answeredCount,
+      unansweredCount: qs.length - answeredCount,
+      skippedSeqs: skippedSeqs,
+    };
+  }
+
+  function jumpToNextUnanswered() {
+    const info = computeQuestionStatuses();
+    const list = info.statuses;
+    if (list.length === 0) return;
+    if (info.unansweredCount === 0) {
+      showToast("คุณตอบครบทั้ง " + list.length + " ข้อเรียบร้อยแล้ว! สามารถตรวจทานหรือกดส่งข้อสอบได้เลย");
+      return;
+    }
+
+    const cur = state.exam.currentIndex;
+    // ให้ความสำคัญกับการกระโดดไปเก็บ "ข้อที่ข้ามมา" ก่อน หากไม่มีจึงไปข้อถัดไปที่ยังไม่ตอบ
+    let targetIdx = -1;
+    for (let step = 1; step <= list.length; step++) {
+      const i = (cur + step) % list.length;
+      if (list[i].isSkipped) {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx === -1) {
+      for (let step = 1; step <= list.length; step++) {
+        const i = (cur + step) % list.length;
+        if (!list[i].isAns) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+
+    if (targetIdx !== -1) {
+      state.exam.currentIndex = targetIdx;
+      renderCurrentQuestion();
+      renderExamPalettes();
+      document.getElementById("modal-mobile-palette").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function renderExamPalettes() {
+    const info = computeQuestionStatuses();
     const containers = [
       { mc: document.getElementById("palette-grid-mc"), num: document.getElementById("palette-grid-num"), closeModal: false },
       { mc: document.getElementById("mobile-palette-mc"), num: document.getElementById("mobile-palette-num"), closeModal: true },
     ];
+
+    // อัปเดตตัวเลขสรุปในแถบด้านข้างทั้ง Desktop/iPad และ Mobile Drawer
+    ["side", "mob"].forEach(function (prefix) {
+      const ansEl = document.getElementById(prefix + "-count-answered");
+      const skipEl = document.getElementById(prefix + "-count-skipped");
+      const leftEl = document.getElementById(prefix + "-count-unanswered");
+      const alertBox = document.getElementById(prefix + "-skipped-alert");
+      const alertTxt = document.getElementById(prefix + "-skipped-text");
+
+      if (ansEl) ansEl.textContent = String(info.answeredCount);
+      if (skipEl) skipEl.textContent = String(info.skippedSeqs.length);
+      if (leftEl) leftEl.textContent = String(info.unansweredCount);
+
+      if (alertBox && alertTxt) {
+        if (info.skippedSeqs.length > 0) {
+          const previewList =
+            info.skippedSeqs.length <= 10
+              ? info.skippedSeqs.join(", ")
+              : info.skippedSeqs.slice(0, 10).join(", ") + " ฯลฯ";
+          alertTxt.innerHTML =
+            "<strong>ข้อที่ข้ามมายังไม่ได้ตอบ:</strong> ข้อ " + escapeHtml(previewList);
+          alertBox.classList.remove("hidden");
+        } else {
+          alertBox.classList.add("hidden");
+        }
+      }
+    });
 
     containers.forEach(function (pair) {
       if (!pair.mc || !pair.num) return;
       pair.mc.innerHTML = "";
       pair.num.innerHTML = "";
 
-      qs.forEach(function (q, idx) {
+      info.statuses.forEach(function (st) {
+        const q = st.q;
         const btn = document.createElement("button");
         btn.type = "button";
-        const isAns = Boolean(state.exam.answers[q.questionId]);
-        const isCur = idx === state.exam.currentIndex;
-        const isFlag = Boolean(state.exam.flags[q.questionId]);
 
         btn.className =
           "pal-btn" +
-          (isAns ? " answered" : "") +
-          (isCur ? " current" : "") +
-          (isFlag ? " flagged" : "");
-        btn.textContent = String(q.seqNo);
+          (st.isAns ? " answered" : st.isSkipped ? " skipped" : "") +
+          (st.isCur ? " current" : "") +
+          (st.isFlag ? " flagged" : "");
+
+        let subLabel = "—";
+        if (st.isAns) {
+          subLabel = q.questionType === "MC" ? "ตอบ (" + st.ans + ")" : "✓ ตอบ";
+        } else if (st.isSkipped) {
+          subLabel = "ข้าม";
+        } else if (st.isCur) {
+          subLabel = "ทำอยู่";
+        }
+
+        btn.innerHTML =
+          '<span class="pal-btn-seq">' +
+          escapeHtml(String(q.seqNo)) +
+          "</span>" +
+          '<span class="pal-btn-sub">' +
+          escapeHtml(subLabel) +
+          "</span>";
 
         btn.addEventListener("click", function () {
-          state.exam.currentIndex = idx;
+          state.exam.currentIndex = st.idx;
           renderCurrentQuestion();
           renderExamPalettes();
           if (pair.closeModal) {
@@ -968,16 +1091,30 @@
         else pair.num.appendChild(btn);
       });
     });
+
+    updateProgressCounter();
   }
 
   function updateProgressCounter() {
-    const qs = state.exam.questions || [];
-    let answeredCount = 0;
-    qs.forEach(function (q) {
-      if (state.exam.answers[q.questionId]) answeredCount++;
-    });
-    document.getElementById("exam-progress-text").textContent =
-      "ตอบแล้ว " + answeredCount + "/" + qs.length;
+    const info = computeQuestionStatuses();
+    const total = (state.exam.questions || []).length;
+    let txt = "ตอบแล้ว " + info.answeredCount + "/" + total;
+    if (info.skippedSeqs.length > 0) {
+      txt += " • ข้าม " + info.skippedSeqs.length + " ข้อ";
+    }
+    document.getElementById("exam-progress-text").textContent = txt;
+
+    const floatBadge = document.getElementById("floating-unanswered-badge");
+    if (floatBadge) {
+      floatBadge.textContent = info.answeredCount + "/" + total;
+    }
+    const mobBtn = document.getElementById("btn-open-mobile-palette");
+    if (mobBtn) {
+      mobBtn.textContent =
+        info.skippedSeqs.length > 0
+          ? "เช็กข้อสอบ (ข้าม " + info.skippedSeqs.length + ")"
+          : "เช็กข้อสอบ 1–30";
+    }
   }
 
   function openConfirmSubmitModal() {
@@ -989,15 +1126,17 @@
     const qs = state.exam.questions || [];
     let answered = 0;
     let flagged = 0;
+    const missingSeqs = [];
     qs.forEach(function (q) {
       if (state.exam.answers[q.questionId]) answered++;
+      else missingSeqs.push(q.seqNo);
       if (state.exam.flags[q.questionId]) flagged++;
     });
     const unanswered = qs.length - answered;
 
     let msg = "คุณตอบข้อสอบไปแล้ว " + answered + " ข้อ จากทั้งหมด " + qs.length + " ข้อ";
     if (unanswered > 0) {
-      msg += " (ยังไม่ได้ตอบอีก " + unanswered + " ข้อ)";
+      msg += " (ยังไม่ได้ตอบอีก " + unanswered + " ข้อ ได้แก่ ข้อ " + missingSeqs.join(", ") + ")";
     }
     if (flagged > 0) {
       msg += " และมีข้อที่ติดธงทบทวนไว้ " + flagged + " ข้อ";
@@ -1540,9 +1679,19 @@
     document.getElementById("btn-open-mobile-palette").addEventListener("click", function () {
       document.getElementById("modal-mobile-palette").classList.remove("hidden");
     });
+    document.getElementById("btn-floating-side-drawer").addEventListener("click", function () {
+      document.getElementById("modal-mobile-palette").classList.remove("hidden");
+    });
     document.getElementById("btn-close-mobile-palette").addEventListener("click", function () {
       document.getElementById("modal-mobile-palette").classList.add("hidden");
     });
+    document.getElementById("modal-mobile-palette").addEventListener("click", function (ev) {
+      if (ev.target.id === "modal-mobile-palette") {
+        document.getElementById("modal-mobile-palette").classList.add("hidden");
+      }
+    });
+    document.getElementById("btn-jump-unanswered-side").addEventListener("click", jumpToNextUnanswered);
+    document.getElementById("btn-jump-unanswered-mob").addEventListener("click", jumpToNextUnanswered);
 
     document.getElementById("btn-submit-exam-top").addEventListener("click", openConfirmSubmitModal);
     document.getElementById("btn-cancel-submit").addEventListener("click", function () {
