@@ -99,15 +99,26 @@
       throw new Error("ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script Web App URL");
     }
 
-    // ใช้ text/plain;charset=utf-8 เพื่อป้องกัน CORS OPTIONS preflight บน Safari 100%
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      redirect: "follow",
-      headers: {
-        "Content-Type": "text/plain;charset=utf-8",
-      },
-      body: JSON.stringify({ action, ...payload }),
-    });
+    let resp;
+    if (action === "ping") {
+      const sep = endpoint.indexOf("?") === -1 ? "?" : "&";
+      resp = await fetch(endpoint + sep + "action=ping", {
+        method: "GET",
+        redirect: "follow",
+        credentials: "omit",
+      });
+    } else {
+      // ใช้ text/plain;charset=utf-8 และ credentials: omit เพื่อป้องกัน CORS OPTIONS preflight บน Safari 100%
+      resp = await fetch(endpoint, {
+        method: "POST",
+        redirect: "follow",
+        credentials: "omit",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8",
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+    }
 
     if (!resp.ok) {
       throw new Error("เซิร์ฟเวอร์ตอบกลับสถานะผิดปกติ (" + resp.status + ")");
@@ -1489,9 +1500,11 @@
     const url = document.getElementById("setup-gas-url").value.trim();
     const out = document.getElementById("setup-ping-result");
     if (!url) {
+      out.style.color = "var(--status-danger)";
       out.textContent = "กรุณาวางลิงก์ Google Apps Script Web App URL ก่อนกดทดสอบ";
       return;
     }
+    out.style.color = "var(--ink-secondary)";
     out.textContent = "กำลังทดสอบเชื่อมต่อไปยัง Google Sheets...";
     try {
       const res = await callApi("ping", {}, url);
@@ -1502,7 +1515,14 @@
         " ข้อ";
     } catch (err) {
       out.style.color = "var(--status-danger)";
-      out.textContent = "✗ เชื่อมต่อไม่สำเร็จ: " + err.message;
+      const testHref = escapeHtml(url + (url.indexOf("?") === -1 ? "?" : "&") + "action=ping");
+      out.innerHTML =
+        "✗ เชื่อมต่อไม่สำเร็จ (" +
+        escapeHtml(err.message) +
+        ")<br><span style='color:var(--ink-secondary); font-size:12.5px;'>สาเหตุที่พบบ่อย: (1) ตอน Deploy ยังไม่ได้เลือก <strong>ผู้ที่มีสิทธิ์เข้าถึง = ทุกคน (Anyone)</strong> หรือ (2) ลิงก์ไม่ลงท้ายด้วย <code>/exec</code> — " +
+        "<a href='" +
+        testHref +
+        "' target='_blank' rel='noopener' style='color:var(--brand-blue); text-decoration:underline;'>แตะที่นี่เพื่อเปิดดูผลลัพธ์ตรงจาก Apps Script</a></span>";
     }
   }
 
