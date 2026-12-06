@@ -177,7 +177,22 @@
 
   function setMathText(el, rawText) {
     if (!el) return;
-    el.innerHTML = escapeHtml(rawText);
+    const html = escapeHtml(rawText)
+      .replace(
+        /\[IMG:(https?:\/\/[^\]]+)\]/g,
+        '<img src="$1" alt="ภาพประกอบข้อสอบ" class="inline-exam-img" style="max-width:100%; max-height:220px; height:auto; display:block; margin:8px 0; border-radius:6px; background:#fff;" />'
+      )
+      .replace(/\n/g, "<br>");
+    el.innerHTML = html;
+    if (el.id === "q-stem-text") {
+      el.querySelectorAll("img.inline-exam-img").forEach(function (img) {
+        img.style.maxHeight = "280px";
+        img.style.cursor = "zoom-in";
+        img.addEventListener("click", function () {
+          openLightbox(img.src);
+        });
+      });
+    }
     renderMathInNode(el);
   }
 
@@ -1404,7 +1419,7 @@
         if (item.solutionNote) {
           const noteDiv = document.createElement("div");
           noteDiv.className = "solution-note-alert";
-          noteDiv.textContent = item.solutionNote;
+          setMathText(noteDiv, item.solutionNote);
           solBox.appendChild(noteDiv);
         }
 
