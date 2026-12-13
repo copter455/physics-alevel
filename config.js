@@ -1,5 +1,5 @@
 /**
- * การตั้งค่าหน้าเว็บฝึกทำข้อสอบฟิสิกส์ A-Level, วิชาสามัญ & ทบทวนกลางภาค/ปลายภาค (GitHub Pages Frontend)
+ * การตั้งค่าหน้าเว็บฝึกทำข้อสอบฟิสิกส์ (ซ่อมสอบ • ทบทวนบทเรียน • ทดลองทำข้อสอบแข่งขัน A-Level & วิชาสามัญ)
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
@@ -11,30 +11,85 @@ window.APP_CONFIG = {
 
   EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที (ค่าเริ่มต้นสำหรับชุด A-Level / วิชาสามัญ)
 
-  EXAM_CATEGORIES: {
-    ALEVEL: {
-      id: "ALEVEL",
-      label: "ข้อสอบ A-Level (2564–2569)",
-      shortLabel: "A-Level",
-      badgeClass: "cat-alevel"
+  PORTAL_PILLARS: {
+    RETAKE: {
+      id: "RETAKE",
+      orderLabel: "01",
+      kicker: "หมวดที่ 1 / 3 • ซ่อมสอบ",
+      title: "ซ่อมสอบ",
+      subtitle: "เข้าทำข้อสอบซ่อม / สอบแก้ตัวตามระดับชั้นและภาคเรียนที่ครูผู้สอนกำหนด",
+      categories: ["RETAKE"],
+      defaultSub: "RETAKE"
     },
-    SAMAN: {
-      id: "SAMAN",
-      label: "ข้อสอบวิชาสามัญ (2556–2563)",
-      shortLabel: "วิชาสามัญ",
-      badgeClass: "cat-saman"
+    REVIEW: {
+      id: "REVIEW",
+      orderLabel: "02",
+      kicker: "หมวดที่ 2 / 3 • ทบทวนบทเรียน",
+      title: "ทบทวนบทเรียน",
+      subtitle: "ทบทวนเนื้อหารายบท และเตรียมความพร้อมก่อนสอบกลางภาค–ปลายภาค (ม.4–ม.6)",
+      categories: ["MIDTERM", "FINAL", "LESSON"],
+      defaultSub: "MIDTERM"
+    },
+    COMPETITION: {
+      id: "COMPETITION",
+      orderLabel: "03",
+      kicker: "หมวดที่ 3 / 3 • ทดลองทำข้อสอบแข่งขัน",
+      title: "ทดลองทำข้อสอบแข่งขัน",
+      subtitle: "ฝึกทำข้อสอบจริง A-Level (2564–2569) และวิชาสามัญ (2556–2563) เรียงข้อตามฉบับจริง",
+      categories: ["ALEVEL", "SAMAN", "COMPETITION"],
+      defaultSub: "ALEVEL"
+    }
+  },
+
+  EXAM_CATEGORIES: {
+    RETAKE: {
+      id: "RETAKE",
+      pillar: "RETAKE",
+      label: "ซ่อมสอบ",
+      shortLabel: "ซ่อมสอบ",
+      badgeClass: "cat-retake"
     },
     MIDTERM: {
       id: "MIDTERM",
+      pillar: "REVIEW",
       label: "ทบทวนก่อนสอบกลางภาค",
       shortLabel: "กลางภาค",
       badgeClass: "cat-midterm"
     },
     FINAL: {
       id: "FINAL",
+      pillar: "REVIEW",
       label: "ทบทวนก่อนสอบปลายภาค",
       shortLabel: "ปลายภาค",
       badgeClass: "cat-final"
+    },
+    LESSON: {
+      id: "LESSON",
+      pillar: "REVIEW",
+      label: "แบบฝึกหัดทบทวนรายบท",
+      shortLabel: "ทบทวนรายบท",
+      badgeClass: "cat-lesson"
+    },
+    ALEVEL: {
+      id: "ALEVEL",
+      pillar: "COMPETITION",
+      label: "ข้อสอบ A-Level (2564–2569)",
+      shortLabel: "A-Level",
+      badgeClass: "cat-alevel"
+    },
+    SAMAN: {
+      id: "SAMAN",
+      pillar: "COMPETITION",
+      label: "ข้อสอบวิชาสามัญ (2556–2563)",
+      shortLabel: "วิชาสามัญ",
+      badgeClass: "cat-saman"
+    },
+    COMPETITION: {
+      id: "COMPETITION",
+      pillar: "COMPETITION",
+      label: "ข้อสอบแข่งขันอื่น ๆ",
+      shortLabel: "ข้อสอบแข่งขัน",
+      badgeClass: "cat-competition"
     }
   },
 
