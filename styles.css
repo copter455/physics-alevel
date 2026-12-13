@@ -3007,6 +3007,7 @@ button, input, select, textarea {
 .img-dropzone-preview {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 6px 8px;
   border-radius: var(--radius-sm);
@@ -3037,8 +3038,10 @@ button, input, select, textarea {
   font-size: 12.5px;
   color: var(--ink-secondary);
   line-height: 1.4;
-  flex: 1;
-  min-width: 120px;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .img-dropzone.is-uploading .img-dropzone-status {

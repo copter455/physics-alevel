@@ -4901,10 +4901,17 @@
     } catch (err) {
       if (dz.dataset.uploadGen === myGen) {
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
-        const friendlyMsg =
-          rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1
-            ? "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.5-upload ก่อน"
-            : rawMsg;
+        let friendlyMsg = rawMsg;
+        if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.5.1-upload ก่อน";
+        } else if (
+          (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
+            rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
+          rawMsg.indexOf("authorizeDriveUpload") === -1
+        ) {
+          friendlyMsg =
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.5.1-upload แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+        }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
       }

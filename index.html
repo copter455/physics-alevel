@@ -683,11 +683,11 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5-upload</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5.1-upload</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
         1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการลากวาง/อัปโหลดรูปภาพโจทย์ ตัวเลือก และเฉลยลง Google Drive โดยตรง, ดึงโจทย์จากชีตเฉพาะเรื่อง และปุ่มกลับหน้าเมนู)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
-        3. กด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (หากระบบขอสิทธิ์ Google Drive เพิ่มเติมให้กดอนุญาต — ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) จากนั้นกดปุ่ม <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
+        3. เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง เพื่ออนุญาตสิทธิ์ Google Drive จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
     </section>
 
