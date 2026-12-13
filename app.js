@@ -38,8 +38,8 @@
     examSets: [],
     portalPillar: null,
     portalCategory: "ALEVEL",
-    portalGradeFilter: "ALL",
-    portalTermFilter: "ALL",
+    portalTopicSearch: "",
+    portalAdminVisFilter: "VISIBLE",
     pendingStartSetId: "",
     bankSummary: {
       totalQuestions: 0,
@@ -489,8 +489,8 @@
     }
     state.pendingStartSetId = "";
     state.portalPillar = null;
-    state.portalGradeFilter = "ALL";
-    state.portalTermFilter = "ALL";
+    state.portalTopicSearch = "";
+    state.portalAdminVisFilter = "VISIBLE";
     state.googleHint = data.googleHint || { firstName: "", lastName: "" };
     applyPortalPayload(data);
 
@@ -736,8 +736,8 @@
     state.activeAttemptsBySet = {};
     state.examSets = [];
     state.portalPillar = null;
-    state.portalGradeFilter = "ALL";
-    state.portalTermFilter = "ALL";
+    state.portalTopicSearch = "";
+    state.portalAdminVisFilter = "VISIBLE";
     state.pendingStartSetId = "";
     state.exam.attemptId = "";
     state.exam.draftDirty = false;
@@ -904,24 +904,82 @@
     renderAttemptsHistory();
   }
 
+  async function toggleExamSetVisibility(setId, triggerBtn) {
+    const setObj = getExamSetObj(setId);
+    if (!setObj) return;
+    const nextStatus = setObj.status === "OPEN" ? "HIDDEN" : "OPEN";
+    const origHtml = triggerBtn ? triggerBtn.innerHTML : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "กำลังบันทึก...";
+    }
+    try {
+      const res = await callApi("adminSaveExamSet", {
+        sessionToken: state.sessionToken,
+        isNew: false,
+        examSet: { ...setObj, status: nextStatus },
+      });
+      if (Array.isArray(res.examSets)) {
+        state.examSets = res.examSets;
+        if (state.admin.data) {
+          state.admin.data.examSets = res.examSets;
+        }
+      }
+      renderPortalDashboard();
+      if (state.admin.loaded) {
+        renderAllAdminDashboardViews();
+      }
+      showToast(
+        nextStatus === "OPEN"
+          ? '👁️ เปิดแสดง "' + setObj.title + '" ให้นักเรียนเห็นแล้ว'
+          : '🙈 ซ่อน "' + setObj.title + '" จากนักเรียนแล้ว'
+      );
+    } catch (err) {
+      if (triggerBtn) triggerBtn.innerHTML = origHtml;
+      const msg = String((err && err.message) || err || "");
+      if (msg.indexOf("ADMIN_PIN_REQUIRED") !== -1) {
+        state.adminRequiresPin = true;
+        openAdminPinModal();
+      } else {
+        showToast(msg, "danger");
+      }
+    } finally {
+      if (triggerBtn && document.body.contains(triggerBtn)) {
+        triggerBtn.disabled = false;
+      }
+    }
+  }
+
   function openPortalPillar(pillarId) {
     if (!pillarId) return;
     state.portalPillar = pillarId;
-    state.portalGradeFilter = "ALL";
-    state.portalTermFilter = "ALL";
+    state.portalTopicSearch = "";
+    const sInp = document.getElementById("portal-topic-search");
+    if (sInp) sInp.value = "";
+
     if (pillarId === "RETAKE") {
       state.portalCategory = "RETAKE";
     } else if (pillarId === "REVIEW") {
-      state.portalCategory = "MIDTERM";
+      state.portalCategory = "ALL";
     } else {
       state.portalCategory = "ALEVEL";
     }
+
+    if (state.isAdmin && (pillarId === "RETAKE" || pillarId === "REVIEW")) {
+      const pillarCats = pillarId === "RETAKE" ? ["RETAKE"] : ["LESSON", "MIDTERM", "FINAL"];
+      const hasVisible = (state.examSets || []).some(function (s) {
+        return pillarCats.indexOf(s.category) !== -1 && s.status !== "HIDDEN";
+      });
+      state.portalAdminVisFilter = hasVisible ? "VISIBLE" : "ALL";
+    }
+
     renderExamSetsCatalog();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function closePortalPillar() {
     state.portalPillar = null;
+    state.portalTopicSearch = "";
     renderExamSetsCatalog();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -944,12 +1002,17 @@
       }
 
       const cats = pillars[pid].categories || [];
-      let totalSets = 0;
+      let totalVisible = 0;
+      let hiddenSets = 0;
       let openReadySets = 0;
       let openQuestions = 0;
       sets.forEach(function (s) {
         if (cats.indexOf(s.category) === -1) return;
-        totalSets += 1;
+        if (s.status === "HIDDEN") {
+          hiddenSets += 1;
+          return;
+        }
+        totalVisible += 1;
         const qCount = Number(s.questionCount || 0);
         if (s.status === "OPEN" && qCount > 0) {
           openReadySets += 1;
@@ -957,13 +1020,27 @@
         }
       });
 
+      const isTopicMode = pid === "RETAKE" || pid === "REVIEW";
+      const unitLabel = isTopicMode ? "เรื่อง" : "ชุด";
+      let summaryText = "";
       if (openReadySets > 0) {
-        el.textContent = "พร้อมสอบ " + openReadySets + " ชุด • " + openQuestions + " ข้อ";
-      } else if (totalSets > 0) {
-        el.textContent = "เตรียมเปิดใช้งาน " + totalSets + " ชุด";
+        summaryText =
+          (isTopicMode ? "เปิดอยู่ " : "พร้อมสอบ ") +
+          openReadySets +
+          " " +
+          unitLabel +
+          " • " +
+          openQuestions +
+          " ข้อ";
+      } else if (totalVisible > 0) {
+        summaryText = "เตรียมเปิด " + totalVisible + " " + unitLabel;
       } else {
-        el.textContent = "รอครูเพิ่มชุดข้อสอบ";
+        summaryText = isTopicMode ? "ยังไม่มีเรื่องที่เปิดแสดง" : "รอครูเพิ่มชุดข้อสอบ";
       }
+      if (state.isAdmin && hiddenSets > 0) {
+        summaryText += " (ซ่อน " + hiddenSets + ")";
+      }
+      el.textContent = summaryText;
     });
   }
 
@@ -1019,143 +1096,92 @@
     if (subEl) subEl.textContent = pMeta.subtitle || "";
 
     const subTabsEl = document.getElementById("portal-sub-tabs");
-    const secFilterEl = document.getElementById("portal-secondary-filter-row");
-    const gradeFilter = state.portalGradeFilter || "ALL";
-    const termFilter = state.portalTermFilter || "ALL";
+    const searchWrap = document.getElementById("portal-topic-search-wrap");
+    const searchInput = document.getElementById("portal-topic-search");
     const cat = state.portalCategory || "ALEVEL";
+    const qStr = String(state.portalTopicSearch || "").trim().toLowerCase();
     let filtered = [];
 
-    if (pillarId === "RETAKE") {
-      const retakeSets = sets.filter(function (s) {
-        return s.category === "RETAKE";
+    if (pillarId === "RETAKE" || pillarId === "REVIEW") {
+      const pillarCats = pillarId === "RETAKE" ? ["RETAKE"] : ["LESSON", "MIDTERM", "FINAL"];
+      const poolSets = sets.filter(function (s) {
+        return pillarCats.indexOf(s.category) !== -1 && (state.isAdmin || s.status !== "HIDDEN");
       });
-      const gradeTabs = [
-        { val: "ALL", label: "ทั้งหมด" },
-        { val: "ม.4", label: "ซ่อมสอบ ม.4" },
-        { val: "ม.5", label: "ซ่อมสอบ ม.5" },
-        { val: "ม.6", label: "ซ่อมสอบ ม.6" },
-      ];
-      if (subTabsEl) {
-        subTabsEl.innerHTML = gradeTabs
-          .map(function (t) {
-            const cnt =
-              t.val === "ALL"
-                ? retakeSets.length
-                : retakeSets.filter(function (s) {
-                    return String(s.gradeLevel || "").indexOf(t.val) !== -1;
-                  }).length;
-            const active = gradeFilter === t.val;
-            return (
-              '<button type="button" class="catalog-cat-btn' +
-              (active ? " active" : "") +
-              '" role="tab" data-sub-mode="grade" data-sub-val="' +
-              escapeHtml(t.val) +
-              '" aria-selected="' +
-              (active ? "true" : "false") +
-              '"><span>' +
-              escapeHtml(t.label) +
-              '</span><span class="tab-badge">' +
-              cnt +
-              "</span></button>"
-            );
-          })
-          .join("");
-      }
-      if (secFilterEl) {
-        secFilterEl.classList.remove("hidden");
-        const termChips = [
-          { val: "ALL", label: "ทุกภาคเรียน" },
-          { val: "เทอม 1", label: "เทอม 1" },
-          { val: "เทอม 2", label: "เทอม 2" },
+
+      let visFiltered = poolSets;
+      if (state.isAdmin) {
+        const visFilter = state.portalAdminVisFilter || "VISIBLE";
+        const visCnt = poolSets.filter(function (s) {
+          return s.status !== "HIDDEN";
+        }).length;
+        const hidCnt = poolSets.filter(function (s) {
+          return s.status === "HIDDEN";
+        }).length;
+        const adminVisTabs = [
+          { val: "VISIBLE", label: "👁️ เปิดให้นักเรียนเห็น", count: visCnt },
+          { val: "HIDDEN", label: "🙈 ซ่อนจากนักเรียน", count: hidCnt },
+          { val: "ALL", label: "ทั้งหมด", count: poolSets.length },
         ];
-        secFilterEl.innerHTML =
-          '<span style="font-size: 13px; font-weight: 600; color: var(--ink-secondary); margin-right: 4px;">ภาคเรียน:</span>' +
-          termChips
-            .map(function (c) {
-              const active = termFilter === c.val;
-              return (
-                '<button type="button" class="grade-chip' +
-                (active ? " active" : "") +
-                '" data-term-filter="' +
-                escapeHtml(c.val) +
-                '">' +
-                escapeHtml(c.label) +
-                "</button>"
-              );
-            })
-            .join("");
+        if (subTabsEl) {
+          subTabsEl.classList.remove("hidden");
+          subTabsEl.innerHTML =
+            adminVisTabs
+              .map(function (t) {
+                const active = visFilter === t.val;
+                return (
+                  '<button type="button" class="catalog-cat-btn' +
+                  (active ? " active" : "") +
+                  '" role="tab" data-sub-mode="vis" data-sub-val="' +
+                  escapeHtml(t.val) +
+                  '" aria-selected="' +
+                  (active ? "true" : "false") +
+                  '"><span>' +
+                  escapeHtml(t.label) +
+                  '</span><span class="tab-badge">' +
+                  t.count +
+                  "</span></button>"
+                );
+              })
+              .join("") +
+            '<button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto;" data-sub-action="open-admin-sets">⚙️ จัดการ / เพิ่มเรื่อง</button>';
+        }
+        visFiltered = poolSets.filter(function (s) {
+          if (visFilter === "VISIBLE") return s.status !== "HIDDEN";
+          if (visFilter === "HIDDEN") return s.status === "HIDDEN";
+          return true;
+        });
+      } else {
+        if (subTabsEl) {
+          subTabsEl.innerHTML = "";
+          subTabsEl.classList.add("hidden");
+        }
       }
-      filtered = retakeSets.filter(function (s) {
-        if (gradeFilter !== "ALL" && String(s.gradeLevel || "").indexOf(gradeFilter) === -1) return false;
-        if (termFilter !== "ALL" && String(s.term || "").indexOf(termFilter) === -1) return false;
-        return true;
-      });
-    } else if (pillarId === "REVIEW") {
-      const reviewCats = [
-        { val: "MIDTERM", label: "ทบทวนก่อนสอบกลางภาค" },
-        { val: "FINAL", label: "ทบทวนก่อนสอบปลายภาค" },
-        { val: "LESSON", label: "แบบฝึกหัดทบทวนรายบท" },
-      ];
-      if (["MIDTERM", "FINAL", "LESSON"].indexOf(cat) === -1) {
-        state.portalCategory = "MIDTERM";
+
+      if (searchWrap) {
+        const showSearch = visFiltered.length >= 4 || Boolean(qStr);
+        searchWrap.classList.toggle("hidden", !showSearch);
       }
-      const activeReviewCat = state.portalCategory;
-      if (subTabsEl) {
-        subTabsEl.innerHTML = reviewCats
-          .map(function (t) {
-            const cnt = sets.filter(function (s) {
-              return s.category === t.val;
-            }).length;
-            const active = activeReviewCat === t.val;
-            return (
-              '<button type="button" class="catalog-cat-btn' +
-              (active ? " active" : "") +
-              '" role="tab" data-sub-mode="cat" data-sub-val="' +
-              escapeHtml(t.val) +
-              '" aria-selected="' +
-              (active ? "true" : "false") +
-              '"><span>' +
-              escapeHtml(t.label) +
-              '</span><span class="tab-badge">' +
-              cnt +
-              "</span></button>"
-            );
+      if (searchInput && searchInput.value !== (state.portalTopicSearch || "")) {
+        searchInput.value = state.portalTopicSearch || "";
+      }
+
+      filtered = qStr
+        ? visFiltered.filter(function (s) {
+            const hay = (
+              String(s.title || "") +
+              " " +
+              String(s.subtitle || "") +
+              " " +
+              String(s.notes || "") +
+              " " +
+              String(s.sourceSheet || "")
+            ).toLowerCase();
+            return hay.indexOf(qStr) !== -1;
           })
-          .join("");
-      }
-      if (secFilterEl) {
-        secFilterEl.classList.remove("hidden");
-        const grades = [
-          { val: "ALL", label: "ทุกระดับชั้น" },
-          { val: "ม.4", label: "ม.4" },
-          { val: "ม.5", label: "ม.5" },
-          { val: "ม.6", label: "ม.6" },
-        ];
-        secFilterEl.innerHTML =
-          '<span style="font-size: 13px; font-weight: 600; color: var(--ink-secondary); margin-right: 4px;">ระดับชั้น:</span>' +
-          grades
-            .map(function (g) {
-              const active = gradeFilter === g.val;
-              return (
-                '<button type="button" class="grade-chip' +
-                (active ? " active" : "") +
-                '" data-grade-filter="' +
-                escapeHtml(g.val) +
-                '">' +
-                escapeHtml(g.label) +
-                "</button>"
-              );
-            })
-            .join("");
-      }
-      filtered = sets.filter(function (s) {
-        if (s.category !== activeReviewCat) return false;
-        if (gradeFilter !== "ALL" && String(s.gradeLevel || "").indexOf(gradeFilter) === -1) return false;
-        return true;
-      });
+        : visFiltered;
     } else {
       const compExtraCount = sets.filter(function (s) {
-        return s.category === "COMPETITION";
+        return s.category === "COMPETITION" && (state.isAdmin || s.status !== "HIDDEN");
       }).length;
       const compCats = [
         { val: "ALEVEL", label: "ข้อสอบ A-Level (2564–2569)" },
@@ -1169,10 +1195,11 @@
       }
       const activeCompCat = state.portalCategory;
       if (subTabsEl) {
+        subTabsEl.classList.remove("hidden");
         subTabsEl.innerHTML = compCats
           .map(function (t) {
             const cnt = sets.filter(function (s) {
-              return s.category === t.val;
+              return s.category === t.val && (state.isAdmin || s.status !== "HIDDEN");
             }).length;
             const active = activeCompCat === t.val;
             return (
@@ -1191,12 +1218,11 @@
           })
           .join("");
       }
-      if (secFilterEl) {
-        secFilterEl.classList.add("hidden");
-        secFilterEl.innerHTML = "";
+      if (searchWrap) {
+        searchWrap.classList.add("hidden");
       }
       filtered = sets.filter(function (s) {
-        return s.category === activeCompCat;
+        return s.category === activeCompCat && (state.isAdmin || s.status !== "HIDDEN");
       });
     }
 
@@ -1214,9 +1240,17 @@
     }
 
     if (filtered.length === 0) {
+      const emptyMsg =
+        pillarId === "RETAKE" || pillarId === "REVIEW"
+          ? qStr
+            ? 'ไม่พบเรื่องที่ตรงกับคำค้น "' + escapeHtml(state.portalTopicSearch.trim()) + '"'
+            : state.isAdmin
+            ? "ยังไม่มีเรื่องในตัวกรองนี้ — สามารถกดปุ่ม จัดการ / เพิ่มเรื่อง หรือสลับแท็บ ซ่อนจากนักเรียน ด้านบน"
+            : "ขณะนี้ยังไม่มีเรื่องที่เปิดให้ทำในหมวดนี้ (รอครูผู้สอนเปิดหัวข้อ)"
+          : "ยังไม่มีชุดข้อสอบในหมวดย่อยที่เลือก";
       grid.innerHTML =
         '<div style="grid-column:1/-1; text-align:center; padding:32px 16px; color:var(--ink-muted); background:var(--bg-elevated); border-radius:12px;">' +
-        "ยังไม่มีชุดข้อสอบในหมวดย่อยและตัวกรองที่เลือก" +
+        emptyMsg +
         "</div>";
       return;
     }
@@ -1281,7 +1315,7 @@
             : "∞ ไม่จำกัดเวลา";
 
         const gradeChip =
-          (s.category === "RETAKE" || s.category === "MIDTERM" || s.category === "FINAL" || s.category === "LESSON") &&
+          (s.category === "ALEVEL" || s.category === "SAMAN" || s.category === "COMPETITION") &&
           s.gradeLevel
             ? '<span class="set-meta-chip">' +
               escapeHtml(s.gradeLevel + (s.term && s.term !== "-" ? " " + s.term : "")) +
@@ -1434,6 +1468,25 @@
           ">" +
           escapeHtml(btnLabel) +
           "</button>" +
+          (state.isAdmin
+            ? '<button type="button" class="admin-vis-toggle-btn ' +
+              (s.status === "OPEN"
+                ? "is-visible"
+                : s.status === "COMING_SOON"
+                ? "is-coming"
+                : "is-hidden") +
+              ' btn-portal-vis-toggle" data-toggle-vis-set-id="' +
+              escapeHtml(s.setId) +
+              '">' +
+              escapeHtml(
+                s.status === "OPEN"
+                  ? "👁️ นักเรียนเห็นอยู่ • คลิกเพื่อซ่อน"
+                  : s.status === "COMING_SOON"
+                  ? "🔜 เร็วๆ นี้ • คลิกเพื่อเปิดให้ทำ"
+                  : "🙈 ซ่อนจากนักเรียน • คลิกเพื่อเปิดแสดง"
+              ) +
+              "</button>"
+            : "") +
           "</div>" +
           "</article>"
         );
@@ -1443,6 +1496,12 @@
     grid.querySelectorAll(".btn-start-set").forEach(function (btn) {
       btn.addEventListener("click", function () {
         requestStartExamSet(btn.getAttribute("data-set-id"));
+      });
+    });
+
+    grid.querySelectorAll(".btn-portal-vis-toggle").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        toggleExamSetVisibility(btn.getAttribute("data-toggle-vis-set-id"), btn);
       });
     });
   }
@@ -4197,7 +4256,7 @@
 
     let html =
       '<table class="admin-table"><thead><tr>' +
-      "<th>รหัสชุด / หมวด</th><th>ชื่อชุดข้อสอบ &amp; ระดับชั้น</th><th>จำนวนข้อ</th><th>เวลา</th><th>คะแนนเต็ม</th><th>สถานะ</th><th>จัดการ</th>" +
+      "<th>รหัสชุด / หมวด</th><th>ชื่อเรื่อง / ชุดข้อสอบ</th><th>จำนวนข้อ</th><th>เวลา</th><th>คะแนนเต็ม</th><th>แสดงให้นักเรียนเห็น</th><th>จัดการ</th>" +
       "</tr></thead><tbody>";
 
     sets.forEach(function (s) {
@@ -4213,6 +4272,25 @@
               : "<strong>" + s.questionCount + " ข้อ</strong>") +
             "<div style='font-size:11px; color:var(--ink-muted);'>ปรนัย " + s.mcCount + " • เติม " + s.numCount + (Number(s.passScorePercent || 0) > 0 ? " • ผ่าน ≥ " + s.passScorePercent + "%" : "") + "</div>";
 
+      const subParts = [];
+      if (s.gradeLevel) {
+        subParts.push(s.gradeLevel + (s.term && s.term !== "-" ? " • " + s.term : ""));
+      }
+      if (s.subtitle) subParts.push(s.subtitle);
+
+      const visBtnCls =
+        s.status === "OPEN"
+          ? "admin-vis-toggle-btn is-visible"
+          : s.status === "COMING_SOON"
+          ? "admin-vis-toggle-btn is-coming"
+          : "admin-vis-toggle-btn is-hidden";
+      const visBtnLabel =
+        s.status === "OPEN"
+          ? "👁️ เปิดแสดง"
+          : s.status === "COMING_SOON"
+          ? "🔜 เร็วๆ นี้"
+          : "🙈 ซ่อนอยู่";
+
       html +=
         "<tr>" +
         "<td>" +
@@ -4221,9 +4299,9 @@
         "</td>" +
         "<td>" +
         '<div style="font-weight:700;">' + escapeHtml(s.title) + "</div>" +
-        '<div style="font-size:12px; color:var(--ink-muted);">' +
-        escapeHtml((s.gradeLevel || "—") + (s.term && s.term !== "-" ? " • " + s.term : "") + (s.subtitle ? " — " + s.subtitle : "")) +
-        "</div>" +
+        (subParts.length > 0
+          ? '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(subParts.join(" — ")) + "</div>"
+          : "") +
         (s.sourceSheet
           ? '<div style="font-size:11.5px; color:var(--brand-blue); font-weight:600; margin-top:2px;">📄 ชีต: ' +
             escapeHtml(s.sourceSheet) +
@@ -4237,11 +4315,16 @@
         '<div style="font-size:11px; color:var(--ink-muted);">MC:' + s.mcPoints + " NUM:" + s.numPoints + "</div>" +
         "</td>" +
         "<td>" +
-        '<select class="form-select adm-set-status-sel" data-set-id="' + escapeHtml(s.setId) + '" style="min-height:36px; padding:4px 8px; font-size:12.5px; width:auto;">' +
-        '<option value="OPEN"' + (s.status === "OPEN" ? " selected" : "") + ">🟢 OPEN</option>" +
-        '<option value="COMING_SOON"' + (s.status === "COMING_SOON" ? " selected" : "") + ">🟡 COMING_SOON</option>" +
-        '<option value="HIDDEN"' + (s.status === "HIDDEN" ? " selected" : "") + ">⚪ HIDDEN</option>" +
+        '<div style="display:flex; flex-direction:column; gap:5px; min-width:136px;">' +
+        '<button type="button" class="' + visBtnCls + ' adm-vis-toggle-btn" data-set-id="' + escapeHtml(s.setId) + '">' +
+        escapeHtml(visBtnLabel) +
+        "</button>" +
+        '<select class="form-select adm-set-status-sel" data-set-id="' + escapeHtml(s.setId) + '" style="min-height:30px; padding:2px 6px; font-size:11.5px; width:100%;">' +
+        '<option value="OPEN"' + (s.status === "OPEN" ? " selected" : "") + ">OPEN (เปิดทำ)</option>" +
+        '<option value="HIDDEN"' + (s.status === "HIDDEN" ? " selected" : "") + ">HIDDEN (ซ่อน)</option>" +
+        '<option value="COMING_SOON"' + (s.status === "COMING_SOON" ? " selected" : "") + ">COMING_SOON (เร็วๆ นี้)</option>" +
         "</select>" +
+        "</div>" +
         "</td>" +
         '<td><div style="display:flex; gap:6px; flex-wrap:wrap;">' +
         '<button type="button" class="btn btn-secondary btn-sm btn-adm-edit-set" data-set-id="' + escapeHtml(s.setId) + '">แก้ไขชุด</button>' +
@@ -4251,6 +4334,12 @@
     });
     html += "</tbody></table>";
     wrap.innerHTML = html;
+
+    wrap.querySelectorAll(".adm-vis-toggle-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        toggleExamSetVisibility(btn.getAttribute("data-set-id"), btn);
+      });
+    });
 
     wrap.querySelectorAll(".adm-set-status-sel").forEach(function (sel) {
       sel.addEventListener("change", async function () {
@@ -4310,14 +4399,20 @@
     const defaultCat =
       isNew && state.admin.setsCatFilter && state.admin.setsCatFilter !== "ALL"
         ? state.admin.setsCatFilter
-        : "MIDTERM";
+        : "LESSON";
+    const defaultDur =
+      defaultCat === "RETAKE" || defaultCat === "LESSON"
+        ? 0
+        : defaultCat === "ALEVEL" || defaultCat === "SAMAN" || defaultCat === "COMPETITION"
+        ? 90
+        : 60;
     document.getElementById("seted-category").value = isNew ? defaultCat : setObj.category;
     document.getElementById("seted-title").value = isNew ? "" : setObj.title;
     document.getElementById("seted-subtitle").value = isNew ? "" : setObj.subtitle;
-    document.getElementById("seted-grade").value = isNew ? "ม.4" : setObj.gradeLevel;
-    document.getElementById("seted-term").value = isNew ? "เทอม 1" : setObj.term;
+    document.getElementById("seted-grade").value = isNew ? "" : (setObj.gradeLevel || "");
+    document.getElementById("seted-term").value = isNew ? "-" : (setObj.term || "-");
     document.getElementById("seted-year").value = isNew || !setObj.yearBE ? "" : setObj.yearBE;
-    document.getElementById("seted-duration").value = isNew ? (defaultCat === "RETAKE" ? 0 : 60) : setObj.durationMinutes;
+    document.getElementById("seted-duration").value = isNew ? defaultDur : setObj.durationMinutes;
     document.getElementById("seted-mc-pts").value = isNew ? 1 : setObj.mcPoints;
     document.getElementById("seted-num-pts").value = isNew ? 2 : setObj.numPoints;
     document.getElementById("seted-status").value = isNew ? "OPEN" : setObj.status;
@@ -4809,8 +4904,7 @@
     });
     document.getElementById("btn-nav-student").addEventListener("click", function () {
       state.portalPillar = null;
-      state.portalGradeFilter = "ALL";
-      state.portalTermFilter = "ALL";
+      state.portalTopicSearch = "";
       renderPortalDashboard();
       showView("view-portal");
     });
@@ -4844,30 +4938,30 @@
     });
 
     document.getElementById("portal-sub-tabs").addEventListener("click", function (ev) {
+      const actionBtn = ev.target.closest("[data-sub-action]");
+      if (actionBtn) {
+        if (actionBtn.getAttribute("data-sub-action") === "open-admin-sets") {
+          state.admin.activeTab = "sets";
+          openAdminDashboard(false);
+          switchAdminTab("sets");
+        }
+        return;
+      }
       const btn = ev.target.closest("[data-sub-mode]");
       if (!btn) return;
       const mode = btn.getAttribute("data-sub-mode");
       const val = btn.getAttribute("data-sub-val") || "";
-      if (mode === "grade") {
-        state.portalGradeFilter = val || "ALL";
+      if (mode === "vis") {
+        state.portalAdminVisFilter = val || "VISIBLE";
       } else if (mode === "cat") {
-        state.portalCategory = val || "MIDTERM";
+        state.portalCategory = val || "ALEVEL";
       }
       renderExamSetsCatalog();
     });
 
-    document.getElementById("portal-secondary-filter-row").addEventListener("click", function (ev) {
-      const gradeBtn = ev.target.closest("[data-grade-filter]");
-      if (gradeBtn) {
-        state.portalGradeFilter = gradeBtn.getAttribute("data-grade-filter") || "ALL";
-        renderExamSetsCatalog();
-        return;
-      }
-      const termBtn = ev.target.closest("[data-term-filter]");
-      if (termBtn) {
-        state.portalTermFilter = termBtn.getAttribute("data-term-filter") || "ALL";
-        renderExamSetsCatalog();
-      }
+    document.getElementById("portal-topic-search").addEventListener("input", function (ev) {
+      state.portalTopicSearch = ev.target.value || "";
+      renderExamSetsCatalog();
     });
 
     document.getElementById("tab-btn-chapters").addEventListener("click", function () {
@@ -5004,11 +5098,21 @@
     });
     document.getElementById("seted-category").addEventListener("change", function (ev) {
       if (state.admin.editingSetOriginalId) return;
-      if (ev.target.value === "RETAKE") {
+      const val = ev.target.value;
+      if (val === "RETAKE") {
         document.getElementById("seted-duration").value = 0;
         document.getElementById("seted-sample-count").value = 10;
         document.getElementById("seted-pass-percent").value = 60;
+      } else if (val === "LESSON") {
+        document.getElementById("seted-duration").value = 0;
+        document.getElementById("seted-sample-count").value = 0;
+        document.getElementById("seted-pass-percent").value = 0;
+      } else if (val === "MIDTERM" || val === "FINAL") {
+        document.getElementById("seted-duration").value = 60;
+        document.getElementById("seted-sample-count").value = 0;
+        document.getElementById("seted-pass-percent").value = 0;
       } else {
+        document.getElementById("seted-duration").value = 90;
         document.getElementById("seted-sample-count").value = 0;
         document.getElementById("seted-pass-percent").value = 0;
       }
@@ -5269,8 +5373,7 @@
       try {
         const res = await callApi("getPortalData", { sessionToken: state.sessionToken });
         state.portalPillar = null;
-        state.portalGradeFilter = "ALL";
-        state.portalTermFilter = "ALL";
+        state.portalTopicSearch = "";
         applyPortalPayload(res);
         if (state.isAdmin) {
           showView("view-admin");

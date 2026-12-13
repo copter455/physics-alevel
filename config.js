@@ -17,7 +17,7 @@ window.APP_CONFIG = {
       orderLabel: "01",
       kicker: "หมวดที่ 1 / 3 • ซ่อมสอบ",
       title: "ซ่อมสอบ",
-      subtitle: "ระบบสุ่มโจทย์จากคลังให้ใหม่ทุกครั้ง ทำซ้ำได้ไม่จำกัดจนกว่าจะผ่านเกณฑ์ พร้อมบันทึกคะแนนสูงสุดผูกกับบัญชี Gmail ของคุณ",
+      subtitle: "สุ่มโจทย์แยกตามเรื่อง ทำซ้ำได้ไม่จำกัดจนกว่าจะผ่านเกณฑ์ พร้อมบันทึกคะแนนสูงสุดผูกกับบัญชี Gmail ของคุณ",
       categories: ["RETAKE"],
       defaultSub: "RETAKE"
     },
@@ -26,9 +26,9 @@ window.APP_CONFIG = {
       orderLabel: "02",
       kicker: "หมวดที่ 2 / 3 • ทบทวนบทเรียน",
       title: "ทบทวนบทเรียน",
-      subtitle: "ทบทวนเนื้อหารายบท และเตรียมความพร้อมก่อนสอบกลางภาค–ปลายภาค (ม.4–ม.6)",
+      subtitle: "เลือกเรื่องที่ต้องการทบทวน ฝึกทำโจทย์แยกตามบทเรียนและดูเฉลยได้ทันที",
       categories: ["MIDTERM", "FINAL", "LESSON"],
-      defaultSub: "MIDTERM"
+      defaultSub: "ALL"
     },
     COMPETITION: {
       id: "COMPETITION",
@@ -66,8 +66,8 @@ window.APP_CONFIG = {
     LESSON: {
       id: "LESSON",
       pillar: "REVIEW",
-      label: "แบบฝึกหัดทบทวนรายบท",
-      shortLabel: "ทบทวนรายบท",
+      label: "ทบทวนบทเรียน (แบ่งตามเรื่อง)",
+      shortLabel: "ทบทวนบทเรียน",
       badgeClass: "cat-lesson"
     },
     ALEVEL: {
