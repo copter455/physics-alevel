@@ -39,6 +39,7 @@
     portalPillar: null,
     portalCategory: "ALEVEL",
     portalTopicSearch: "",
+    portalGroupFilter: "ALL",
     portalAdminVisFilter: "VISIBLE",
     pendingStartSetId: "",
     bankSummary: {
@@ -490,6 +491,7 @@
     state.pendingStartSetId = "";
     state.portalPillar = null;
     state.portalTopicSearch = "";
+    state.portalGroupFilter = "ALL";
     state.portalAdminVisFilter = "VISIBLE";
     state.googleHint = data.googleHint || { firstName: "", lastName: "" };
     applyPortalPayload(data);
@@ -737,6 +739,7 @@
     state.examSets = [];
     state.portalPillar = null;
     state.portalTopicSearch = "";
+    state.portalGroupFilter = "ALL";
     state.portalAdminVisFilter = "VISIBLE";
     state.pendingStartSetId = "";
     state.exam.attemptId = "";
@@ -950,10 +953,32 @@
     }
   }
 
+  function resolveSetIpstGroupNo(s) {
+    if (!s) return 0;
+    const chList = (window.APP_CONFIG && window.APP_CONFIG.CHAPTERS) || [];
+    const idMatch = String(s.setId || "").match(/REVIEW_CH(\d+)/i);
+    const titleMatch = String((s.title || "") + " " + (s.notes || "")).match(/บทที่\s*(\d{1,2})/);
+    const chNo = idMatch ? Number(idMatch[1]) : titleMatch ? Number(titleMatch[1]) : 0;
+    if (chNo >= 1 && chNo <= 20) {
+      const found = chList.find(function (c) {
+        return Number(c.no) === chNo;
+      });
+      if (found && found.groupNo) return Number(found.groupNo);
+    }
+    const metaText = String((s.subtitle || "") + " " + (s.notes || "")).toLowerCase();
+    if (metaText.indexOf("กลศาสตร์") !== -1) return 1;
+    if (metaText.indexOf("คลื่นกลและแสง") !== -1) return 2;
+    if (metaText.indexOf("ฟิสิกส์แผนใหม่") !== -1) return 5;
+    if (metaText.indexOf("ความร้อน") !== -1) return 4;
+    if (metaText.indexOf("ไฟฟ้า") !== -1) return 3;
+    return 0;
+  }
+
   function openPortalPillar(pillarId) {
     if (!pillarId) return;
     state.portalPillar = pillarId;
     state.portalTopicSearch = "";
+    state.portalGroupFilter = "ALL";
     const sInp = document.getElementById("portal-topic-search");
     if (sInp) sInp.value = "";
 
@@ -980,6 +1005,7 @@
   function closePortalPillar() {
     state.portalPillar = null;
     state.portalTopicSearch = "";
+    state.portalGroupFilter = "ALL";
     renderExamSetsCatalog();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -1098,6 +1124,8 @@
     const subTabsEl = document.getElementById("portal-sub-tabs");
     const searchWrap = document.getElementById("portal-topic-search-wrap");
     const searchInput = document.getElementById("portal-topic-search");
+    const groupChipsEl = document.getElementById("portal-group-chips");
+    const groupFilter = state.portalGroupFilter || "ALL";
     const cat = state.portalCategory || "ALEVEL";
     const qStr = String(state.portalTopicSearch || "").trim().toLowerCase();
     let filtered = [];
@@ -1157,8 +1185,57 @@
         }
       }
 
+      const rawVisCount = visFiltered.length;
+      if (pillarId === "REVIEW") {
+        const gCounts = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
+        visFiltered.forEach(function (s) {
+          const g = resolveSetIpstGroupNo(s);
+          if (g >= 1 && g <= 5) gCounts[String(g)]++;
+        });
+        if (groupChipsEl) {
+          const showGroups = rawVisCount >= 4 || groupFilter !== "ALL";
+          groupChipsEl.classList.toggle("hidden", !showGroups);
+          if (showGroups) {
+            const groupDefs = [
+              { val: "ALL", label: "ทุกกลุ่มสาระ (" + rawVisCount + ")" },
+              { val: "1", label: "1. กลศาสตร์ (" + gCounts["1"] + ")" },
+              { val: "2", label: "2. คลื่นและแสง (" + gCounts["2"] + ")" },
+              { val: "3", label: "3. ไฟฟ้าและแม่เหล็ก (" + gCounts["3"] + ")" },
+              { val: "4", label: "4. ความร้อนและสสาร (" + gCounts["4"] + ")" },
+              { val: "5", label: "5. ฟิสิกส์แผนใหม่ (" + gCounts["5"] + ")" },
+            ].filter(function (g) {
+              return g.val === "ALL" || state.isAdmin || gCounts[g.val] > 0 || groupFilter === g.val;
+            });
+            groupChipsEl.innerHTML = groupDefs
+              .map(function (g) {
+                const active = groupFilter === g.val;
+                return (
+                  '<button type="button" class="grade-chip' +
+                  (active ? " active" : "") +
+                  '" data-group-filter="' +
+                  escapeHtml(g.val) +
+                  '">' +
+                  escapeHtml(g.label) +
+                  "</button>"
+                );
+              })
+              .join("");
+          } else {
+            groupChipsEl.innerHTML = "";
+          }
+        }
+        if (groupFilter !== "ALL") {
+          visFiltered = visFiltered.filter(function (s) {
+            return String(resolveSetIpstGroupNo(s)) === groupFilter;
+          });
+        }
+      } else if (groupChipsEl) {
+        groupChipsEl.classList.add("hidden");
+        groupChipsEl.innerHTML = "";
+      }
+
       if (searchWrap) {
-        const showSearch = visFiltered.length >= 4 || Boolean(qStr);
+        const showSearch = rawVisCount >= 4 || Boolean(qStr);
         searchWrap.classList.toggle("hidden", !showSearch);
       }
       if (searchInput && searchInput.value !== (state.portalTopicSearch || "")) {
@@ -1217,6 +1294,10 @@
             );
           })
           .join("");
+      }
+      if (groupChipsEl) {
+        groupChipsEl.classList.add("hidden");
+        groupChipsEl.innerHTML = "";
       }
       if (searchWrap) {
         searchWrap.classList.add("hidden");
@@ -4905,6 +4986,7 @@
     document.getElementById("btn-nav-student").addEventListener("click", function () {
       state.portalPillar = null;
       state.portalTopicSearch = "";
+      state.portalGroupFilter = "ALL";
       renderPortalDashboard();
       showView("view-portal");
     });
@@ -4961,6 +5043,13 @@
 
     document.getElementById("portal-topic-search").addEventListener("input", function (ev) {
       state.portalTopicSearch = ev.target.value || "";
+      renderExamSetsCatalog();
+    });
+
+    document.getElementById("portal-group-chips").addEventListener("click", function (ev) {
+      const btn = ev.target.closest("[data-group-filter]");
+      if (!btn) return;
+      state.portalGroupFilter = btn.getAttribute("data-group-filter") || "ALL";
       renderExamSetsCatalog();
     });
 
@@ -5374,6 +5463,7 @@
         const res = await callApi("getPortalData", { sessionToken: state.sessionToken });
         state.portalPillar = null;
         state.portalTopicSearch = "";
+        state.portalGroupFilter = "ALL";
         applyPortalPayload(res);
         if (state.isAdmin) {
           showView("view-admin");
