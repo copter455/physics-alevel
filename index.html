@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.7-qmanager -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.8-youtube -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.7-qmanager</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.8-youtube</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับการดูโจทย์ทั้งหมด สลับลำดับ และแก้ไขโจทย์/เฉลยจากหน้า Admin รวมถึงคำตอบอัตนัย 8 หลักทศนิยม 3 ตำแหน่งและการอัปโหลดรูป Drive กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับช่องใส่ลิงก์คลิปเฉลย YouTube ในคลังโจทย์และหน้าเฉลยหลังส่งข้อสอบ รวมถึงตัวจัดการโจทย์และการอัปโหลดรูป Drive กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -683,9 +683,9 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.7-qmanager</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.8-youtube</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการดูโจทย์ทั้งหมดในแต่ละหัวข้อ, สลับลำดับข้อ, แก้ไขโจทย์/เฉลย และคำตอบอัตนัย 8.3)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับช่องลิงก์คลิปเฉลย YouTube ในคลังโจทย์, ตัวจัดการโจทย์ และหน้าเฉลยหลังส่งข้อสอบ พร้อมดูโจทย์/สลับลำดับ/แก้เฉลยและอัตนัย 8.3)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
         3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
@@ -963,6 +963,7 @@
             <li><strong>คอลัมน์ T (<code>Question_Order</code>):</strong> ลำดับข้อ <code>1, 2, 3...</code> (ใช้สำหรับชุดเรียงตามลำดับที่ตั้ง <code>Sample_Count = 0</code>)</li>
             <li><strong>คอลัมน์ U (<code>Points</code>):</strong> คะแนนเฉพาะข้อ (ถ้าเว้นว่าง ระบบจะใช้คะแนนมาตรฐาน <code>MC_Points</code>/<code>NUM_Points</code> ของชุดนั้น)</li>
             <li><strong>คอลัมน์ V–Z (<code>Choice_1_Image..Choice_5_Image</code>):</strong> ลิงก์รูปภาพของแต่ละตัวเลือก (ถ้าโจทย์หรือตัวเลือกเป็นรูปภาพ รองรับลิงก์ https:// หรือลิงก์ Google Drive)</li>
+            <li><strong>คอลัมน์ AA (<code>Solution_Video_URL</code>):</strong> ลิงก์คลิปวิดีโอเฉลยจาก YouTube (ไม่บังคับ รองรับลิงก์ <code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, <code>shorts/...</code> หรือระบุเวลาเริ่ม เช่น <code>?t=1m30s</code>)</li>
             <li><strong>ตั้งค่าซ่อมสอบสุ่มโจทย์ใน <code>Exam_Sets</code>:</strong> คอลัมน์ O (<code>Sample_Count</code>) ใส่จำนวนข้อที่สุ่มต่อครั้ง (เช่น <code>10</code> หรือ <code>0</code> ถ้าไม่สุ่ม), คอลัมน์ P (<code>Pass_Score_Percent</code>) ใส่เกณฑ์ผ่าน % (เช่น <code>60</code>), และ <code>Duration_Minutes</code> ใส่ <code>0</code> เพื่อให้ทำได้ไม่จำกัดเวลา</li>
             <li><strong>แยกชีตข้อสอบเฉพาะเรื่อง (<code>Source_Sheet</code> คอลัมน์ Q):</strong> หากสร้างแท็บใหม่ในรูปแบบ 11 คอลัมน์ (<code>โจทย์, รูปโจทย์, ตัวเลือก 1, รูปตัวเลือก 1, ..., ตัวเลือก 4, รูปตัวเลือก 4, เฉลย</code> เช่น <code>ซ่อมสอบ_คลื่น</code>) สามารถใส่ชื่อแท็บในคอลัมน์ Q หรือเลือกจากช่อง <strong>ชีตแหล่งข้อมูลโจทย์</strong> ในหน้าต่างสร้าง/แก้ไขชุดข้อสอบได้ทันที โดยไม่ต้องคัดลอกมาไว้ใน <code>Questions_Bank</code></li>
           </ul>
@@ -1549,6 +1550,18 @@
         <div class="form-group">
           <label for="addq-sol-note" class="form-label">คำอธิบายวิธีทำ / เฉลยสรุป (รองรับ LaTeX)</label>
           <input id="addq-sol-note" type="text" class="form-input" placeholder="เช่น ใช้สมการ $v = u + at$" />
+        </div>
+
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label for="addq-sol-video-url" class="form-label">ลิงก์คลิปวิดีโอเฉลย YouTube (ไม่บังคับ)</label>
+          <input
+            id="addq-sol-video-url"
+            type="text"
+            inputmode="url"
+            class="form-input"
+            placeholder="https://www.youtube.com/watch?v=... หรือ https://youtu.be/... (รองรับ ?t=1m30s)"
+          />
+          <div id="addq-sol-video-preview" class="addq-yt-preview hidden"></div>
         </div>
 
         <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px;">

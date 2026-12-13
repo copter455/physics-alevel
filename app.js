@@ -535,6 +535,251 @@
     return s;
   }
 
+  function parseYoutubeTimeToSeconds(raw) {
+    const t = String(raw || "").trim();
+    if (!t) return 0;
+    if (/^\d+s?$/i.test(t)) {
+      const n = parseInt(t, 10);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    const hm = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+    if (hm && (hm[1] || hm[2] || hm[3])) {
+      const total =
+        Number(hm[1] || 0) * 3600 +
+        Number(hm[2] || 0) * 60 +
+        Number(hm[3] || 0);
+      return Number.isFinite(total) && total > 0 ? total : 0;
+    }
+    return 0;
+  }
+
+  function formatYoutubeStartLabel(sec) {
+    const total = Math.max(0, Math.floor(Number(sec || 0)));
+    if (!total) return "";
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad2 = function (v) {
+      return v < 10 ? "0" + v : String(v);
+    };
+    if (h > 0) {
+      return h + ":" + pad2(m) + ":" + pad2(s);
+    }
+    return m + ":" + pad2(s);
+  }
+
+  function parseYoutubeVideoInfo(rawUrl) {
+    let s = String(rawUrl || "").trim();
+    if (!s || /\s/.test(s)) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^https?:\/\//i.test(s)) {
+      return null;
+    }
+    if (/^\/\//.test(s)) {
+      s = "https:" + s;
+    } else if (!/^https?:\/\//i.test(s)) {
+      s = "https://" + s.replace(/^\/+/, "");
+    }
+
+    const m = s.match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i);
+    if (!m) return null;
+    const rawHost = m[1] || "";
+    if (rawHost.indexOf("@") !== -1) return null;
+    const host = rawHost.toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "");
+    const path = m[2] || "";
+    const query = m[3] || "";
+    const hash = m[4] || "";
+
+    const isYoutuBe = host === "youtu.be";
+    const isYouTube =
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "music.youtube.com" ||
+      host === "youtube-nocookie.com";
+    if (!isYoutuBe && !isYouTube) return null;
+
+    let videoId = "";
+    if (isYoutuBe) {
+      const pm = path.match(/^\/([^/?#]+)/);
+      if (pm && /^[A-Za-z0-9_-]{6,20}$/.test(pm[1])) {
+        videoId = pm[1];
+      }
+    } else if (/^\/watch(?:\/|$)/i.test(path)) {
+      const qm = query.match(/(?:^\?|&)v=([^&#]+)/i);
+      if (qm) {
+        let cand = "";
+        try {
+          cand = decodeURIComponent(qm[1]);
+        } catch (_) {
+          cand = qm[1];
+        }
+        if (/^[A-Za-z0-9_-]{6,20}$/.test(cand)) videoId = cand;
+      }
+    } else {
+      const pm = path.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/i);
+      if (pm && /^[A-Za-z0-9_-]{6,20}$/.test(pm[1])) {
+        videoId = pm[1];
+      }
+    }
+    if (!videoId) return null;
+
+    let startSeconds = 0;
+    const tMatch = (query + "&" + hash).match(/(?:^\?|&|#)(?:t|start)=([0-9hmsHMS]+)/i);
+    if (tMatch && tMatch[1]) {
+      startSeconds = parseYoutubeTimeToSeconds(tMatch[1]);
+    }
+
+    return {
+      videoId: videoId,
+      startSeconds: startSeconds,
+      watchUrl:
+        "https://www.youtube.com/watch?v=" +
+        videoId +
+        (startSeconds > 0 ? "&t=" + startSeconds + "s" : ""),
+      embedUrl:
+        "https://www.youtube-nocookie.com/embed/" +
+        videoId +
+        "?autoplay=1&rel=0" +
+        (startSeconds > 0 ? "&start=" + startSeconds : ""),
+      thumbUrl: "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
+    };
+  }
+
+  function buildYoutubeSolutionPlayerEl(rawUrl, opts) {
+    const info = parseYoutubeVideoInfo(rawUrl);
+    if (!info) return null;
+
+    const startLabel = formatYoutubeStartLabel(info.startSeconds);
+
+    const facadeBtn = document.createElement("button");
+    facadeBtn.type = "button";
+    facadeBtn.className = "yt-facade-box";
+    facadeBtn.setAttribute("aria-label", "เล่นคลิปวิดีโอเฉลย YouTube");
+
+    const thumb = document.createElement("img");
+    thumb.className = "yt-facade-thumb";
+    thumb.src = info.thumbUrl;
+    thumb.alt = "ภาพตัวอย่างคลิปเฉลย YouTube";
+    thumb.loading = "lazy";
+
+    const pill = document.createElement("span");
+    pill.className = "yt-play-pill";
+    pill.textContent =
+      "▶ กดเล่นคลิปเฉลย" + (startLabel ? " (เริ่ม " + startLabel + ")" : "");
+
+    facadeBtn.appendChild(thumb);
+    facadeBtn.appendChild(pill);
+
+    facadeBtn.addEventListener("click", function () {
+      const playerHost = document.createElement("div");
+      playerHost.className = "yt-facade-box";
+      playerHost.style.cursor = "default";
+
+      const iframe = document.createElement("iframe");
+      iframe.className = "yt-embed-iframe";
+      iframe.src = info.embedUrl;
+      iframe.title = "คลิปวิดีโอเฉลย YouTube";
+      iframe.allow =
+        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      iframe.allowFullscreen = true;
+
+      playerHost.appendChild(iframe);
+      if (facadeBtn.parentNode) {
+        facadeBtn.parentNode.replaceChild(playerHost, facadeBtn);
+      }
+    });
+
+    if (opts && opts.compactTitle) {
+      return facadeBtn;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "solution-video-wrap";
+
+    const head = document.createElement("div");
+    head.className = "solution-video-head";
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "solution-video-head-title";
+    titleSpan.textContent =
+      "🎬 คลิปวิดีโออธิบายวิธีทำ" + (startLabel ? " • เริ่ม " + startLabel : "");
+
+    const openLink = document.createElement("a");
+    openLink.href = info.watchUrl;
+    openLink.target = "_blank";
+    openLink.rel = "noopener noreferrer";
+    openLink.className = "btn btn-secondary btn-xs";
+    openLink.textContent = "↗ เปิดบน YouTube";
+
+    head.appendChild(titleSpan);
+    head.appendChild(openLink);
+    wrap.appendChild(head);
+    wrap.appendChild(facadeBtn);
+    return wrap;
+  }
+
+  function updateAddQuestionYoutubePreview(optVal) {
+    const previewEl = document.getElementById("addq-sol-video-preview");
+    if (!previewEl) return;
+
+    const inp = document.getElementById("addq-sol-video-url");
+    const rawVal = optVal !== undefined ? String(optVal || "") : (inp ? String(inp.value || "") : "");
+    const trimmed = rawVal.trim();
+
+    if (!trimmed) {
+      previewEl.classList.add("hidden");
+      previewEl.classList.remove("is-error");
+      previewEl.innerHTML = "";
+      return;
+    }
+
+    const info = parseYoutubeVideoInfo(trimmed);
+    previewEl.classList.remove("hidden");
+    previewEl.innerHTML = "";
+
+    if (!info) {
+      previewEl.classList.add("is-error");
+      const errSpan = document.createElement("span");
+      errSpan.style.cssText = "font-size:13px; font-weight:600;";
+      errSpan.textContent =
+        "⚠️ รูปแบบลิงก์ YouTube ไม่ถูกต้อง กรุณาใช้ลิงก์ https://www.youtube.com/watch?v=... หรือ https://youtu.be/...";
+      previewEl.appendChild(errSpan);
+      return;
+    }
+
+    previewEl.classList.remove("is-error");
+    const thumb = document.createElement("img");
+    thumb.className = "addq-yt-preview-thumb";
+    thumb.src = info.thumbUrl;
+    thumb.alt = "ตัวอย่างคลิปเฉลย YouTube";
+    thumb.loading = "lazy";
+
+    const infoCol = document.createElement("div");
+    infoCol.style.cssText = "display:flex; flex-direction:column; gap:6px; flex:1; min-width:180px;";
+
+    const statusLine = document.createElement("div");
+    statusLine.style.cssText = "font-size:13px; font-weight:700; color:var(--status-success);";
+    const startLabel = formatYoutubeStartLabel(info.startSeconds);
+    statusLine.textContent =
+      "พร้อมแสดงคลิปเฉลย YouTube ✓ (" +
+      info.videoId +
+      (startLabel ? " • เริ่ม " + startLabel : "") +
+      ")";
+
+    const testLink = document.createElement("a");
+    testLink.href = info.watchUrl;
+    testLink.target = "_blank";
+    testLink.rel = "noopener noreferrer";
+    testLink.className = "btn btn-secondary btn-xs";
+    testLink.style.alignSelf = "flex-start";
+    testLink.textContent = "↗ ทดสอบเปิดคลิป";
+
+    infoCol.appendChild(statusLine);
+    infoCol.appendChild(testLink);
+    previewEl.appendChild(thumb);
+    previewEl.appendChild(infoCol);
+  }
+
   function getAttemptDraftSummary(att) {
     if (!att) return { answeredCount: 0, totalQuestions: 0 };
     const totalQuestions = Number(att.totalQuestions || 0);
@@ -626,8 +871,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV37 = String(state.apiVersion || "").startsWith("3.7");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV37);
+      const hasV38 = String(state.apiVersion || "").startsWith("3.8");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV38);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -715,7 +960,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.7-qmanager แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.8-youtube แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -3152,14 +3397,20 @@
         card.appendChild(numSummary);
       }
 
-      // กล่องแสดงคำอธิบายเสริม & ภาพวิธีทำเฉลยลายมือจาก Google Drive
-      if (item.hasSolutionImage || item.solutionNote) {
+      // กล่องแสดงคำอธิบายเสริม, ภาพวิธีทำเฉลยจาก Google Drive และคลิปอธิบาย YouTube
+      if (item.hasSolutionImage || item.solutionNote || item.solutionVideoUrl) {
         const solBox = document.createElement("div");
         solBox.className = "solution-box";
 
         const solTitle = document.createElement("div");
         solTitle.style.cssText = "font-weight:700; font-size:14.5px; margin-bottom:10px; color:var(--brand-navy);";
-        solTitle.textContent = "วิธีทำและเฉลยละเอียด (แตะที่รูปเพื่อขยายเต็มจอ)";
+        if (item.hasSolutionImage) {
+          solTitle.textContent = "วิธีทำและเฉลยละเอียด (แตะที่รูปเพื่อขยายเต็มจอ)";
+        } else if (item.solutionVideoUrl) {
+          solTitle.textContent = "วิธีทำและคลิปวิดีโอเฉลยละเอียด";
+        } else {
+          solTitle.textContent = "วิธีทำและเฉลยละเอียด";
+        }
         solBox.appendChild(solTitle);
 
         if (item.solutionNote) {
@@ -3182,6 +3433,11 @@
               '<span style="font-size:13.5px; color:var(--ink-muted);">กำลังดึงภาพวิธีทำเฉลยลายมือจาก Google Drive...</span>';
           }
           solBox.appendChild(imgWrap);
+        }
+
+        if (item.solutionVideoUrl) {
+          const ytPlayer = buildYoutubeSolutionPlayerEl(item.solutionVideoUrl);
+          if (ytPlayer) solBox.appendChild(ytPlayer);
         }
 
         card.appendChild(solBox);
@@ -3389,11 +3645,11 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasV37 = String(res.apiVersion || "").startsWith("3.7");
+      const hasV38 = String(res.apiVersion || "").startsWith("3.8");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV37);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV38);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -3420,7 +3676,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.7-qmanager (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.8-youtube (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -4992,7 +5248,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.7-qmanager ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.8-youtube ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -5044,14 +5300,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.7-qmanager ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.8-youtube ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.7-qmanager แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.8-youtube แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -5249,6 +5505,7 @@
     configureAddQuestionNumericFields(s);
     updateAddQuestionTypeVisibility();
     document.getElementById("addq-preview").textContent = "พิมพ์โจทย์ด้านบนเพื่อดูตัวอย่างการแสดงผล...";
+    updateAddQuestionYoutubePreview("");
     document.getElementById("btn-save-add-question").textContent = "บันทึกข้อสอบลงคลัง";
     document.getElementById("modal-admin-add-question").classList.remove("hidden");
   }
@@ -5321,6 +5578,11 @@
 
     document.getElementById("addq-sol-drive-id").value = qObj.solutionDriveId || "";
     document.getElementById("addq-sol-note").value = qObj.solutionNote || "";
+    const solVideoInp = document.getElementById("addq-sol-video-url");
+    if (solVideoInp) {
+      solVideoInp.value = qObj.solutionVideoUrl || "";
+    }
+    updateAddQuestionYoutubePreview(qObj.solutionVideoUrl || "");
 
     const modal = document.getElementById("modal-admin-add-question");
     if (modal) {
@@ -5398,6 +5660,18 @@
       }
     }
 
+    const solVideoEl = document.getElementById("addq-sol-video-url");
+    const rawSolVideoUrl = solVideoEl ? solVideoEl.value.trim() : "";
+    const ytParsed = rawSolVideoUrl ? parseYoutubeVideoInfo(rawSolVideoUrl) : null;
+    if (rawSolVideoUrl && !ytParsed) {
+      showToast(
+        "ลิงก์วิดีโอเฉลยต้องเป็นลิงก์ YouTube ที่ถูกต้อง เช่น https://www.youtube.com/watch?v=... หรือ https://youtu.be/...",
+        "danger"
+      );
+      if (solVideoEl) solVideoEl.focus();
+      return;
+    }
+
     const questionPayload = {
       setId: state.admin.addQuestionSetId,
       questionId: editQid || "",
@@ -5412,6 +5686,7 @@
       correctAnswer: correctAnswer,
       solutionDriveId: document.getElementById("addq-sol-drive-id").value.trim(),
       solutionNote: document.getElementById("addq-sol-note").value.trim(),
+      solutionVideoUrl: ytParsed ? ytParsed.watchUrl : "",
     };
 
     btn.dataset.submitting = "1";
@@ -5432,6 +5707,7 @@
 
       state.admin.editingQuestionId = "";
       resetAllAddQuestionDropzones();
+      updateAddQuestionYoutubePreview("");
       document.getElementById("modal-admin-add-question").classList.add("hidden");
       showToast(
         isEdit
@@ -5757,7 +6033,7 @@
       const msg = String((err && err.message) || err || "");
       const friendly =
         msg.indexOf("ไม่พบคำสั่ง API") !== -1
-          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.7-qmanager และ Deploy New version ก่อนใช้งาน"
+          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.8-youtube และ Deploy New version ก่อนใช้งาน"
           : msg;
       document.getElementById("adm-qm-list").innerHTML =
         '<div style="padding:24px; text-align:center; color:var(--status-danger); font-weight:600;">โหลดโจทย์ไม่สำเร็จ: ' +
@@ -5936,7 +6212,7 @@
       }
 
       // Solution info
-      if (q.solutionNote || q.solutionDriveId) {
+      if (q.solutionNote || q.solutionDriveId || q.solutionVideoUrl) {
         const solRow = document.createElement("div");
         solRow.className = "adm-q-sol-row";
         if (q.solutionNote) {
@@ -5970,6 +6246,62 @@
           idLine.appendChild(viewSolBtn);
           solRow.appendChild(idLine);
           solRow.appendChild(previewSlot);
+        }
+        if (q.solutionVideoUrl) {
+          const ytInfo = parseYoutubeVideoInfo(q.solutionVideoUrl);
+          const ytLine = document.createElement("div");
+          ytLine.style.cssText = "display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px;";
+          const ytBadge = document.createElement("span");
+          ytBadge.style.cssText = "font-size:12.5px; font-weight:600; color:var(--brand-navy);";
+          ytBadge.textContent =
+            "🎬 คลิปเฉลย YouTube" +
+            (ytInfo && ytInfo.startSeconds > 0
+              ? " (เริ่ม " + formatYoutubeStartLabel(ytInfo.startSeconds) + ")"
+              : "");
+          ytLine.appendChild(ytBadge);
+
+          if (ytInfo) {
+            const toggleYtBtn = document.createElement("button");
+            toggleYtBtn.type = "button";
+            toggleYtBtn.className = "btn btn-secondary btn-xs";
+            toggleYtBtn.textContent = "▶️ พรีวิวคลิปเฉลย";
+
+            const openYtLink = document.createElement("a");
+            openYtLink.href = ytInfo.watchUrl;
+            openYtLink.target = "_blank";
+            openYtLink.rel = "noopener noreferrer";
+            openYtLink.className = "btn btn-secondary btn-xs";
+            openYtLink.textContent = "↗ เปิดบน YouTube";
+
+            const ytSlot = document.createElement("div");
+            ytSlot.className = "adm-q-yt-inline-wrap hidden";
+
+            toggleYtBtn.addEventListener("click", function () {
+              const isHidden = ytSlot.classList.contains("hidden");
+              if (isHidden) {
+                if (!ytSlot.firstChild) {
+                  const playerEl = buildYoutubeSolutionPlayerEl(q.solutionVideoUrl, { compactTitle: true });
+                  if (playerEl) ytSlot.appendChild(playerEl);
+                }
+                ytSlot.classList.remove("hidden");
+                toggleYtBtn.textContent = "ซ่อนพรีวิวคลิป";
+              } else {
+                ytSlot.classList.add("hidden");
+                toggleYtBtn.textContent = "▶️ พรีวิวคลิปเฉลย";
+              }
+            });
+
+            ytLine.appendChild(toggleYtBtn);
+            ytLine.appendChild(openYtLink);
+            solRow.appendChild(ytLine);
+            solRow.appendChild(ytSlot);
+          } else {
+            const badSpan = document.createElement("span");
+            badSpan.style.cssText = "font-size:12px; color:var(--status-danger);";
+            badSpan.textContent = "(ลิงก์ไม่ถูกต้อง)";
+            ytLine.appendChild(badSpan);
+            solRow.appendChild(ytLine);
+          }
         }
         card.appendChild(solRow);
       }
@@ -6130,7 +6462,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.7-qmanager ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.8-youtube ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -6621,11 +6953,13 @@
     document.getElementById("btn-close-add-question").addEventListener("click", function () {
       state.admin.editingQuestionId = "";
       resetAllAddQuestionDropzones();
+      updateAddQuestionYoutubePreview("");
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("btn-cancel-add-question").addEventListener("click", function () {
       state.admin.editingQuestionId = "";
       resetAllAddQuestionDropzones();
+      updateAddQuestionYoutubePreview("");
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("addq-type").addEventListener("change", updateAddQuestionTypeVisibility);
@@ -6638,6 +6972,15 @@
         setMathText(previewEl, val);
       }
     });
+    const solVideoInp = document.getElementById("addq-sol-video-url");
+    if (solVideoInp) {
+      solVideoInp.addEventListener("input", function () {
+        updateAddQuestionYoutubePreview();
+      });
+      solVideoInp.addEventListener("change", function () {
+        updateAddQuestionYoutubePreview();
+      });
+    }
     document.getElementById("form-admin-add-question").addEventListener("submit", handleAddQuestionSubmit);
     initAddQuestionDropzones();
 
