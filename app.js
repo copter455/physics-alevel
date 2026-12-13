@@ -619,8 +619,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV35 = String(state.apiVersion || "").startsWith("3.5");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV35);
+      const hasV36 = String(state.apiVersion || "").startsWith("3.6");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV36);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -708,7 +708,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.5-upload แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.6-reviewnum แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -2183,10 +2183,14 @@
 
     const numHelp = document.getElementById("q-num-help");
     if (numHelp) {
-      numHelp.innerHTML =
-        "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
-        pts +
-        " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้";
+      const numSpec = getCurrentExamNumericSpec();
+      numHelp.innerHTML = numSpec.isReview
+        ? "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
+          pts +
+          " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 8 หลัก และทศนิยมสูงสุด 3 ตำแหน่ง (<code>_ _ _ _ _ _ _ _ . _ _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้"
+        : "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
+          pts +
+          " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้";
     }
 
     // Flag button
@@ -2296,34 +2300,137 @@
   }
 
   /* ==========================================================================
-     6. Numeric Input Widget (_ _ _ _ . _ _) Synchronization
+     6. Numeric Input Widget (_ _ _ _ . _ _ & Review _ _ _ _ _ _ _ _ . _ _ _)
      ========================================================================== */
 
-  function normalizeNumberTo6Digits(rawVal) {
+  function isReviewNumericCategory(category) {
+    const cat = String(category || "").trim().toUpperCase();
+    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL";
+  }
+
+  function getNumericFormatSpec(category) {
+    if (isReviewNumericCategory(category)) {
+      return {
+        isReview: true,
+        modeKey: "review11",
+        intDigits: 8,
+        decDigits: 3,
+        totalDigits: 11,
+        scale: 1000,
+        maxValue: 99999999.999,
+        step: "0.001",
+        patternLabel: "_ _ _ _ _ _ _ _ . _ _ _",
+      };
+    }
+    return {
+      isReview: false,
+      modeKey: "standard6",
+      intDigits: 4,
+      decDigits: 2,
+      totalDigits: 6,
+      scale: 100,
+      maxValue: 9999.99,
+      step: "0.01",
+      patternLabel: "_ _ _ _ . _ _",
+    };
+  }
+
+  function getCurrentExamNumericSpec() {
+    return getNumericFormatSpec(state.exam && state.exam.category);
+  }
+
+  function normalizeNumericAnswer(rawVal, spec) {
+    const activeSpec = spec || getNumericFormatSpec("ALEVEL");
     const cleaned = String(rawVal || "").replace(/,/g, "").trim();
     if (cleaned === "") return "";
     const num = Number(cleaned);
     if (isNaN(num) || num < 0) return "";
-    const clamped = Math.min(9999.99, Math.round(num * 100) / 100);
-    const parts = clamped.toFixed(2).split(".");
-    return parts[0].padStart(4, "0") + "." + parts[1];
+    const clamped = Math.min(activeSpec.maxValue, Math.round(num * activeSpec.scale) / activeSpec.scale);
+    const parts = clamped.toFixed(activeSpec.decDigits).split(".");
+    return parts[0].padStart(activeSpec.intDigits, "0") + "." + parts[1];
+  }
+
+  function normalizeNumberTo6Digits(rawVal) {
+    return normalizeNumericAnswer(rawVal, getNumericFormatSpec("ALEVEL"));
+  }
+
+  function ensureDigitGridForSpec(spec) {
+    const grid = document.getElementById("digit-grid-row");
+    const quickInput = document.getElementById("input-num-quick");
+    const activeSpec = spec || getCurrentExamNumericSpec();
+    if (quickInput) {
+      quickInput.placeholder = activeSpec.isReview
+        ? "พิมพ์ตัวเลข เช่น 25.125 หรือ 12500000 แล้วจัดรูปแบบอัตโนมัติ"
+        : "พิมพ์ตัวเลข เช่น 25.5 หรือ 120 แล้วจัดรูปแบบอัตโนมัติ";
+    }
+    if (!grid) return;
+
+    const currentMode = grid.dataset.mode || "standard6";
+    grid.classList.toggle("is-extended", Boolean(activeSpec.isReview));
+    grid.setAttribute(
+      "aria-label",
+      activeSpec.isReview ? "ช่องตัวเลข 8 หลัก ทศนิยม 3 ตำแหน่ง" : "ช่องตัวเลข 6 หลัก"
+    );
+    if (currentMode === activeSpec.modeKey && grid.querySelectorAll(".digit-cell").length === activeSpec.totalDigits) {
+      return;
+    }
+
+    const intLabels = activeSpec.isReview
+      ? ["หลักสิบล้าน", "หลักล้าน", "หลักแสน", "หลักหมื่น", "หลักพัน", "หลักร้อย", "หลักสิบ", "หลักหน่วย"]
+      : ["หลักพัน", "หลักร้อย", "หลักสิบ", "หลักหน่วย"];
+    const parts = [];
+    for (let i = 0; i < activeSpec.intDigits; i++) {
+      parts.push(
+        '<input id="digit-' +
+          i +
+          '" data-digit-idx="' +
+          i +
+          '" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="' +
+          escapeHtml(intLabels[i] || "หลักที่ " + (i + 1)) +
+          '" />'
+      );
+    }
+    parts.push('<span class="digit-dot" aria-hidden="true">.</span>');
+    for (let d = 0; d < activeSpec.decDigits; d++) {
+      const idx = activeSpec.intDigits + d;
+      parts.push(
+        '<input id="digit-' +
+          idx +
+          '" data-digit-idx="' +
+          idx +
+          '" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ ' +
+          (d + 1) +
+          '" />'
+      );
+    }
+    grid.innerHTML = parts.join("");
+    grid.dataset.mode = activeSpec.modeKey;
   }
 
   function renderNumAnswerBox(q) {
+    const spec = getCurrentExamNumericSpec();
+    ensureDigitGridForSpec(spec);
     const saved = state.exam.answers[q.questionId] || "";
     const quickInput = document.getElementById("input-num-quick");
     const codePreview = document.getElementById("num-formatted-code");
+    const normalizedSaved =
+      saved && /^\d+(?:\.\d+)?$/.test(String(saved).trim())
+        ? normalizeNumericAnswer(saved, spec)
+        : "";
 
-    if (saved && /^\d{4}\.\d{2}$/.test(saved)) {
-      const digitsOnly = saved.replace(".", "");
-      for (let i = 0; i < 6; i++) {
-        document.getElementById("digit-" + i).value = digitsOnly[i] || "";
+    if (normalizedSaved) {
+      state.exam.answers[q.questionId] = normalizedSaved;
+      const digitsOnly = normalizedSaved.replace(".", "");
+      for (let i = 0; i < spec.totalDigits; i++) {
+        const cell = document.getElementById("digit-" + i);
+        if (cell) cell.value = digitsOnly[i] || "";
       }
-      quickInput.value = String(Number(saved));
-      codePreview.textContent = saved;
+      quickInput.value = String(Number(normalizedSaved));
+      codePreview.textContent = normalizedSaved;
     } else {
-      for (let i = 0; i < 6; i++) {
-        document.getElementById("digit-" + i).value = "";
+      for (let i = 0; i < spec.totalDigits; i++) {
+        const cell = document.getElementById("digit-" + i);
+        if (cell) cell.value = "";
       }
       quickInput.value = "";
       codePreview.textContent = "ยังไม่ได้ระบุคำตอบ";
@@ -2334,11 +2441,15 @@
     const q = state.exam.questions[state.exam.currentIndex];
     if (!q || q.questionType !== "NUM") return;
 
+    const spec = getCurrentExamNumericSpec();
+    ensureDigitGridForSpec(spec);
+
     const vals = [];
     let anyFilled = false;
-    for (let i = 0; i < 6; i++) {
-      const ch = document.getElementById("digit-" + i).value.replace(/\D/g, "").slice(0, 1);
-      document.getElementById("digit-" + i).value = ch;
+    for (let i = 0; i < spec.totalDigits; i++) {
+      const cell = document.getElementById("digit-" + i);
+      const ch = cell ? cell.value.replace(/\D/g, "").slice(0, 1) : "";
+      if (cell) cell.value = ch;
       if (ch !== "") anyFilled = true;
       vals.push(ch);
     }
@@ -2354,7 +2465,10 @@
       const padded = vals.map(function (v) {
         return v === "" ? "0" : v;
       });
-      const formatted = padded.slice(0, 4).join("") + "." + padded.slice(4, 6).join("");
+      const formatted =
+        padded.slice(0, spec.intDigits).join("") +
+        "." +
+        padded.slice(spec.intDigits, spec.totalDigits).join("");
       state.exam.answers[q.questionId] = formatted;
       codePreview.textContent = formatted;
       quickInput.value = String(Number(formatted));
@@ -2369,24 +2483,29 @@
     const q = state.exam.questions[state.exam.currentIndex];
     if (!q || q.questionType !== "NUM") return;
 
+    const spec = getCurrentExamNumericSpec();
+    ensureDigitGridForSpec(spec);
+
     const quickInput = document.getElementById("input-num-quick");
     const codePreview = document.getElementById("num-formatted-code");
     const raw = quickInput.value.replace(/[^0-9.]/g, "");
 
     if (raw.trim() === "") {
       delete state.exam.answers[q.questionId];
-      for (let i = 0; i < 6; i++) {
-        document.getElementById("digit-" + i).value = "";
+      for (let i = 0; i < spec.totalDigits; i++) {
+        const cell = document.getElementById("digit-" + i);
+        if (cell) cell.value = "";
       }
       codePreview.textContent = "ยังไม่ได้ระบุคำตอบ";
     } else {
-      const formatted = normalizeNumberTo6Digits(raw);
+      const formatted = normalizeNumericAnswer(raw, spec);
       if (formatted) {
         state.exam.answers[q.questionId] = formatted;
         codePreview.textContent = formatted;
         const digitsOnly = formatted.replace(".", "");
-        for (let i = 0; i < 6; i++) {
-          document.getElementById("digit-" + i).value = digitsOnly[i];
+        for (let i = 0; i < spec.totalDigits; i++) {
+          const cell = document.getElementById("digit-" + i);
+          if (cell) cell.value = digitsOnly[i] || "";
         }
         if (fillCellsImmediately) {
           quickInput.value = String(Number(formatted));
@@ -3255,11 +3374,11 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasV35 = String(res.apiVersion || "").startsWith("3.5");
+      const hasV36 = String(res.apiVersion || "").startsWith("3.6");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV35);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV36);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -3286,7 +3405,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.5-upload (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.6-reviewnum (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -4851,7 +4970,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.5-upload ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.6-reviewnum ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -4903,14 +5022,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.5.1-upload ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.6-reviewnum ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.5.1-upload แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.6-reviewnum แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -5079,6 +5198,24 @@
       });
       chSel.value = hasOpt ? candidateVal : "1";
     }
+    const numSpec = getNumericFormatSpec(s && s.category);
+    const numTypeOpt = document.getElementById("addq-type-num-opt");
+    if (numTypeOpt) {
+      numTypeOpt.textContent = "อัตนัยเติมคำตอบตัวเลข (" + numSpec.patternLabel + ")";
+    }
+    const ansNumLbl = document.getElementById("addq-answer-num-label");
+    if (ansNumLbl) {
+      ansNumLbl.textContent = numSpec.isReview
+        ? "เฉลยคำตอบตัวเลข (0 ถึง 99,999,999.999 • สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) *"
+        : "เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *";
+    }
+    const ansNumInp = document.getElementById("addq-answer-num");
+    if (ansNumInp) {
+      ansNumInp.step = numSpec.step;
+      ansNumInp.min = "0";
+      ansNumInp.max = String(numSpec.maxValue);
+      ansNumInp.placeholder = numSpec.isReview ? "เช่น 25.125 หรือ 12500000" : "เช่น 25.5 หรือ 120";
+    }
     updateAddQuestionTypeVisibility();
     document.getElementById("addq-preview").textContent = "พิมพ์โจทย์ด้านบนเพื่อดูตัวอย่างการแสดงผล...";
     document.getElementById("modal-admin-add-question").classList.remove("hidden");
@@ -5129,6 +5266,23 @@
       qType === "MC"
         ? document.getElementById("addq-answer-mc").value
         : document.getElementById("addq-answer-num").value.trim();
+
+    if (qType === "NUM") {
+      const addSetObj = getExamSetObj(state.admin.addQuestionSetId);
+      const numSpec = getNumericFormatSpec(addSetObj && addSetObj.category);
+      const cleanedAns = String(correctAnswer || "").replace(/,/g, "").trim();
+      const numAns = Number(cleanedAns);
+      if (!cleanedAns || isNaN(numAns) || numAns < 0 || numAns > numSpec.maxValue) {
+        showToast(
+          numSpec.isReview
+            ? "คำตอบเติมคำของชุดทบทวนต้องเป็นตัวเลขตั้งแต่ 0 ถึง 99,999,999.999"
+            : "คำตอบเติมคำต้องเป็นตัวเลขตั้งแต่ 0 ถึง 9999.99",
+          "danger"
+        );
+        document.getElementById("addq-answer-num").focus();
+        return;
+      }
+    }
 
     const questionPayload = {
       setId: state.admin.addQuestionSetId,
@@ -5191,7 +5345,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.5-upload ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.6-reviewnum ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -5813,24 +5967,51 @@
       }
     });
 
-    // Numeric 6-digit boxes & quick input
-    for (let i = 0; i < 6; i++) {
-      const cell = document.getElementById("digit-" + i);
-      cell.addEventListener("input", function () {
+    // Numeric digit boxes & quick input (รองรับทั้ง _ _ _ _ . _ _ และ _ _ _ _ _ _ _ _ . _ _ _ ของชุดทบทวน)
+    const digitGridRow = document.getElementById("digit-grid-row");
+    if (digitGridRow) {
+      digitGridRow.addEventListener("input", function (ev) {
+        const cell = ev.target && ev.target.closest ? ev.target.closest(".digit-cell") : null;
+        if (!cell) return;
+        const idx = Number(cell.getAttribute("data-digit-idx") || cell.id.replace("digit-", ""));
+        const spec = getCurrentExamNumericSpec();
         const clean = cell.value.replace(/\D/g, "").slice(0, 1);
         cell.value = clean;
         syncFromDigitCells();
-        if (clean !== "" && i < 5) {
-          document.getElementById("digit-" + (i + 1)).focus();
-          document.getElementById("digit-" + (i + 1)).select();
+        if (clean !== "" && idx < spec.totalDigits - 1) {
+          const next = document.getElementById("digit-" + (idx + 1));
+          if (next) {
+            next.focus();
+            next.select();
+          }
         }
       });
-      cell.addEventListener("keydown", function (ev) {
-        if (ev.key === "Backspace" && cell.value === "" && i > 0) {
-          const prev = document.getElementById("digit-" + (i - 1));
-          prev.focus();
-          prev.value = "";
-          syncFromDigitCells();
+      digitGridRow.addEventListener("keydown", function (ev) {
+        const cell = ev.target && ev.target.closest ? ev.target.closest(".digit-cell") : null;
+        if (!cell) return;
+        const idx = Number(cell.getAttribute("data-digit-idx") || cell.id.replace("digit-", ""));
+        const spec = getCurrentExamNumericSpec();
+        if (ev.key === "Backspace" && cell.value === "" && idx > 0) {
+          const prev = document.getElementById("digit-" + (idx - 1));
+          if (prev) {
+            prev.focus();
+            prev.value = "";
+            syncFromDigitCells();
+          }
+          ev.preventDefault();
+        } else if (ev.key === "ArrowLeft" && idx > 0) {
+          const prev = document.getElementById("digit-" + (idx - 1));
+          if (prev) {
+            prev.focus();
+            prev.select();
+          }
+          ev.preventDefault();
+        } else if (ev.key === "ArrowRight" && idx < spec.totalDigits - 1) {
+          const next = document.getElementById("digit-" + (idx + 1));
+          if (next) {
+            next.focus();
+            next.select();
+          }
           ev.preventDefault();
         }
       });

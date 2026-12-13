@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.5-upload -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.6-reviewnum -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5-upload</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.6-reviewnum</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับการอัปโหลดรูปภาพโจทย์ ตัวเลือก และภาพเฉลยขึ้น Google Drive โดยตรงจากการลากวาง/Ctrl+V พร้อมดึงโจทย์จากชีตเฉพาะเรื่องและปุ่มกลับหน้าเมนู กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับคำตอบอัตนัย 8 หลัก ทศนิยม 3 ตำแหน่งในหัวข้อทบทวน และการอัปโหลดรูปภาพขึ้น Google Drive โดยตรง กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -552,7 +552,7 @@
             </button>
           </div>
 
-          <div class="digit-grid-row" role="group" aria-label="ช่องตัวเลข 6 หลัก">
+          <div id="digit-grid-row" class="digit-grid-row" role="group" aria-label="ช่องตัวเลข 6 หลัก">
             <input id="digit-0" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักพัน" />
             <input id="digit-1" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักร้อย" />
             <input id="digit-2" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักสิบ" />
@@ -683,11 +683,11 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5.1-upload</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.6-reviewnum</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการลากวาง/อัปโหลดรูปภาพโจทย์ ตัวเลือก และเฉลยลง Google Drive โดยตรง, ดึงโจทย์จากชีตเฉพาะเรื่อง และปุ่มกลับหน้าเมนู)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับคำตอบอัตนัย 8 หลัก ทศนิยม 3 ตำแหน่งในหัวข้อทบทวน และระบบอัปโหลดรูปภาพลง Drive)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
-        3. เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง เพื่ออนุญาตสิทธิ์ Google Drive จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
+        3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
     </section>
 
@@ -1332,7 +1332,7 @@
           <label for="addq-type" class="form-label">รูปแบบคำถาม *</label>
           <select id="addq-type" class="form-select">
             <option value="MC">ปรนัย (4 หรือ 5 ตัวเลือก)</option>
-            <option value="NUM">อัตนัยเติมคำตอบตัวเลข (_ _ _ _ . _ _)</option>
+            <option id="addq-type-num-opt" value="NUM">อัตนัยเติมคำตอบตัวเลข (_ _ _ _ . _ _)</option>
           </select>
         </div>
         <div class="form-group">
@@ -1491,7 +1491,7 @@
         <!-- ช่องคำตอบสำหรับ NUM -->
         <div id="addq-num-box" class="hidden" style="grid-column: 1 / -1; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px;">
           <div class="form-group">
-            <label for="addq-answer-num" class="form-label">เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *</label>
+            <label id="addq-answer-num-label" for="addq-answer-num" class="form-label">เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *</label>
             <input id="addq-answer-num" type="number" step="0.01" min="0" max="9999.99" class="form-input" placeholder="เช่น 25.5 หรือ 120" />
           </div>
         </div>
