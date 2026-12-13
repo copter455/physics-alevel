@@ -2137,6 +2137,16 @@ button, input, select, textarea {
   color: var(--status-success);
 }
 
+.set-status-pill.passed {
+  background: hsl(152, 72%, 90%);
+  color: hsl(152, 76%, 24%);
+}
+
+.set-status-pill.retry {
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+
 .set-status-pill.active {
   background: var(--brand-blue-soft);
   color: var(--brand-blue);
@@ -2707,4 +2717,132 @@ button, input, select, textarea {
   .brand-subtitle {
     display: none;
   }
+  .active-attempt-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .active-attempt-actions {
+    width: 100%;
+  }
+  .active-attempt-actions .btn {
+    flex: 1;
+  }
+}
+
+/* ==========================================================================
+   Return-to-Menu Topbar Button, Multi-Active List, Choice Images & Pass Pill
+   ========================================================================== */
+
+.topbar-btn-menu {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.topbar-btn-menu:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 520px) {
+  .hide-xs {
+    display: none;
+  }
+}
+
+.active-attempts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.active-attempt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.active-attempt-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.active-attempt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.choice-img-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.choice-img {
+  max-height: 180px;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  display: block;
+  background: #fff;
+}
+
+.choice-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand-blue);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.choice-zoom-btn:hover {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+}
+
+.review-choice-img {
+  max-height: 180px;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  margin-top: 8px;
+  display: block;
+  cursor: zoom-in;
+  background: #fff;
+}
+
+.review-pass-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.review-pass-banner.is-passed {
+  background: hsl(152, 68%, 92%);
+  color: hsl(152, 74%, 22%);
+  border: 1px solid hsl(152, 55%, 70%);
+}
+
+.review-pass-banner.is-not-passed {
+  background: hsl(40, 96%, 91%);
+  color: hsl(32, 86%, 28%);
+  border: 1px solid hsl(36, 85%, 68%);
 }
