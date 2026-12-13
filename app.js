@@ -108,6 +108,7 @@
       setsCatFilter: "ALL",
       editingSetOriginalId: "",
       addQuestionSetId: "",
+      uploadingImagesCount: 0,
       detailStudentEmail: "",
       confirmCallback: null,
     },
@@ -618,8 +619,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV34 = String(state.apiVersion || "").startsWith("3.4");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV34);
+      const hasV35 = String(state.apiVersion || "").startsWith("3.5");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV35);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -707,7 +708,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.4-sheets แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.5-upload แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -748,6 +749,7 @@
     state.admin.data = null;
     state.admin.availableQuestionSheets = [];
     state.admin.selectedAttemptIds = {};
+    state.admin.uploadingImagesCount = 0;
     state.admin.filters.autoInitializedExclude = false;
     localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.SESSION_EMAIL);
@@ -3253,11 +3255,11 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasV34 = String(res.apiVersion || "").startsWith("3.4");
+      const hasV35 = String(res.apiVersion || "").startsWith("3.5");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV34);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV35);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -3284,7 +3286,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.4-sheets (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.5-upload (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -4602,6 +4604,450 @@
     document.getElementById("addq-num-box").classList.toggle("hidden", isMc);
   }
 
+  function resolveSetChapterNo(setObj, setId) {
+    if (setObj && Number(setObj.chapterNo) >= 1 && Number(setObj.chapterNo) <= 21) {
+      return Number(setObj.chapterNo);
+    }
+    const idCandidates = [
+      String((setObj && setObj.setId) || "").trim(),
+      String(setId || "").trim(),
+    ];
+    for (let i = 0; i < idCandidates.length; i++) {
+      const idStr = idCandidates[i];
+      if (!idStr) continue;
+      const mCh = idStr.match(/(?:^|[_-])CH0?(\d{1,2})(?:$|[_-])/i);
+      if (mCh) {
+        const ch = Number(mCh[1]);
+        if (ch >= 1 && ch <= 21) return ch;
+      }
+    }
+
+    const title = String((setObj && setObj.title) || "").trim();
+    const mTitleCh = title.match(/บทที่\s*0?(\d{1,2})/);
+    if (mTitleCh) {
+      const ch = Number(mTitleCh[1]);
+      if (ch >= 1 && ch <= 21) return ch;
+    }
+
+    const haystack = [
+      title,
+      String((setObj && setObj.subtitle) || ""),
+      String((setObj && setObj.sourceSheet) || ""),
+      String(setId || ""),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    const chapters = ((window.APP_CONFIG && window.APP_CONFIG.CHAPTERS) || []).slice().sort(function (a, b) {
+      return String(b.name || "").length - String(a.name || "").length;
+    });
+    for (let i = 0; i < chapters.length; i++) {
+      const cName = String(chapters[i].name || "").toLowerCase().trim();
+      if (cName && haystack.indexOf(cName) !== -1) {
+        return Number(chapters[i].no);
+      }
+    }
+
+    const keywordMap = [
+      { kw: "คลื่นแม่เหล็กไฟฟ้า", no: 16 },
+      { kw: "ฟิสิกส์นิวเคลียร์", no: 20 },
+      { kw: "ฟิสิกส์อนุภาค", no: 20 },
+      { kw: "กัมมันต", no: 20 },
+      { kw: "ฟิสิกส์อะตอม", no: 19 },
+      { kw: "อะตอม", no: 19 },
+      { kw: "ฮาร์มอนิก", no: 8 },
+      { kw: "shm", no: 8 },
+      { kw: "โพรเจกไทล์", no: 7 },
+      { kw: "โปรเจกไทล์", no: 7 },
+      { kw: "แนวโค้ง", no: 7 },
+      { kw: "การชน", no: 6 },
+      { kw: "โมเมนตัม", no: 6 },
+      { kw: "งานและพลังงาน", no: 5 },
+      { kw: "สมดุล", no: 4 },
+      { kw: "กฎการเคลื่อนที่", no: 3 },
+      { kw: "แนวตรง", no: 2 },
+      { kw: "ธรรมชาติและพัฒนาการ", no: 1 },
+      { kw: "เสียง", no: 12 },
+      { kw: "แสงเชิงคลื่น", no: 10 },
+      { kw: "แทรกสอด", no: 10 },
+      { kw: "เลี้ยวเบน", no: 10 },
+      { kw: "แสงเชิงรังสี", no: 11 },
+      { kw: "เลนส์", no: 11 },
+      { kw: "กระจก", no: 11 },
+      { kw: "แสง", no: 11 },
+      { kw: "คลื่น", no: 9 },
+      { kw: "ไฟฟ้าสถิต", no: 13 },
+      { kw: "ไฟฟ้ากระแส", no: 14 },
+      { kw: "แม่เหล็ก", no: 15 },
+      { kw: "ของแข็ง", no: 18 },
+      { kw: "ของไหล", no: 18 },
+      { kw: "ความร้อน", no: 17 },
+      { kw: "แก๊ส", no: 17 },
+    ];
+    for (let i = 0; i < keywordMap.length; i++) {
+      if (haystack.indexOf(keywordMap[i].kw) !== -1) {
+        return keywordMap[i].no;
+      }
+    }
+    return 1;
+  }
+
+  function updateAddQuestionUploadLock() {
+    const btn = document.getElementById("btn-save-add-question");
+    if (!btn || btn.dataset.submitting === "1") return;
+    const busy = Number(state.admin.uploadingImagesCount || 0) > 0;
+    btn.disabled = busy;
+    btn.textContent = busy ? "กำลังอัปโหลดรูปภาพ..." : "บันทึกข้อสอบลงคลัง";
+  }
+
+  function prepareImageFileForUpload(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) {
+        reject(new Error("ไม่พบไฟล์รูปภาพ"));
+        return;
+      }
+      const mime = String(file.type || "").toLowerCase();
+      const name = String(file.name || "image.png");
+      const extOk = /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(name);
+      if (mime && mime.indexOf("image/") !== 0 && !extOk) {
+        reject(new Error("กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, WebP หรือ GIF)"));
+        return;
+      }
+
+      const directAllowed =
+        mime === "image/png" ||
+        mime === "image/jpeg" ||
+        mime === "image/jpg" ||
+        mime === "image/webp" ||
+        mime === "image/gif";
+
+      if (directAllowed && Number(file.size || 0) <= 450 * 1024) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          const dataUrl = String(reader.result || "");
+          resolve({
+            base64Data: dataUrl,
+            mimeType: mime === "image/jpg" ? "image/jpeg" : mime,
+            fileName: name,
+            previewDataUrl: dataUrl,
+          });
+        };
+        reader.onerror = function () {
+          reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        try {
+          URL.revokeObjectURL(objUrl);
+          const origW = img.naturalWidth || img.width || 800;
+          const origH = img.naturalHeight || img.height || 600;
+          const encodeAt = function (maxDim, quality) {
+            const scale = Math.min(1, maxDim / Math.max(origW, origH));
+            const w = Math.max(1, Math.round(origW * scale));
+            const h = Math.max(1, Math.round(origH * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            return canvas.toDataURL("image/jpeg", quality);
+          };
+
+          let dataUrl = encodeAt(1600, 0.86);
+          if (dataUrl.length > 4.5 * 1024 * 1024) {
+            dataUrl = encodeAt(1280, 0.72);
+          }
+          const jpgName = name.replace(/\.[^.\\/]+$/, "") + ".jpg";
+          resolve({
+            base64Data: dataUrl,
+            mimeType: "image/jpeg",
+            fileName: jpgName,
+            previewDataUrl: dataUrl,
+          });
+        } catch (err) {
+          reject(new Error("ย่อขนาดรูปภาพไม่สำเร็จ: " + (err && err.message ? err.message : err)));
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("เบราว์เซอร์ไม่สามารถถอดรหัสไฟล์ภาพนี้ได้ (แนะนำใช้ PNG หรือ JPG)"));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function renderDropzonePreview(dz, previewSrc, statusText, mode) {
+    if (!dz) return;
+    dz.classList.remove("is-uploading", "is-ready", "is-error");
+    if (mode === "uploading") dz.classList.add("is-uploading");
+    else if (mode === "ready") dz.classList.add("is-ready");
+    else if (mode === "error") dz.classList.add("is-error");
+
+    const previewBox = dz.querySelector(".img-dropzone-preview");
+    const thumb = dz.querySelector(".img-dropzone-thumb");
+    const statusEl = dz.querySelector(".img-dropzone-status");
+    const hasContent = Boolean(previewSrc || statusText || mode === "uploading" || mode === "error");
+    if (previewBox) {
+      previewBox.classList.toggle("hidden", !hasContent);
+    }
+    if (thumb) {
+      if (previewSrc) {
+        thumb.src = previewSrc;
+        thumb.classList.remove("hidden");
+      } else {
+        thumb.removeAttribute("src");
+        thumb.classList.add("hidden");
+      }
+    }
+    if (statusEl) {
+      statusEl.textContent = statusText || "";
+    }
+  }
+
+  function syncDropzoneFromInput(dz) {
+    if (!dz) return;
+    const inputId = dz.getAttribute("data-target-input") || "";
+    const purpose = dz.getAttribute("data-purpose") || "question";
+    const input = inputId ? document.getElementById(inputId) : null;
+    const val = input ? String(input.value || "").trim() : "";
+    if (!val) {
+      renderDropzonePreview(dz, "", "", "idle");
+      return;
+    }
+    if (purpose === "solution") {
+      renderDropzonePreview(dz, "", "ใช้ภาพเฉลยส่วนตัวจาก Drive ID: " + val, "ready");
+      return;
+    }
+    const norm = normalizeClientImageUrl(val);
+    if (norm) {
+      renderDropzonePreview(dz, norm, "พร้อมแสดงรูปภาพประกอบ ✓", "ready");
+    } else {
+      renderDropzonePreview(dz, "", "กรุณาตรวจสอบรูปแบบลิงก์ (ต้องขึ้นต้นด้วย https://)", "error");
+    }
+  }
+
+  function resetAllAddQuestionDropzones() {
+    state.admin.uploadingImagesCount = 0;
+    const modal = document.getElementById("modal-admin-add-question");
+    if (modal) {
+      modal.querySelectorAll("[data-img-dropzone]").forEach(function (dz) {
+        dz.dataset.uploadGen = String(Number(dz.dataset.uploadGen || 0) + 1);
+        dz.classList.remove("is-dragover");
+        const fileInp = dz.querySelector(".img-dropzone-file");
+        if (fileInp) fileInp.value = "";
+        renderDropzonePreview(dz, "", "", "idle");
+      });
+    }
+    updateAddQuestionUploadLock();
+  }
+
+  async function handleDropzoneImageFile(dz, file) {
+    if (!dz || !file) return;
+    if (state.admin.needsBackendUpgrade) {
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.5-upload ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      return;
+    }
+
+    const purpose = dz.getAttribute("data-purpose") || "question";
+    const targetId = dz.getAttribute("data-target-input") || "";
+    const myGen = String(Number(dz.dataset.uploadGen || 0) + 1);
+    dz.dataset.uploadGen = myGen;
+
+    state.admin.uploadingImagesCount = Number(state.admin.uploadingImagesCount || 0) + 1;
+    updateAddQuestionUploadLock();
+    renderDropzonePreview(dz, "", "กำลังเตรียมและย่อขนาดรูปภาพ...", "uploading");
+
+    try {
+      const prepared = await prepareImageFileForUpload(file);
+      if (dz.dataset.uploadGen !== myGen) return;
+      renderDropzonePreview(dz, prepared.previewDataUrl, "กำลังอัปโหลดขึ้น Google Drive...", "uploading");
+
+      const res = await callApi("adminUploadImage", {
+        sessionToken: state.sessionToken,
+        purpose: purpose,
+        setId: state.admin.addQuestionSetId || "",
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+        base64Data: prepared.base64Data,
+      });
+      if (dz.dataset.uploadGen !== myGen) return;
+
+      const targetInput = targetId ? document.getElementById(targetId) : null;
+      if (purpose === "solution") {
+        if (targetInput) targetInput.value = res.fileId || "";
+        renderDropzonePreview(
+          dz,
+          prepared.previewDataUrl,
+          "อัปโหลดภาพเฉลยส่วนตัวลง Drive สำเร็จ ✓ (ID: " + (res.fileId || "-") + ")",
+          "ready"
+        );
+      } else {
+        if (targetInput) targetInput.value = res.imageUrl || "";
+        renderDropzonePreview(
+          dz,
+          prepared.previewDataUrl || res.imageUrl || "",
+          "อัปโหลดขึ้น " + (res.folderName || "Google Drive") + " สำเร็จ ✓",
+          "ready"
+        );
+      }
+      showToast("อัปโหลดรูปภาพลง Google Drive เรียบร้อยแล้ว");
+    } catch (err) {
+      if (dz.dataset.uploadGen === myGen) {
+        const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
+        const friendlyMsg =
+          rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1
+            ? "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.5-upload ก่อน"
+            : rawMsg;
+        renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
+        showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
+      }
+    } finally {
+      state.admin.uploadingImagesCount = Math.max(0, Number(state.admin.uploadingImagesCount || 0) - 1);
+      updateAddQuestionUploadLock();
+    }
+  }
+
+  function initAddQuestionDropzones() {
+    const modal = document.getElementById("modal-admin-add-question");
+    if (!modal || modal.dataset.dropzonesReady === "1") return;
+    modal.dataset.dropzonesReady = "1";
+
+    modal.addEventListener("dragover", function (ev) {
+      ev.preventDefault();
+    });
+    modal.addEventListener("drop", function (ev) {
+      if (!ev.target.closest("[data-img-dropzone]")) {
+        ev.preventDefault();
+      }
+    });
+
+    modal.querySelectorAll("[data-img-dropzone]").forEach(function (dz) {
+      const fileInp = dz.querySelector(".img-dropzone-file");
+      const pickBtn = dz.querySelector(".btn-pick-dropzone");
+      const clearBtn = dz.querySelector(".btn-clear-dropzone");
+      const headEl = dz.querySelector(".img-dropzone-head");
+      const thumbEl = dz.querySelector(".img-dropzone-thumb");
+      const targetId = dz.getAttribute("data-target-input") || "";
+      const targetInput = targetId ? document.getElementById(targetId) : null;
+
+      if (pickBtn && fileInp) {
+        pickBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          fileInp.click();
+        });
+      }
+      if (headEl && fileInp) {
+        headEl.addEventListener("click", function (ev) {
+          if (ev.target.closest("button")) return;
+          fileInp.click();
+        });
+      }
+      if (fileInp) {
+        fileInp.addEventListener("change", function () {
+          const f = fileInp.files && fileInp.files[0];
+          fileInp.value = "";
+          if (f) handleDropzoneImageFile(dz, f);
+        });
+      }
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          dz.dataset.uploadGen = String(Number(dz.dataset.uploadGen || 0) + 1);
+          if (targetInput) targetInput.value = "";
+          if (fileInp) fileInp.value = "";
+          renderDropzonePreview(dz, "", "", "idle");
+        });
+      }
+      if (thumbEl) {
+        thumbEl.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          if (thumbEl.src) openLightbox(thumbEl.src);
+        });
+      }
+      if (targetInput) {
+        targetInput.addEventListener("input", function () {
+          dz.dataset.uploadGen = String(Number(dz.dataset.uploadGen || 0) + 1);
+          syncDropzoneFromInput(dz);
+        });
+      }
+
+      dz.addEventListener("dragenter", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        dz.classList.add("is-dragover");
+      });
+      dz.addEventListener("dragover", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
+        dz.classList.add("is-dragover");
+      });
+      dz.addEventListener("dragleave", function (ev) {
+        if (!dz.contains(ev.relatedTarget)) {
+          dz.classList.remove("is-dragover");
+        }
+      });
+      dz.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        dz.classList.remove("is-dragover");
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        let droppedFile = files && files[0];
+        if (!droppedFile && ev.dataTransfer && ev.dataTransfer.items) {
+          for (let i = 0; i < ev.dataTransfer.items.length; i++) {
+            const it = ev.dataTransfer.items[i];
+            if (it.kind === "file") {
+              droppedFile = it.getAsFile();
+              if (droppedFile) break;
+            }
+          }
+        }
+        if (droppedFile) {
+          handleDropzoneImageFile(dz, droppedFile);
+        }
+      });
+    });
+
+    modal.addEventListener("paste", function (ev) {
+      if (modal.classList.contains("hidden")) return;
+      const cd = ev.clipboardData;
+      if (!cd) return;
+      let pastedImg = null;
+      if (cd.items) {
+        for (let i = 0; i < cd.items.length; i++) {
+          const item = cd.items[i];
+          if (item && item.type && item.type.indexOf("image/") === 0) {
+            pastedImg = item.getAsFile();
+            if (pastedImg) break;
+          }
+        }
+      }
+      if (!pastedImg && cd.files && cd.files[0] && String(cd.files[0].type || "").indexOf("image/") === 0) {
+        pastedImg = cd.files[0];
+      }
+      if (!pastedImg) return;
+
+      let targetDz = ev.target && ev.target.closest ? ev.target.closest("[data-img-dropzone]") : null;
+      if (!targetDz && document.activeElement && document.activeElement.closest) {
+        targetDz = document.activeElement.closest("[data-img-dropzone]");
+      }
+      if (!targetDz) {
+        targetDz = modal.querySelector('[data-upload-slot="question"]');
+      }
+      if (!targetDz || targetDz.closest(".hidden")) return;
+
+      ev.preventDefault();
+      handleDropzoneImageFile(targetDz, pastedImg);
+    });
+  }
+
   function openAddQuestionModal(setId) {
     const s = getExamSetObj(setId);
     state.admin.addQuestionSetId = setId;
@@ -4615,7 +5061,17 @@
       ")" +
       (s && s.sourceSheet ? " • ชีต: " + s.sourceSheet : "");
     document.getElementById("form-admin-add-question").reset();
+    resetAllAddQuestionDropzones();
     document.getElementById("addq-type").value = "MC";
+    const resolvedCh = resolveSetChapterNo(s, setId);
+    const chSel = document.getElementById("addq-chapter");
+    if (chSel) {
+      const candidateVal = String(resolvedCh || 1);
+      const hasOpt = Array.prototype.some.call(chSel.options, function (opt) {
+        return opt.value === candidateVal;
+      });
+      chSel.value = hasOpt ? candidateVal : "1";
+    }
     updateAddQuestionTypeVisibility();
     document.getElementById("addq-preview").textContent = "พิมพ์โจทย์ด้านบนเพื่อดูตัวอย่างการแสดงผล...";
     document.getElementById("modal-admin-add-question").classList.remove("hidden");
@@ -4623,6 +5079,10 @@
 
   async function handleAddQuestionSubmit(ev) {
     ev.preventDefault();
+    if (Number(state.admin.uploadingImagesCount || 0) > 0) {
+      showToast("กรุณารอให้อัปโหลดรูปภาพเสร็จสิ้นก่อนบันทึกข้อสอบ", "warn");
+      return;
+    }
     const btn = document.getElementById("btn-save-add-question");
     const qType = document.getElementById("addq-type").value;
     const choices = [
@@ -4643,7 +5103,7 @@
     const questionImageUrl = document.getElementById("addq-image-url").value.trim();
 
     if (!questionText && !questionImageUrl) {
-      showToast("กรุณาระบุข้อความโจทย์ หรือใส่ลิงก์รูปภาพประกอบโจทย์", "danger");
+      showToast("กรุณาระบุข้อความโจทย์ หรืออัปโหลด/ใส่ลิงก์รูปภาพประกอบโจทย์", "danger");
       document.getElementById("addq-text").focus();
       return;
     }
@@ -4678,6 +5138,7 @@
       solutionNote: document.getElementById("addq-sol-note").value.trim(),
     };
 
+    btn.dataset.submitting = "1";
     btn.disabled = true;
     btn.textContent = "กำลังบันทึกโจทย์...";
     try {
@@ -4685,6 +5146,7 @@
         sessionToken: state.sessionToken,
         question: questionPayload,
       });
+      resetAllAddQuestionDropzones();
       document.getElementById("modal-admin-add-question").classList.add("hidden");
       showToast(
         "เพิ่มข้อสอบรหัส " + res.questionId + " (ลำดับข้อ " + res.questionOrder + ") เรียบร้อยแล้ว"
@@ -4693,8 +5155,10 @@
     } catch (err) {
       showToast(err.message, "danger");
     } finally {
+      delete btn.dataset.submitting;
       btn.disabled = false;
       btn.textContent = "บันทึกข้อสอบลงคลัง";
+      updateAddQuestionUploadLock();
     }
   }
 
@@ -4720,7 +5184,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.4-sheets ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.5-upload ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -5209,9 +5673,11 @@
     document.getElementById("form-admin-set-editor").addEventListener("submit", handleSaveExamSetSubmit);
 
     document.getElementById("btn-close-add-question").addEventListener("click", function () {
+      resetAllAddQuestionDropzones();
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("btn-cancel-add-question").addEventListener("click", function () {
+      resetAllAddQuestionDropzones();
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("addq-type").addEventListener("change", updateAddQuestionTypeVisibility);
@@ -5225,6 +5691,7 @@
       }
     });
     document.getElementById("form-admin-add-question").addEventListener("submit", handleAddQuestionSubmit);
+    initAddQuestionDropzones();
 
     // Admin Settings & Modals
     document.getElementById("form-admin-settings").addEventListener("submit", handleSaveAdminSettingsSubmit);

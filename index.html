@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.4-sheets -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.5-upload -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.4-sheets</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5-upload</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับการดึงโจทย์จากชีตเฉพาะเรื่อง (เช่น <code>ซ่อมสอบ_คลื่น</code>), โหมดซ่อมสอบสุ่มโจทย์ไม่จำกัดครั้ง, รูปภาพในตัวเลือก และการบันทึกคำตอบเมื่อกดกลับหน้าเมนู กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับการอัปโหลดรูปภาพโจทย์ ตัวเลือก และภาพเฉลยขึ้น Google Drive โดยตรงจากการลากวาง/Ctrl+V พร้อมดึงโจทย์จากชีตเฉพาะเรื่องและปุ่มกลับหน้าเมนู กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -683,11 +683,11 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.4-sheets</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.5-upload</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการดึงโจทย์จากชีตเฉพาะเรื่อง เช่น <code>ซ่อมสอบ_คลื่น</code>, โหมดซ่อมสอบสุ่มโจทย์, รูปภาพตัวเลือก และปุ่มกลับหน้าเมนู)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการลากวาง/อัปโหลดรูปภาพโจทย์ ตัวเลือก และเฉลยลง Google Drive โดยตรง, ดึงโจทย์จากชีตเฉพาะเรื่อง และปุ่มกลับหน้าเมนู)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
-        3. กด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) จากนั้นกดปุ่ม <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
+        3. กด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (หากระบบขอสิทธิ์ Google Drive เพิ่มเติมให้กดอนุญาต — ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) จากนั้นกดปุ่ม <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
     </section>
 
@@ -1360,8 +1360,22 @@
         </div>
 
         <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="addq-image-url" class="form-label">ลิงก์รูปภาพประกอบโจทย์ (ถ้ามี — รองรับ https:// หรือ Google Drive)</label>
-          <input id="addq-image-url" type="text" class="form-input" placeholder="เช่น https://... หรือลิงก์ไฟล์ Google Drive" />
+          <label for="addq-image-url" class="form-label">รูปภาพประกอบโจทย์ (ถ้ามี — ลากวาง วางภาพ Ctrl+V หรือวางลิงก์รูปเอง)</label>
+          <div class="img-dropzone" data-img-dropzone data-upload-slot="question" data-purpose="question" data-target-input="addq-image-url" tabindex="0">
+            <div class="img-dropzone-head">
+              <span class="img-dropzone-hint">ลากไฟล์รูปโจทย์มาวางที่นี่ คลิกเลือกไฟล์ หรือกด Ctrl+V / Cmd+V (อัปโหลดขึ้น Google Drive ให้อัตโนมัติ)</span>
+              <div class="img-dropzone-actions">
+                <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกไฟล์ภาพ</button>
+              </div>
+              <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+            </div>
+            <input id="addq-image-url" type="text" class="form-input" placeholder="ระบบจะเติมลิงก์ให้อัตโนมัติหลังอัปโหลด หรือวางลิงก์ https:// / Google Drive เอง" />
+            <div class="img-dropzone-preview hidden">
+              <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปภาพโจทย์" />
+              <span class="img-dropzone-status"></span>
+              <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+            </div>
+          </div>
         </div>
 
         <!-- ช่องตัวเลือกสำหรับ MC -->
@@ -1370,27 +1384,97 @@
           <div class="form-group">
             <label for="addq-choice-1" class="form-label">ตัวเลือก 1</label>
             <input id="addq-choice-1" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 1" />
-            <input id="addq-choice-img-1" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 1 (ไม่บังคับ — รองรับลิงก์ https:// หรือ Google Drive)" />
+            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c1" data-purpose="choice" data-target-input="addq-choice-img-1" tabindex="0">
+              <div class="img-dropzone-head">
+                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 1 / คลิกเลือก / Ctrl+V</span>
+                <div class="img-dropzone-actions">
+                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
+                </div>
+                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+              </div>
+              <input id="addq-choice-img-1" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 1 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
+              <div class="img-dropzone-preview hidden">
+                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 1" />
+                <span class="img-dropzone-status"></span>
+                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="addq-choice-2" class="form-label">ตัวเลือก 2</label>
             <input id="addq-choice-2" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 2" />
-            <input id="addq-choice-img-2" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 2 (ไม่บังคับ — รองรับลิงก์ https:// หรือ Google Drive)" />
+            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c2" data-purpose="choice" data-target-input="addq-choice-img-2" tabindex="0">
+              <div class="img-dropzone-head">
+                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 2 / คลิกเลือก / Ctrl+V</span>
+                <div class="img-dropzone-actions">
+                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
+                </div>
+                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+              </div>
+              <input id="addq-choice-img-2" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 2 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
+              <div class="img-dropzone-preview hidden">
+                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 2" />
+                <span class="img-dropzone-status"></span>
+                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="addq-choice-3" class="form-label">ตัวเลือก 3</label>
             <input id="addq-choice-3" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 3" />
-            <input id="addq-choice-img-3" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 3 (ไม่บังคับ — รองรับลิงก์ https:// หรือ Google Drive)" />
+            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c3" data-purpose="choice" data-target-input="addq-choice-img-3" tabindex="0">
+              <div class="img-dropzone-head">
+                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 3 / คลิกเลือก / Ctrl+V</span>
+                <div class="img-dropzone-actions">
+                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
+                </div>
+                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+              </div>
+              <input id="addq-choice-img-3" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 3 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
+              <div class="img-dropzone-preview hidden">
+                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 3" />
+                <span class="img-dropzone-status"></span>
+                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="addq-choice-4" class="form-label">ตัวเลือก 4</label>
             <input id="addq-choice-4" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 4" />
-            <input id="addq-choice-img-4" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 4 (ไม่บังคับ — รองรับลิงก์ https:// หรือ Google Drive)" />
+            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c4" data-purpose="choice" data-target-input="addq-choice-img-4" tabindex="0">
+              <div class="img-dropzone-head">
+                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 4 / คลิกเลือก / Ctrl+V</span>
+                <div class="img-dropzone-actions">
+                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
+                </div>
+                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+              </div>
+              <input id="addq-choice-img-4" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 4 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
+              <div class="img-dropzone-preview hidden">
+                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 4" />
+                <span class="img-dropzone-status"></span>
+                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="addq-choice-5" class="form-label">ตัวเลือก 5 (ไม่บังคับ)</label>
             <input id="addq-choice-5" type="text" class="form-input" placeholder="เว้นว่างได้หากเป็นข้อสอบ 4 ตัวเลือก" />
-            <input id="addq-choice-img-5" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 5 (ไม่บังคับ — รองรับลิงก์ https:// หรือ Google Drive)" />
+            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c5" data-purpose="choice" data-target-input="addq-choice-img-5" tabindex="0">
+              <div class="img-dropzone-head">
+                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 5 / คลิกเลือก / Ctrl+V</span>
+                <div class="img-dropzone-actions">
+                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
+                </div>
+                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+              </div>
+              <input id="addq-choice-img-5" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 5 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
+              <div class="img-dropzone-preview hidden">
+                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 5" />
+                <span class="img-dropzone-status"></span>
+                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="addq-answer-mc" class="form-label">เฉลยที่ถูกต้อง *</label>
@@ -1413,8 +1497,22 @@
         </div>
 
         <div class="form-group">
-          <label for="addq-sol-drive-id" class="form-label">Google Drive File ID รูปเฉลย (ถ้ามี)</label>
-          <input id="addq-sol-drive-id" type="text" class="form-input" placeholder="เช่น 1abc... (เว้นว่างได้)" />
+          <label for="addq-sol-drive-id" class="form-label">รูปภาพเฉลยละเอียด (ถ้ามี — ลากวาง หรือวางภาพ Ctrl+V ได้เลย)</label>
+          <div class="img-dropzone" data-img-dropzone data-upload-slot="sol" data-purpose="solution" data-target-input="addq-sol-drive-id" tabindex="0">
+            <div class="img-dropzone-head">
+              <span class="img-dropzone-hint">ลากไฟล์ภาพเฉลยมาวาง คลิกเลือกไฟล์ หรือ Ctrl+V (เก็บส่วนตัวบน Drive)</span>
+              <div class="img-dropzone-actions">
+                <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกไฟล์ภาพ</button>
+              </div>
+              <input type="file" accept="image/*" class="img-dropzone-file hidden" />
+            </div>
+            <input id="addq-sol-drive-id" type="text" class="form-input" placeholder="ระบบจะเติม Drive File ID ให้อัตโนมัติ หรือพิมพ์ ID เอง เช่น 1abc..." />
+            <div class="img-dropzone-preview hidden">
+              <img class="img-dropzone-thumb hidden" alt="ตัวอย่างภาพเฉลย" />
+              <span class="img-dropzone-status"></span>
+              <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label for="addq-sol-note" class="form-label">คำอธิบายวิธีทำ / เฉลยสรุป (รองรับ LaTeX)</label>
