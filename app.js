@@ -88,6 +88,7 @@
       loading: false,
       needsBackendUpgrade: false,
       data: null,
+      availableQuestionSheets: [],
       activeTab: "overview",
       filters: {
         category: "ALL",
@@ -615,8 +616,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV33 = String(state.apiVersion || "").startsWith("3.3");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV33);
+      const hasV34 = String(state.apiVersion || "").startsWith("3.4");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV34);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -704,7 +705,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.3-retake แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.4-sheets แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -742,6 +743,7 @@
     state.exam.draftDirty = false;
     state.admin.loaded = false;
     state.admin.data = null;
+    state.admin.availableQuestionSheets = [];
     state.admin.selectedAttemptIds = {};
     state.admin.filters.autoInitializedExclude = false;
     localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
@@ -2713,10 +2715,10 @@
           '<div style="padding:10px 14px; border-radius:10px; border:1px solid var(--border-subtle); background:' +
           (full ? "var(--status-success-bg)" : "var(--bg-elevated)") +
           '; display:flex; justify-content:space-between; align-items:center; font-size:14px;">' +
-          "<span><strong>บทที่ " +
-          c.chapterNo +
-          "</strong> " +
-          escapeHtml(c.chapterName) +
+          "<span>" +
+          (Number(c.chapterNo || 0) > 0
+            ? "<strong>บทที่ " + c.chapterNo + "</strong> " + escapeHtml(c.chapterName)
+            : "<strong>" + escapeHtml(c.chapterName || "แบบทดสอบ") + "</strong>") +
           "</span>" +
           '<strong style="font-family:var(--font-mono); color:' +
           (full ? "var(--status-success)" : "var(--ink-primary)") +
@@ -2774,10 +2776,10 @@
         '<span class="q-num-pill">ข้อที่ ' +
         item.seqNo +
         "</span>" +
-        '<span style="font-size:13.5px; font-weight:600; color:var(--brand-blue); background:var(--brand-blue-soft); padding:4px 10px; border-radius:6px;">บทที่ ' +
-        item.chapterNo +
-        " : " +
-        escapeHtml(item.chapterName) +
+        '<span style="font-size:13.5px; font-weight:600; color:var(--brand-blue); background:var(--brand-blue-soft); padding:4px 10px; border-radius:6px;">' +
+        (Number(item.chapterNo || 0) > 0
+          ? "บทที่ " + item.chapterNo + " : " + escapeHtml(item.chapterName)
+          : escapeHtml(item.chapterName || "แบบทดสอบ")) +
         "</span>" +
         outScopeTag +
         '<span style="font-size:12.5px; color:var(--ink-muted);">' +
@@ -3108,11 +3110,14 @@
       if (Array.isArray(res.examSets)) {
         state.examSets = res.examSets;
       }
-      const hasV33 = String(res.apiVersion || "").startsWith("3.3");
+      state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
+        ? res.availableQuestionSheets
+        : [];
+      const hasV34 = String(res.apiVersion || "").startsWith("3.4");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV33);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV34);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -3139,7 +3144,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.3-retake (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.4-sheets (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -4219,6 +4224,11 @@
         '<div style="font-size:12px; color:var(--ink-muted);">' +
         escapeHtml((s.gradeLevel || "—") + (s.term && s.term !== "-" ? " • " + s.term : "") + (s.subtitle ? " — " + s.subtitle : "")) +
         "</div>" +
+        (s.sourceSheet
+          ? '<div style="font-size:11.5px; color:var(--brand-blue); font-weight:600; margin-top:2px;">📄 ชีต: ' +
+            escapeHtml(s.sourceSheet) +
+            "</div>"
+          : "") +
         "</td>" +
         '<td style="font-family:var(--font-mono); font-size:12.5px;">' + qBreakdown + "</td>" +
         '<td style="font-family:var(--font-mono); font-size:12.5px;">' + escapeHtml(durText) + "</td>" +
@@ -4314,6 +4324,34 @@
     document.getElementById("seted-sort").value = isNew ? 350 : setObj.sortOrder;
     document.getElementById("seted-sample-count").value = isNew ? (defaultCat === "RETAKE" ? 10 : 0) : Number(setObj.sampleCount || 0);
     document.getElementById("seted-pass-percent").value = isNew ? (defaultCat === "RETAKE" ? 60 : 0) : Number(setObj.passScorePercent || 0);
+    const sourceSel = document.getElementById("seted-source-sheet");
+    if (sourceSel) {
+      const currentVal = isNew ? "" : String(setObj.sourceSheet || "").trim();
+      const opts = ['<option value="">Questions_Bank (คลังข้อสอบรวมมาตรฐาน)</option>'];
+      const seen = {};
+      (state.admin.availableQuestionSheets || []).forEach(function (sh) {
+        if (!sh || !sh.name || seen[sh.name]) return;
+        seen[sh.name] = true;
+        opts.push(
+          '<option value="' +
+            escapeHtml(sh.name) +
+            '">' +
+            escapeHtml(sh.name + " (" + Number(sh.rowCount || 0) + " ข้อ)") +
+            "</option>"
+        );
+      });
+      if (currentVal && currentVal !== "Questions_Bank" && !seen[currentVal]) {
+        opts.push(
+          '<option value="' +
+            escapeHtml(currentVal) +
+            '">' +
+            escapeHtml(currentVal) +
+            "</option>"
+        );
+      }
+      sourceSel.innerHTML = opts.join("");
+      sourceSel.value = currentVal === "Questions_Bank" ? "" : currentVal;
+    }
     document.getElementById("seted-notes").value = isNew ? "" : setObj.notes;
 
     document.getElementById("modal-admin-set-editor").classList.remove("hidden");
@@ -4323,6 +4361,7 @@
     ev.preventDefault();
     const isNew = !state.admin.editingSetOriginalId;
     const btn = document.getElementById("btn-save-set-editor");
+    const sourceSel = document.getElementById("seted-source-sheet");
     const examSet = {
       setId: isNew ? document.getElementById("seted-id").value.trim() : state.admin.editingSetOriginalId,
       category: document.getElementById("seted-category").value,
@@ -4338,6 +4377,7 @@
       sortOrder: Number(document.getElementById("seted-sort").value || 350),
       sampleCount: Number(document.getElementById("seted-sample-count").value || 0),
       passScorePercent: Number(document.getElementById("seted-pass-percent").value || 0),
+      sourceSheet: sourceSel ? sourceSel.value.trim() : "",
       notes: document.getElementById("seted-notes").value.trim(),
     };
 
@@ -4352,6 +4392,9 @@
       if (Array.isArray(res.examSets) && state.admin.data) {
         state.admin.data.examSets = res.examSets;
         state.examSets = res.examSets;
+      }
+      if (Array.isArray(res.availableQuestionSheets)) {
+        state.admin.availableQuestionSheets = res.availableQuestionSheets;
       }
       document.getElementById("modal-admin-set-editor").classList.add("hidden");
       renderAdminFilterOptions();
@@ -4389,7 +4432,12 @@
     populateAddQuestionChapters();
 
     document.getElementById("addq-set-title").textContent =
-      "ชุดข้อสอบปลายทาง: " + (s ? s.title : setId) + " (" + setId + ")";
+      "ชุดข้อสอบปลายทาง: " +
+      (s ? s.title : setId) +
+      " (" +
+      setId +
+      ")" +
+      (s && s.sourceSheet ? " • ชีต: " + s.sourceSheet : "");
     document.getElementById("form-admin-add-question").reset();
     document.getElementById("addq-type").value = "MC";
     updateAddQuestionTypeVisibility();
@@ -4496,7 +4544,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.3-retake ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.4-sheets ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
