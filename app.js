@@ -20,6 +20,10 @@
   const state = {
     sessionToken: localStorage.getItem(STORAGE_KEYS.SESSION_TOKEN) || "",
     email: localStorage.getItem(STORAGE_KEYS.SESSION_EMAIL) || "",
+    isAdmin: false,
+    adminRequiresPin: false,
+    authMethod: "preview",
+    systemStatus: { isOpen: true, closedMessage: "" },
     googleHint: { firstName: "", lastName: "" },
     isRegistered: false,
     profile: null,
@@ -44,11 +48,35 @@
     },
 
     review: {
+      returnView: "view-portal",
       summary: null,
       chapterBreakdown: [],
       items: [],
       solutionImages: {},
       filter: "ALL",
+    },
+
+    admin: {
+      loaded: false,
+      loading: false,
+      needsBackendUpgrade: false,
+      data: null,
+      activeTab: "overview",
+      filters: {
+        mode: "ALL",
+        grade: "ALL",
+        school: "ALL",
+        excludeAdmin: false,
+        autoInitializedExclude: false,
+      },
+      chapterSort: "chapterNo",
+      attemptsSearch: "",
+      attemptsStatus: "ALL",
+      selectedAttemptIds: {},
+      studentsSearch: "",
+      studentsSort: "avgDesc",
+      detailStudentEmail: "",
+      confirmCallback: null,
     },
   };
 
@@ -210,7 +238,7 @@
 
   function showView(viewName) {
     const siteHeader = document.getElementById("site-header");
-    const views = ["view-auth", "view-portal", "view-exam", "view-review"];
+    const views = ["view-auth", "view-portal", "view-exam", "view-review", "view-admin"];
     views.forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("hidden", id !== viewName);
@@ -221,8 +249,23 @@
     }
 
     const isLogged = Boolean(state.sessionToken);
-    document.getElementById("btn-edit-profile").classList.toggle("hidden", !isLogged || !state.isRegistered);
-    document.getElementById("btn-logout").classList.toggle("hidden", !isLogged);
+    const editBtn = document.getElementById("btn-edit-profile");
+    const logoutBtn = document.getElementById("btn-logout");
+    const navAdminBtn = document.getElementById("btn-nav-admin");
+    const navStudentBtn = document.getElementById("btn-nav-student");
+
+    if (editBtn) editBtn.classList.toggle("hidden", !isLogged || !state.isRegistered);
+    if (logoutBtn) logoutBtn.classList.toggle("hidden", !isLogged);
+    if (navAdminBtn) {
+      navAdminBtn.classList.toggle("hidden", !isLogged || !state.isAdmin);
+      navAdminBtn.classList.toggle("btn-primary", viewName === "view-admin");
+      navAdminBtn.classList.toggle("btn-secondary", viewName !== "view-admin");
+    }
+    if (navStudentBtn) {
+      navStudentBtn.classList.toggle("hidden", !isLogged || !state.isAdmin);
+      navStudentBtn.classList.toggle("btn-primary", viewName === "view-portal");
+      navStudentBtn.classList.toggle("btn-secondary", viewName !== "view-portal");
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -258,6 +301,37 @@
      3. Authentication & First-Time Profile Registration
      ========================================================================== */
 
+  function renderAuthClosedBanner() {
+    const banner = document.getElementById("system-closed-auth-banner");
+    const msgEl = document.getElementById("system-closed-auth-msg");
+    if (!banner || !msgEl) return;
+    const isOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
+    if (isOpen) {
+      banner.classList.add("hidden");
+      msgEl.textContent = "";
+    } else {
+      msgEl.textContent =
+        state.systemStatus.closedMessage ||
+        "ขณะนี้ระบบสอบปิดปรับปรุงชั่วคราว กรุณากลับมาใหม่อีกครั้งในภายหลัง";
+      banner.classList.remove("hidden");
+    }
+  }
+
+  async function refreshPublicSystemPing() {
+    const { gasUrl } = getRuntimeConfig();
+    if (!gasUrl) return;
+    try {
+      const res = await callApi("ping", {}, gasUrl);
+      if (res && typeof res.systemOpen === "boolean") {
+        state.systemStatus = {
+          isOpen: res.systemOpen,
+          closedMessage: res.closedMessage || "",
+        };
+        renderAuthClosedBanner();
+      }
+    } catch (_) {}
+  }
+
   function refreshAuthScreenState() {
     const { gasUrl, clientId } = getRuntimeConfig();
     const unconfBanner = document.getElementById("unconfigured-banner");
@@ -270,10 +344,12 @@
       gsiSection.classList.add("hidden");
       previewBox.classList.add("hidden");
       statusMsg.textContent = "สถานะ: รอการเชื่อมลิงก์ Google Apps Script หลังบ้าน";
+      renderAuthClosedBanner();
       return;
     }
 
     unconfBanner.classList.add("hidden");
+    renderAuthClosedBanner();
 
     if (clientId) {
       gsiSection.classList.remove("hidden");
@@ -357,6 +433,17 @@
     state.googleHint = data.googleHint || { firstName: "", lastName: "" };
     applyPortalPayload(data);
 
+    if (state.isAdmin) {
+      showView("view-admin");
+      if (state.adminRequiresPin) {
+        openAdminPinModal();
+      } else {
+        openAdminDashboard(true);
+      }
+      showToast("เข้าสู่ระบบสิทธิ์ผู้ดูแลระบบ (" + state.email + ")");
+      return;
+    }
+
     if (!state.isRegistered) {
       showView("view-portal");
       openProfileModal(true);
@@ -367,6 +454,15 @@
   }
 
   function applyPortalPayload(data) {
+    if (typeof data.isAdmin === "boolean") state.isAdmin = data.isAdmin;
+    if (typeof data.adminRequiresPin === "boolean") state.adminRequiresPin = data.adminRequiresPin;
+    if (data.authMethod) state.authMethod = data.authMethod;
+    if (data.systemStatus && typeof data.systemStatus === "object") {
+      state.systemStatus = {
+        isOpen: data.systemStatus.isOpen !== false,
+        closedMessage: data.systemStatus.closedMessage || "",
+      };
+    }
     state.isRegistered = Boolean(data.isRegistered);
     state.profile = data.profile || null;
     state.attempts = data.attempts || [];
@@ -414,6 +510,7 @@
       });
       state.isRegistered = true;
       state.profile = res.profile;
+      state.admin.loaded = false;
       document.getElementById("modal-profile").classList.add("hidden");
       document.getElementById("btn-edit-profile").classList.remove("hidden");
       renderPortalDashboard();
@@ -430,11 +527,23 @@
     stopExamTimer();
     state.sessionToken = "";
     state.email = "";
+    state.isAdmin = false;
+    state.adminRequiresPin = false;
+    state.authMethod = "preview";
     state.profile = null;
     state.isRegistered = false;
+    state.admin.loaded = false;
+    state.admin.data = null;
+    state.admin.selectedAttemptIds = {};
+    state.admin.filters.autoInitializedExclude = false;
     localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.SESSION_EMAIL);
+    ["modal-profile", "modal-admin-pin", "modal-admin-confirm", "modal-admin-student-detail"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
     refreshAuthScreenState();
+    refreshPublicSystemPing();
     showView("view-auth");
   }
 
@@ -453,8 +562,11 @@
       document.getElementById("stat-highest-score").textContent = (p.highestScore || 0) + "/100";
       document.getElementById("stat-average-score").textContent = Number(p.averageScore || 0).toFixed(1);
     } else {
-      document.getElementById("portal-student-name").textContent = "บัญชี " + state.email;
-      document.getElementById("portal-student-detail").textContent = "กรุณากรอกข้อมูลทะเบียนผู้เข้าสอบครั้งแรก";
+      document.getElementById("portal-student-name").textContent =
+        (state.isAdmin ? "[Admin Test Mode] " : "") + "บัญชี " + state.email;
+      document.getElementById("portal-student-detail").textContent = state.isAdmin
+        ? "ยังไม่ได้ลงทะเบียนข้อมูลผู้เข้าสอบ (กดปุ่มเริ่มทำข้อสอบเพื่อกรอกข้อมูลทดสอบ)"
+        : "กรุณากรอกข้อมูลทะเบียนผู้เข้าสอบครั้งแรก";
     }
 
     const bs = state.bankSummary;
@@ -466,9 +578,45 @@
         " ข้อ • ชุดละ 30 ข้อ (100 คะแนน / 90 นาที)";
     }
 
+    // System closed status enforcement
+    const isSystemOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
+    const closedStudentBanner = document.getElementById("portal-closed-student-banner");
+    const closedStudentMsg = document.getElementById("portal-closed-student-msg");
+    const closedAdminBanner = document.getElementById("portal-closed-admin-banner");
+    const startBtn = document.getElementById("btn-start-exam");
+    const resumeBtn = document.getElementById("btn-resume-exam");
+    const discardBtn = document.getElementById("btn-discard-and-new");
+
+    if (!isSystemOpen && !state.isAdmin) {
+      if (closedStudentMsg) {
+        closedStudentMsg.textContent =
+          state.systemStatus.closedMessage ||
+          "ขณะนี้ระบบปิดปรับปรุงชั่วคราว กรุณากลับมาใหม่อีกครั้งในภายหลัง";
+      }
+      if (closedStudentBanner) closedStudentBanner.classList.remove("hidden");
+      if (closedAdminBanner) closedAdminBanner.classList.add("hidden");
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.textContent = "ปิดระบบสอบชั่วคราว";
+      }
+      if (resumeBtn) resumeBtn.disabled = true;
+      if (discardBtn) discardBtn.disabled = true;
+    } else {
+      if (closedStudentBanner) closedStudentBanner.classList.add("hidden");
+      if (closedAdminBanner) {
+        closedAdminBanner.classList.toggle("hidden", isSystemOpen || !state.isAdmin);
+      }
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.textContent = "เริ่มจับเวลาทำข้อสอบ (90 นาที)";
+      }
+      if (resumeBtn) resumeBtn.disabled = false;
+      if (discardBtn) discardBtn.disabled = false;
+    }
+
     // Active attempt banner
     const activeBanner = document.getElementById("active-attempt-banner");
-    if (state.activeAttempt && state.activeAttempt.remainingSeconds > 0) {
+    if (state.activeAttempt && state.activeAttempt.remainingSeconds > 0 && (isSystemOpen || state.isAdmin)) {
       const remMin = Math.ceil(state.activeAttempt.remainingSeconds / 60);
       document.getElementById("active-attempt-desc").textContent =
         "โหมด: " +
@@ -595,6 +743,7 @@
 
     container.querySelectorAll(".btn-open-review").forEach(function (btn) {
       btn.addEventListener("click", function () {
+        state.review.returnView = "view-portal";
         loadPastAttemptReview(btn.getAttribute("data-attempt-id"));
       });
     });
@@ -633,6 +782,7 @@
         examMode: mode,
         forceNew: Boolean(forceNew),
       });
+      state.admin.loaded = false;
       launchExamSession({
         isDemo: false,
         attemptId: res.attemptId,
@@ -643,10 +793,18 @@
       });
     } catch (err) {
       showToast(err.message, "danger");
+      if (state.sessionToken) {
+        callApi("getPortalData", { sessionToken: state.sessionToken })
+          .then(function (portalRes) {
+            applyPortalPayload(portalRes);
+          })
+          .catch(function () {});
+      }
     } finally {
       startBtn.disabled = false;
       if (resumeBtn) resumeBtn.disabled = false;
       startBtn.textContent = origText;
+      renderPortalDashboard();
     }
   }
 
@@ -1203,6 +1361,8 @@
 
       // ลบ cache ชั่วคราวหลังส่งสำเร็จ
       localStorage.removeItem(STORAGE_KEYS.EXAM_PREFIX + state.exam.attemptId);
+      state.admin.loaded = false;
+      state.review.returnView = "view-portal";
 
       if (res.portalUpdate) {
         applyPortalPayload(res.portalUpdate);
@@ -1243,11 +1403,33 @@
     state.review.filter = "ALL";
 
     const s = state.review.summary;
+    const backBtn = document.getElementById("btn-back-to-portal");
+    if (backBtn) {
+      backBtn.textContent =
+        state.review.returnView === "view-admin"
+          ? "← กลับหน้าแดชบอร์ดครู (Admin)"
+          : "← กลับหน้าแดชบอร์ดนักเรียน";
+    }
+
+    const stuBadge = document.getElementById("review-student-badge");
+    if (stuBadge) {
+      const isOtherStudent =
+        s.studentEmail &&
+        s.studentEmail.toLowerCase() !== String(state.email || "").toLowerCase();
+      if (isOtherStudent || state.review.returnView === "view-admin") {
+        stuBadge.textContent =
+          "ผู้เข้าสอบ: " + (s.studentName || s.studentEmail || "นักเรียน") + " (" + (s.studentEmail || "") + ")";
+        stuBadge.classList.remove("hidden");
+      } else {
+        stuBadge.classList.add("hidden");
+      }
+    }
+
     document.getElementById("review-total-score").textContent = String(s.totalScore);
     document.getElementById("review-headline").textContent =
       s.status === "TIMEOUT_SUBMITTED"
-        ? "หมดเวลา 90 นาที — สรุปผลคะแนนสอบของคุณ"
-        : "ส่งข้อสอบสำเร็จ — สรุปผลคะแนนสอบของคุณ";
+        ? "หมดเวลา 90 นาที — สรุปผลคะแนนสอบ"
+        : "ส่งข้อสอบสำเร็จ — สรุปผลคะแนนสอบ";
     document.getElementById("review-submeta").textContent =
       "โหมด: " + formatExamModeLabel(s.examMode) + " • ส่งเมื่อ " + s.submittedAt;
     document.getElementById("review-mc-score").textContent = s.mcScore + " / 75";
@@ -1552,6 +1734,1293 @@
   }
 
   /* ==========================================================================
+     8B. Admin Panel & Student Analytics Dashboard Engine
+     ========================================================================== */
+
+  function openAdminPinModal() {
+    const inp = document.getElementById("input-admin-pin");
+    if (inp) inp.value = "";
+    document.getElementById("modal-admin-pin").classList.remove("hidden");
+    if (inp) setTimeout(function () { inp.focus(); }, 60);
+  }
+
+  async function handleAdminPinSubmit(ev) {
+    ev.preventDefault();
+    const inp = document.getElementById("input-admin-pin");
+    const btn = document.getElementById("btn-submit-admin-pin");
+    const pin = (inp.value || "").trim();
+    if (!pin) return;
+
+    btn.disabled = true;
+    btn.textContent = "กำลังตรวจสอบ...";
+    try {
+      const res = await callApi("adminVerifyPin", {
+        sessionToken: state.sessionToken,
+        pin: pin,
+      });
+      if (res.sessionToken) {
+        state.sessionToken = res.sessionToken;
+        localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, res.sessionToken);
+      }
+      state.adminRequiresPin = false;
+      document.getElementById("modal-admin-pin").classList.add("hidden");
+      showToast("ปลดล็อกสิทธิ์ผู้ดูแลระบบเรียบร้อยแล้ว");
+      openAdminDashboard(true);
+    } catch (err) {
+      showToast(err.message, "danger");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "ปลดล็อกแดชบอร์ดครู";
+    }
+  }
+
+  function openAdminConfirmModal(title, descHtml, okText, okBtnClass, onConfirm) {
+    document.getElementById("admin-confirm-title").textContent = title || "ยืนยันการดำเนินการ";
+    document.getElementById("admin-confirm-desc").innerHTML = descHtml || "";
+    const okBtn = document.getElementById("btn-admin-confirm-ok");
+    okBtn.textContent = okText || "ยืนยัน";
+    okBtn.className = "btn " + (okBtnClass || "btn-danger");
+    state.admin.confirmCallback = onConfirm;
+    document.getElementById("modal-admin-confirm").classList.remove("hidden");
+  }
+
+  function closeAdminConfirmModal() {
+    state.admin.confirmCallback = null;
+    document.getElementById("modal-admin-confirm").classList.add("hidden");
+  }
+
+  async function openAdminDashboard(forceReload) {
+    if (!state.isAdmin) {
+      showToast("บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ", "danger");
+      return;
+    }
+    showView("view-admin");
+    if (state.adminRequiresPin) {
+      openAdminPinModal();
+      return;
+    }
+    renderAdminHeroAndSystemStatus();
+
+    if (state.admin.loading) return;
+    if (state.admin.loaded && !forceReload && state.admin.data) {
+      renderAllAdminDashboardViews();
+      return;
+    }
+
+    state.admin.loading = true;
+    state.admin.needsBackendUpgrade = false;
+    const upgradeBanner = document.getElementById("admin-backend-upgrade-banner");
+    if (upgradeBanner) upgradeBanner.classList.add("hidden");
+    document.getElementById("admin-subtitle").textContent =
+      "บัญชีแอดมิน: " + state.email + " • กำลังโหลดข้อมูลจาก Google Sheets...";
+
+    try {
+      const res = await callApi("adminGetDashboard", { sessionToken: state.sessionToken });
+      state.admin.data = res;
+      state.admin.loaded = true;
+      if (res.systemStatus) {
+        state.systemStatus = {
+          isOpen: res.systemStatus.isOpen !== false,
+          closedMessage: res.systemStatus.closedMessage || "",
+        };
+      }
+      if (!state.admin.filters.autoInitializedExclude) {
+        const hasNonAdminSubmitted = (res.attempts || []).some(function (a) {
+          return !a.isAdminAccount && (a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED");
+        });
+        state.admin.filters.excludeAdmin = hasNonAdminSubmitted;
+        state.admin.filters.autoInitializedExclude = true;
+      }
+      state.admin.selectedAttemptIds = {};
+      renderAdminFilterOptions();
+      renderAllAdminDashboardViews();
+      renderPortalDashboard();
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      if (msg.indexOf("ADMIN_PIN_REQUIRED") !== -1) {
+        state.adminRequiresPin = true;
+        openAdminPinModal();
+      } else if (msg.indexOf("ไม่พบคำสั่ง API") !== -1) {
+        state.admin.needsBackendUpgrade = true;
+        if (upgradeBanner) upgradeBanner.classList.remove("hidden");
+        document.getElementById("admin-subtitle").textContent =
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 2.0 (ดูขั้นตอนด้านบน)";
+        showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
+      } else {
+        showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
+        document.getElementById("admin-subtitle").textContent = "โหลดข้อมูลไม่สำเร็จ: " + msg;
+      }
+    } finally {
+      state.admin.loading = false;
+    }
+  }
+
+  function renderAdminHeroAndSystemStatus() {
+    const isOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
+    const pill = document.getElementById("admin-system-status-pill");
+    const toggleBtn = document.getElementById("btn-admin-toggle-system");
+    const subEl = document.getElementById("admin-subtitle");
+
+    if (pill) {
+      pill.className = isOpen ? "status-pill-open" : "status-pill-closed";
+      pill.textContent = isOpen ? "🟢 เปิดระบบให้นักเรียนสอบอยู่" : "🔴 ปิดระบบสอบชั่วคราว (เฉพาะ Admin สอบทดสอบได้)";
+    }
+    if (toggleBtn) {
+      toggleBtn.className = isOpen ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm";
+      toggleBtn.textContent = isOpen ? "ปิดระบบชั่วคราว" : "เปิดระบบให้นักเรียนสอบ";
+    }
+    if (subEl && state.admin.data) {
+      const bs = state.admin.data.bankSummary || state.bankSummary || {};
+      subEl.textContent =
+        "บัญชีแอดมิน: " +
+        state.email +
+        " • คลังข้อสอบ " +
+        (bs.totalQuestions || 0) +
+        " ข้อ (หลักสูตรใหม่ " +
+        (bs.newCurriculumCount || 0) +
+        " / เก่า " +
+        (bs.oldCurriculumCount || 0) +
+        ") • อัปเดตเมื่อ " +
+        (state.admin.data.serverTime || "เมื่อสักครู่");
+    }
+  }
+
+  function renderAdminFilterOptions() {
+    const data = state.admin.data;
+    if (!data) return;
+
+    const gradeSet = {};
+    const schoolSet = {};
+    (data.students || []).forEach(function (st) {
+      if (st.gradeLevel) gradeSet[st.gradeLevel] = true;
+      if (st.school) schoolSet[st.school] = true;
+    });
+    (data.attempts || []).forEach(function (a) {
+      if (a.gradeLevel) gradeSet[a.gradeLevel] = true;
+      if (a.school) schoolSet[a.school] = true;
+    });
+
+    const gradeSel = document.getElementById("admin-filter-grade");
+    const schoolSel = document.getElementById("admin-filter-school");
+    const curGrade = state.admin.filters.grade;
+    const curSchool = state.admin.filters.school;
+
+    if (gradeSel) {
+      const opts = ['<option value="ALL">ทุกระดับชั้น</option>'];
+      Object.keys(gradeSet).sort().forEach(function (g) {
+        opts.push('<option value="' + escapeHtml(g) + '">' + escapeHtml(g) + "</option>");
+      });
+      gradeSel.innerHTML = opts.join("");
+      gradeSel.value = gradeSet[curGrade] ? curGrade : "ALL";
+      state.admin.filters.grade = gradeSel.value;
+    }
+
+    if (schoolSel) {
+      const opts = ['<option value="ALL">ทุกโรงเรียน</option>'];
+      Object.keys(schoolSet).sort().forEach(function (sc) {
+        opts.push('<option value="' + escapeHtml(sc) + '">' + escapeHtml(sc) + "</option>");
+      });
+      schoolSel.innerHTML = opts.join("");
+      schoolSel.value = schoolSet[curSchool] ? curSchool : "ALL";
+      state.admin.filters.school = schoolSel.value;
+    }
+
+    const exclChk = document.getElementById("admin-filter-exclude-admin");
+    if (exclChk) exclChk.checked = Boolean(state.admin.filters.excludeAdmin);
+  }
+
+  function switchAdminTab(tabKey) {
+    state.admin.activeTab = tabKey;
+    document.querySelectorAll("[data-admin-tab]").forEach(function (btn) {
+      const active = btn.getAttribute("data-admin-tab") === tabKey;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    ["overview", "chapters", "attempts", "students", "settings"].forEach(function (k) {
+      const panel = document.getElementById("admin-tab-" + k);
+      if (panel) panel.classList.toggle("hidden", k !== tabKey);
+    });
+  }
+
+  function getFilteredAdminAnalytics() {
+    const data = state.admin.data;
+    if (!data) return null;
+    const f = state.admin.filters;
+
+    const filteredStudents = (data.students || []).filter(function (st) {
+      if (f.excludeAdmin && st.isAdmin) return false;
+      if (f.grade !== "ALL" && st.gradeLevel !== f.grade) return false;
+      if (f.school !== "ALL" && st.school !== f.school) return false;
+      return true;
+    });
+
+    const filteredAttempts = (data.attempts || []).filter(function (a) {
+      if (f.excludeAdmin && a.isAdminAccount) return false;
+      if (f.mode !== "ALL" && a.examMode !== f.mode) return false;
+      if (f.grade !== "ALL" && a.gradeLevel !== f.grade) return false;
+      if (f.school !== "ALL" && a.school !== f.school) return false;
+      return true;
+    });
+
+    const submitted = filteredAttempts.filter(function (a) {
+      return a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED";
+    });
+    const inProgress = filteredAttempts.filter(function (a) {
+      return a.status === "IN_PROGRESS";
+    });
+
+    const activeStudentEmails = {};
+    let sumTotal = 0;
+    let sumMc = 0;
+    let sumNum = 0;
+    let sumDur = 0;
+    const scores = [];
+    const submittedIdSet = {};
+
+    submitted.forEach(function (a) {
+      activeStudentEmails[a.gmail] = true;
+      submittedIdSet[a.attemptId] = true;
+      sumTotal += Number(a.totalScore || 0);
+      sumMc += Number(a.mcScore || 0);
+      sumNum += Number(a.numScore || 0);
+      sumDur += Number(a.durationSeconds || 0);
+      scores.push(Number(a.totalScore || 0));
+    });
+
+    const nSub = submitted.length;
+    const sortedScores = scores.slice().sort(function (x, y) { return x - y; });
+    let medianScore = 0;
+    if (nSub > 0) {
+      const mid = Math.floor(nSub / 2);
+      medianScore = nSub % 2 === 1 ? sortedScores[mid] : (sortedScores[mid - 1] + sortedScores[mid]) / 2;
+    }
+
+    // Score distribution 10 buckets (0-9 .. 90-100)
+    const distLabels = ["0-9", "10-19", "20-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80-89", "90-100"];
+    const distCounts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    scores.forEach(function (sc) {
+      const idx = sc >= 100 ? 9 : Math.max(0, Math.min(9, Math.floor(sc / 10)));
+      distCounts[idx] += 1;
+    });
+
+    // Chronological trend (oldest -> newest, up to 40)
+    const trendPoints = submitted
+      .slice()
+      .reverse()
+      .slice(-40)
+      .map(function (a) {
+        return {
+          attemptId: a.attemptId,
+          studentName: a.studentFullName,
+          submittedAt: a.submittedAt || a.startedAt,
+          totalScore: Number(a.totalScore || 0),
+          examMode: a.examMode,
+        };
+      });
+
+    // Chapter & Subject Group Aggregation
+    const chapterMap = {};
+    (window.APP_CONFIG.CHAPTERS || []).forEach(function (ch) {
+      chapterMap[ch.no] = {
+        chapterNo: ch.no,
+        groupNo: ch.groupNo,
+        chapterName: ch.name,
+        total: 0,
+        correct: 0,
+        accuracy: null,
+      };
+    });
+    chapterMap[21] = {
+      chapterNo: 21,
+      groupNo: 6,
+      chapterName: "หัวข้อเสริมหลักสูตรเก่า (นอกหลักสูตร 2560)",
+      total: 0,
+      correct: 0,
+      accuracy: null,
+    };
+
+    const aggByAttempt = data.attemptChapterAgg || {};
+    submitted.forEach(function (a) {
+      const attCh = aggByAttempt[a.attemptId];
+      if (!attCh) return;
+      Object.keys(attCh).forEach(function (chKey) {
+        const chNo = Number(chKey);
+        const pair = attCh[chKey];
+        if (chapterMap[chNo] && Array.isArray(pair)) {
+          chapterMap[chNo].total += Number(pair[0] || 0);
+          chapterMap[chNo].correct += Number(pair[1] || 0);
+        }
+      });
+    });
+
+    const chaptersList = Object.keys(chapterMap)
+      .map(function (k) {
+        const c = chapterMap[k];
+        if (c.total > 0) {
+          c.accuracy = Math.round((c.correct * 1000) / c.total) / 10;
+        }
+        return c;
+      })
+      .filter(function (c) {
+        return c.chapterNo <= 20 || c.total > 0;
+      });
+
+    const groupsList = (window.APP_CONFIG.GROUPS || []).map(function (g) {
+      let gTotal = 0;
+      let gCorrect = 0;
+      chaptersList.forEach(function (c) {
+        if (c.groupNo === g.groupNo) {
+          gTotal += c.total;
+          gCorrect += c.correct;
+        }
+      });
+      return {
+        groupNo: g.groupNo,
+        name: g.name,
+        total: gTotal,
+        correct: gCorrect,
+        accuracy: gTotal > 0 ? Math.round((gCorrect * 1000) / gTotal) / 10 : null,
+      };
+    });
+
+    const testedChapters = chaptersList.filter(function (c) {
+      return c.chapterNo <= 20 && c.total > 0;
+    });
+    const weakestChapters = testedChapters
+      .slice()
+      .sort(function (a, b) {
+        if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
+        return b.total - a.total;
+      })
+      .slice(0, 5);
+    const strongestChapters = testedChapters
+      .slice()
+      .sort(function (a, b) {
+        if (a.accuracy !== b.accuracy) return b.accuracy - a.accuracy;
+        return b.total - a.total;
+      })
+      .slice(0, 5);
+
+    // Top 15 Hardest Questions + Most Common Wrong Distractor
+    const qStats = {};
+    (data.itemLogsCompact || []).forEach(function (rec) {
+      const attId = rec[0];
+      if (!submittedIdSet[attId]) return;
+      const qid = rec[1];
+      const ans = rec[2];
+      const ok = rec[3] === 1;
+      if (!qStats[qid]) {
+        qStats[qid] = { total: 0, correct: 0, wrongCounts: {} };
+      }
+      qStats[qid].total += 1;
+      if (ok) {
+        qStats[qid].correct += 1;
+      } else {
+        const wKey = ans === "" ? "__BLANK__" : String(ans);
+        qStats[qid].wrongCounts[wKey] = (qStats[qid].wrongCounts[wKey] || 0) + 1;
+      }
+    });
+
+    const qMeta = data.questionMeta || {};
+    const hardestQuestions = Object.keys(qStats)
+      .map(function (qid) {
+        const st = qStats[qid];
+        const wrongTotal = st.total - st.correct;
+        if (wrongTotal <= 0) return null;
+        const meta = qMeta[qid] || { yearBE: 0, chapterNo: 0, chapterName: "", questionType: "MC" };
+        let topWrongKey = "";
+        let topWrongCnt = 0;
+        Object.keys(st.wrongCounts).forEach(function (wk) {
+          if (st.wrongCounts[wk] > topWrongCnt) {
+            topWrongCnt = st.wrongCounts[wk];
+            topWrongKey = wk;
+          }
+        });
+        let wrongLabel = "—";
+        if (topWrongKey === "__BLANK__") {
+          wrongLabel = "ไม่ตอบ (" + topWrongCnt + " ครั้ง)";
+        } else if (topWrongKey) {
+          wrongLabel =
+            meta.questionType === "MC"
+              ? "ตัวเลือก " + topWrongKey + " (" + topWrongCnt + " ครั้ง)"
+              : "คำตอบ " + topWrongKey + " (" + topWrongCnt + " ครั้ง)";
+        }
+        return {
+          questionId: qid,
+          yearBE: meta.yearBE,
+          chapterNo: meta.chapterNo,
+          chapterName: meta.chapterName,
+          questionType: meta.questionType,
+          total: st.total,
+          correct: st.correct,
+          wrong: wrongTotal,
+          accuracy: Math.round((st.correct * 1000) / st.total) / 10,
+          wrongRate: wrongTotal / st.total,
+          topWrongLabel: wrongLabel,
+        };
+      })
+      .filter(Boolean)
+      .sort(function (a, b) {
+        if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
+        return b.wrong - a.wrong;
+      })
+      .slice(0, 15);
+
+    return {
+      students: filteredStudents,
+      attempts: filteredAttempts,
+      submitted: submitted,
+      inProgressCount: inProgress.length,
+      kpis: {
+        totalRegistered: filteredStudents.length,
+        activeStudents: Object.keys(activeStudentEmails).length,
+        submittedCount: nSub,
+        avgTotal: nSub > 0 ? sumTotal / nSub : 0,
+        avgMc: nSub > 0 ? sumMc / nSub : 0,
+        avgNum: nSub > 0 ? sumNum / nSub : 0,
+        maxScore: nSub > 0 ? Math.max.apply(null, scores) : 0,
+        minScore: nSub > 0 ? Math.min.apply(null, scores) : 0,
+        medianScore: medianScore,
+        avgDurationSec: nSub > 0 ? Math.round(sumDur / nSub) : 0,
+        weakestChapter: weakestChapters[0] || null,
+      },
+      distLabels: distLabels,
+      distCounts: distCounts,
+      trendPoints: trendPoints,
+      groupsList: groupsList,
+      chaptersList: chaptersList,
+      weakestChapters: weakestChapters,
+      strongestChapters: strongestChapters,
+      hardestQuestions: hardestQuestions,
+      logsTruncated: Boolean(data.logsTruncated),
+    };
+  }
+
+  function formatSecThaiMin(sec) {
+    const s = Math.max(0, Math.round(Number(sec || 0)));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(rem).padStart(2, "0") + " นาที";
+  }
+
+  function renderAllAdminDashboardViews() {
+    renderAdminHeroAndSystemStatus();
+    const analytics = getFilteredAdminAnalytics();
+    if (!analytics) return;
+
+    const noteEl = document.getElementById("admin-filter-note");
+    if (noteEl) {
+      noteEl.textContent =
+        "พบข้อมูลตามตัวกรอง: ส่งแล้ว " +
+        analytics.submitted.length +
+        " ครั้ง (ทั้งหมดในระบบ " +
+        (state.admin.data.attempts || []).length +
+        " รอบ)";
+    }
+    document.getElementById("admin-attempts-count-badge").textContent = String((state.admin.data.attempts || []).length);
+    document.getElementById("admin-students-count-badge").textContent = String((state.admin.data.students || []).length);
+
+    renderAdminOverviewTab(analytics);
+    renderAdminChaptersTab(analytics);
+    renderAdminAttemptsTab();
+    renderAdminStudentsTab();
+    renderAdminSettingsTab();
+  }
+
+  function renderAdminOverviewTab(analytics) {
+    const k = analytics.kpis;
+    const weakCh = k.weakestChapter;
+
+    document.getElementById("admin-kpi-grid").innerHTML =
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">นักเรียนลงทะเบียน (ตามตัวกรอง)</p>' +
+      '<p class="kpi-value">' + k.totalRegistered + "</p>" +
+      '<p class="kpi-sub">เข้าสอบแล้ว ' + k.activeStudents + " คน</p>" +
+      "</div>" +
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">ส่งข้อสอบสำเร็จ</p>' +
+      '<p class="kpi-value">' + k.submittedCount + "</p>" +
+      '<p class="kpi-sub">กำลังทำค้างอยู่ ' + analytics.inProgressCount + " รอบ</p>" +
+      "</div>" +
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">คะแนนเฉลี่ยรวม (/100)</p>' +
+      '<p class="kpi-value">' + (k.submittedCount > 0 ? k.avgTotal.toFixed(1) : "—") + "</p>" +
+      '<p class="kpi-sub">ปรนัย ' + k.avgMc.toFixed(1) + "/75 • เติมคำ " + k.avgNum.toFixed(1) + "/25</p>" +
+      "</div>" +
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">สูงสุด / มัธยฐาน / ต่ำสุด</p>' +
+      '<p class="kpi-value">' + (k.submittedCount > 0 ? k.maxScore : "—") + "</p>" +
+      '<p class="kpi-sub">มัธยฐาน ' + (k.submittedCount > 0 ? k.medianScore.toFixed(1) : "—") + " • ต่ำสุด " + (k.submittedCount > 0 ? k.minScore : "—") + "</p>" +
+      "</div>" +
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">เวลาทำข้อสอบเฉลี่ย</p>' +
+      '<p class="kpi-value" style="font-size:22px;">' + (k.submittedCount > 0 ? formatSecThaiMin(k.avgDurationSec) : "—") + "</p>" +
+      '<p class="kpi-sub">จากเวลาสอบทั้งหมด 90:00 นาที</p>' +
+      "</div>" +
+      '<div class="kpi-card">' +
+      '<p class="kpi-label">บทที่ควรเร่งทบทวนที่สุด</p>' +
+      '<p class="kpi-value" style="font-size:22px; color:var(--status-danger);">' + (weakCh ? weakCh.accuracy.toFixed(1) + "%" : "—") + "</p>" +
+      '<p class="kpi-sub">' + (weakCh ? "บทที่ " + weakCh.chapterNo + " " + escapeHtml(weakCh.chapterName) : "ยังไม่มีข้อมูลรายบท") + "</p>" +
+      "</div>";
+
+    // Score Distribution Histogram
+    const distBox = document.getElementById("admin-score-dist-chart");
+    if (k.submittedCount === 0) {
+      distBox.innerHTML = '<div style="text-align:center; padding:42px 12px; color:var(--ink-muted); font-size:14px;">ยังไม่มีชุดข้อสอบที่ส่งตรวจตามตัวกรองที่เลือก</div>';
+    } else {
+      const maxCnt = Math.max.apply(null, analytics.distCounts.concat([1]));
+      let dHtml = '<div class="dist-chart">';
+      for (let i = 0; i < 10; i++) {
+        const cnt = analytics.distCounts[i];
+        const hPct = cnt === 0 ? 0 : Math.max(8, Math.round((cnt / maxCnt) * 100));
+        const fillColor =
+          i >= 7 ? "var(--status-success)" : i >= 5 ? "var(--brand-blue)" : i >= 3 ? "var(--status-warn)" : "var(--status-danger)";
+        dHtml +=
+          '<div class="dist-col" title="ช่วงคะแนน ' + analytics.distLabels[i] + ": " + cnt + ' ครั้ง">' +
+          '<span class="dist-count">' + (cnt > 0 ? cnt : "") + "</span>" +
+          '<div class="dist-bar-track"><div class="dist-bar-fill" style="height:' + hPct + "%; background:" + fillColor + ';"></div></div>' +
+          '<span class="dist-label">' + analytics.distLabels[i] + "</span>" +
+          "</div>";
+      }
+      dHtml += "</div>";
+      distBox.innerHTML = dHtml;
+    }
+
+    // 5 Subject Groups Bar Chart
+    const grpBox = document.getElementById("admin-group-bars-chart");
+    let gHtml = '<div class="group-bar-list">';
+    analytics.groupsList.forEach(function (g) {
+      const hasData = g.total > 0;
+      const acc = hasData ? g.accuracy : 0;
+      const color = !hasData
+        ? "hsl(215,16%,78%)"
+        : acc >= 70
+        ? "var(--status-success)"
+        : acc >= 50
+        ? "var(--brand-blue)"
+        : "var(--status-danger)";
+      gHtml +=
+        '<div class="group-bar-row">' +
+        '<div class="group-bar-head">' +
+        "<span><strong>กลุ่ม " + g.groupNo + ":</strong> " + escapeHtml(g.name) + "</span>" +
+        '<strong style="font-family:var(--font-mono);">' + (hasData ? acc.toFixed(1) + "% (" + g.correct + "/" + g.total + ")" : "—") + "</strong>" +
+        "</div>" +
+        '<div class="group-bar-track"><div class="group-bar-fill" style="width:' + (hasData ? acc : 0) + "%; background:" + color + ';"></div></div>' +
+        "</div>";
+    });
+    gHtml += "</div>";
+    grpBox.innerHTML = gHtml;
+
+    // Chronological Score Trend SVG
+    const trendBox = document.getElementById("admin-score-trend-chart");
+    trendBox.innerHTML = buildScoreTrendSvgHtml(analytics.trendPoints);
+
+    // Weakest & Strongest 5 Chapters
+    renderInsightChapterList("admin-weakest-chapters", analytics.weakestChapters, "ไม่มีข้อมูลการสอบ");
+    renderInsightChapterList("admin-strongest-chapters", analytics.strongestChapters, "ไม่มีข้อมูลการสอบ");
+  }
+
+  function renderInsightChapterList(containerId, list, emptyMsg) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (!list || list.length === 0) {
+      el.innerHTML = '<div style="color:var(--ink-muted); font-size:14px; padding:14px 0;">' + escapeHtml(emptyMsg) + "</div>";
+      return;
+    }
+    el.innerHTML =
+      '<div class="insight-list">' +
+      list
+        .map(function (c) {
+          const accColor = c.accuracy >= 70 ? "var(--status-success)" : c.accuracy >= 50 ? "var(--status-warn)" : "var(--status-danger)";
+          return (
+            '<div class="insight-row">' +
+            '<div><strong>บทที่ ' + c.chapterNo + ".</strong> " + escapeHtml(c.chapterName) + "</div>" +
+            '<div style="text-align:right; white-space:nowrap;">' +
+            '<strong style="font-family:var(--font-mono); color:' + accColor + ';">' + c.accuracy.toFixed(1) + "%</strong>" +
+            '<div style="font-size:11.5px; color:var(--ink-muted);">ถูก ' + c.correct + "/" + c.total + " ข้อ</div>" +
+            "</div></div>"
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+
+  function buildScoreTrendSvgHtml(points) {
+    if (!points || points.length === 0) {
+      return '<div style="text-align:center; padding:34px 12px; color:var(--ink-muted); font-size:14px;">ยังไม่มีประวัติการส่งข้อสอบสำหรับวาดกราฟแนวโน้ม</div>';
+    }
+    const W = 740;
+    const H = 220;
+    const padL = 42;
+    const padR = 24;
+    const padT = 18;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let svg = '<div class="trend-svg-wrap"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="กราฟแนวโน้มคะแนนสอบ">';
+    [0, 25, 50, 75, 100].forEach(function (val) {
+      const y = padT + plotH - (val / 100) * plotH;
+      svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="#dce4f0" stroke-dasharray="' + (val === 0 ? "" : "4 4") + '" />';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#64748b" font-family="JetBrains Mono, monospace">' + val + "</text>";
+    });
+
+    const coords = points.map(function (pt, idx) {
+      const x = points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
+      const y = padT + plotH - (Math.max(0, Math.min(100, pt.totalScore)) / 100) * plotH;
+      return { x: x, y: y, pt: pt, idx: idx };
+    });
+
+    if (coords.length > 1) {
+      const polyPts = coords.map(function (c) { return c.x.toFixed(1) + "," + c.y.toFixed(1); }).join(" ");
+      svg += '<polyline fill="none" stroke="#1860c8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' + polyPts + '" />';
+    }
+
+    coords.forEach(function (c) {
+      const tip = (c.pt.studentName || "") + " • " + c.pt.totalScore + "/100 (" + (c.pt.submittedAt || "") + ")";
+      svg +=
+        '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="4.5" fill="#183059" stroke="#ffffff" stroke-width="1.8">' +
+        "<title>" + escapeHtml(tip) + "</title></circle>";
+      if (coords.length <= 15 || c.idx === 0 || c.idx === coords.length - 1) {
+        svg += '<text x="' + c.x.toFixed(1) + '" y="' + Math.max(12, c.y - 8).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#183059" font-family="JetBrains Mono, monospace">' + c.pt.totalScore + "</text>";
+      }
+    });
+
+    const firstLbl = (points[0].submittedAt || "แรกสุด").slice(0, 10);
+    const lastLbl = (points[points.length - 1].submittedAt || "ล่าสุด").slice(0, 10);
+    svg += '<text x="' + padL + '" y="' + (H - 8) + '" font-size="11" fill="#64748b">เก่าสุด (' + escapeHtml(firstLbl) + ")</text>";
+    svg += '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="11" fill="#64748b">ล่าสุด (' + escapeHtml(lastLbl) + ")</text>";
+    svg += "</svg></div>";
+    return svg;
+  }
+
+  function renderAdminChaptersTab(analytics) {
+    const chBox = document.getElementById("admin-chapters-table-wrap");
+    const sortMode = state.admin.chapterSort || "chapterNo";
+    const rows = analytics.chaptersList.slice();
+    rows.sort(function (a, b) {
+      if (sortMode === "accAsc") {
+        if (a.accuracy === null && b.accuracy === null) return a.chapterNo - b.chapterNo;
+        if (a.accuracy === null) return 1;
+        if (b.accuracy === null) return -1;
+        return a.accuracy - b.accuracy || b.total - a.total;
+      }
+      if (sortMode === "accDesc") {
+        if (a.accuracy === null && b.accuracy === null) return a.chapterNo - b.chapterNo;
+        if (a.accuracy === null) return 1;
+        if (b.accuracy === null) return -1;
+        return b.accuracy - a.accuracy || b.total - a.total;
+      }
+      return a.chapterNo - b.chapterNo;
+    });
+
+    let cHtml =
+      '<table class="admin-table"><thead><tr>' +
+      "<th>บทที่</th><th>ชื่อบทเรียน</th><th>สุ่มเจอรวม</th><th>ตอบถูก</th><th>ตอบผิด</th><th style=\"min-width:170px;\">% ความแม่นยำ</th>" +
+      "</tr></thead><tbody>";
+    rows.forEach(function (c) {
+      const has = c.total > 0;
+      const acc = has ? c.accuracy : 0;
+      const barColor = !has ? "#cbd5e1" : acc >= 70 ? "var(--status-success)" : acc >= 50 ? "var(--status-warn)" : "var(--status-danger)";
+      cHtml +=
+        "<tr>" +
+        '<td style="font-family:var(--font-mono); font-weight:700;">' + c.chapterNo + "</td>" +
+        "<td>" + escapeHtml(c.chapterName) + "</td>" +
+        '<td style="font-family:var(--font-mono);">' + c.total + "</td>" +
+        '<td style="font-family:var(--font-mono); color:var(--status-success); font-weight:600;">' + c.correct + "</td>" +
+        '<td style="font-family:var(--font-mono); color:var(--status-danger);">' + (c.total - c.correct) + "</td>" +
+        '<td><div class="acc-bar-wrap"><div class="acc-track"><div class="acc-fill" style="width:' + (has ? acc : 0) + "%; background:" + barColor + ';"></div></div><span class="acc-val">' + (has ? acc.toFixed(1) + "%" : "—") + "</span></div></td>" +
+        "</tr>";
+    });
+    cHtml += "</tbody></table>";
+    chBox.innerHTML = cHtml;
+
+    // Hardest Questions Table
+    const hardBox = document.getElementById("admin-hardest-questions-wrap");
+    if (!analytics.hardestQuestions || analytics.hardestQuestions.length === 0) {
+      hardBox.innerHTML = '<div style="padding:24px; text-align:center; color:var(--ink-muted);">ยังไม่มีข้อมูลข้อที่ตอบผิดตามตัวกรองที่เลือก</div>';
+      return;
+    }
+    let hHtml = analytics.logsTruncated
+      ? '<div style="padding:10px 14px; background:var(--status-warn-bg); font-size:12.5px; color:var(--status-warn); border-bottom:1px solid var(--border-subtle);">หมายเหตุ: วิเคราะห์จากบันทึกรายข้อ 15,000 รายการล่าสุด</div>'
+      : "";
+    hHtml +=
+      '<table class="admin-table"><thead><tr>' +
+      "<th>อันดับ</th><th>รหัสข้อสอบ</th><th>ปี</th><th>บทเรียน</th><th>รูปแบบ</th><th>เจอทั้งหมด</th><th>ตอบถูก / ผิด</th><th>% ตอบถูก</th><th>คำตอบผิดยอดนิยม</th>" +
+      "</tr></thead><tbody>";
+    analytics.hardestQuestions.forEach(function (q, idx) {
+      hHtml +=
+        "<tr>" +
+        '<td style="font-family:var(--font-mono); font-weight:700;">' + (idx + 1) + "</td>" +
+        '<td style="font-family:var(--font-mono); font-weight:700;">' + escapeHtml(q.questionId) + "</td>" +
+        '<td style="font-family:var(--font-mono);">' + (q.yearBE || "—") + "</td>" +
+        "<td>บทที่ " + q.chapterNo + " " + escapeHtml(q.chapterName) + "</td>" +
+        "<td>" + (q.questionType === "NUM" ? "เติมคำ" : "ปรนัย") + "</td>" +
+        '<td style="font-family:var(--font-mono);">' + q.total + "</td>" +
+        '<td style="font-family:var(--font-mono);"><span style="color:var(--status-success);">' + q.correct + '</span> / <span style="color:var(--status-danger); font-weight:700;">' + q.wrong + "</span></td>" +
+        '<td style="font-family:var(--font-mono); font-weight:700; color:var(--status-danger);">' + q.accuracy.toFixed(1) + "%</td>" +
+        "<td>" + escapeHtml(q.topWrongLabel) + "</td>" +
+        "</tr>";
+    });
+    hHtml += "</tbody></table>";
+    hardBox.innerHTML = hHtml;
+  }
+
+  function getStatusBadgeHtml(status) {
+    if (status === "SUBMITTED") return '<span class="status-badge submitted">ส่งแล้ว</span>';
+    if (status === "TIMEOUT_SUBMITTED") return '<span class="status-badge timeout">หมดเวลา 90 นาที</span>';
+    if (status === "IN_PROGRESS") return '<span class="status-badge inprogress">กำลังทำอยู่</span>';
+    if (status === "ABANDONED") return '<span class="status-badge abandoned">สละสิทธิ์</span>';
+    return '<span class="status-badge abandoned">' + escapeHtml(status) + "</span>";
+  }
+
+  function renderAdminAttemptsTab() {
+    const data = state.admin.data;
+    const wrap = document.getElementById("admin-attempts-table-wrap");
+    if (!data || !wrap) return;
+
+    const q = (state.admin.attemptsSearch || "").toLowerCase().trim();
+    const stFilter = state.admin.attemptsStatus || "ALL";
+    const f = state.admin.filters;
+
+    const rows = (data.attempts || []).filter(function (a) {
+      if (f.excludeAdmin && a.isAdminAccount) return false;
+      if (f.mode !== "ALL" && a.examMode !== f.mode) return false;
+      if (f.grade !== "ALL" && a.gradeLevel !== f.grade) return false;
+      if (f.school !== "ALL" && a.school !== f.school) return false;
+
+      if (stFilter === "SUBMITTED_ALL" && a.status !== "SUBMITTED" && a.status !== "TIMEOUT_SUBMITTED") return false;
+      if (stFilter !== "ALL" && stFilter !== "SUBMITTED_ALL" && a.status !== stFilter) return false;
+
+      if (q) {
+        const hay = (a.studentFullName + " " + a.gmail + " " + a.attemptId + " " + a.school).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    updateBulkDeleteButtonState(rows);
+
+    if (rows.length === 0) {
+      wrap.innerHTML = '<div style="padding:28px; text-align:center; color:var(--ink-muted);">ไม่พบรายการสอบที่ตรงกับเงื่อนไข</div>';
+      return;
+    }
+
+    let html =
+      '<table class="admin-table"><thead><tr>' +
+      '<th style="width:36px;">เลือก</th><th>วันเวลา (เริ่ม / ส่ง)</th><th>ผู้เข้าสอบ</th><th>โหมดสอบ</th><th>สถานะ</th><th>คะแนน</th><th>เวลาที่ใช้</th><th>จัดการ</th>' +
+      "</tr></thead><tbody>";
+    rows.forEach(function (a) {
+      const checked = state.admin.selectedAttemptIds[a.attemptId] ? " checked" : "";
+      const isSubmitted = a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED";
+      html +=
+        "<tr>" +
+        '<td><input type="checkbox" class="adm-att-chk" data-att-id="' + escapeHtml(a.attemptId) + '"' + checked + " /></td>" +
+        '<td style="font-size:12.5px;">' +
+        '<div style="font-family:var(--font-mono); color:var(--ink-primary);">' + escapeHtml(a.submittedAt || a.startedAt) + "</div>" +
+        '<div style="font-family:var(--font-mono); color:var(--ink-muted); font-size:11px;">' + escapeHtml(a.attemptId) + "</div>" +
+        "</td>" +
+        "<td>" +
+        '<div style="font-weight:700;">' + escapeHtml(a.studentFullName) + (a.isAdminAccount ? '<span class="admin-tag-pill">Admin</span>' : "") + "</div>" +
+        '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(a.gmail) + (a.gradeLevel ? " • " + escapeHtml(a.gradeLevel) : "") + "</div>" +
+        "</td>" +
+        '<td style="font-size:12.5px;">' + escapeHtml(formatExamModeLabel(a.examMode)) + "</td>" +
+        "<td>" + getStatusBadgeHtml(a.status) + "</td>" +
+        '<td style="font-family:var(--font-mono);">' +
+        (isSubmitted
+          ? '<strong style="font-size:15px; color:var(--brand-navy);">' + a.totalScore + '</strong>/100<div style="font-size:11px; color:var(--ink-muted);">ปรนัย ' + a.mcScore + " • เติม " + a.numScore + "</div>"
+          : "—") +
+        "</td>" +
+        '<td style="font-size:12.5px; font-family:var(--font-mono);">' + escapeHtml(a.durationDisplay || "—") + "</td>" +
+        "<td><div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+        (isSubmitted
+          ? '<button type="button" class="btn btn-secondary btn-sm btn-adm-view-review" data-att-id="' + escapeHtml(a.attemptId) + '">ดูใบตรวจ</button>'
+          : "") +
+        '<button type="button" class="btn btn-danger btn-sm btn-adm-del-att" data-att-id="' + escapeHtml(a.attemptId) + '" data-att-label="' + escapeHtml(a.studentFullName + " (" + (a.submittedAt || a.startedAt) + ")") + '">ลบ</button>' +
+        "</div></td>" +
+        "</tr>";
+    });
+    html += "</tbody></table>";
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll(".adm-att-chk").forEach(function (chk) {
+      chk.addEventListener("change", function () {
+        const id = chk.getAttribute("data-att-id");
+        if (chk.checked) state.admin.selectedAttemptIds[id] = true;
+        else delete state.admin.selectedAttemptIds[id];
+        updateBulkDeleteButtonState(rows);
+      });
+    });
+
+    wrap.querySelectorAll(".btn-adm-view-review").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        loadAttemptReviewFromAdmin(btn.getAttribute("data-att-id"));
+      });
+    });
+
+    wrap.querySelectorAll(".btn-adm-del-att").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-att-id");
+        const label = btn.getAttribute("data-att-label");
+        confirmDeleteAttempts([id], "คุณต้องการลบประวัติการสอบ <strong>" + escapeHtml(label) + "</strong> (รหัส <code>" + escapeHtml(id) + "</code>) รวมถึงคำตอบรายข้อทั้ง 30 ข้อใช่หรือไม่?<br><br>เมื่อลบแล้วระบบจะคำนวณสถิติเฉลี่ยของนักเรียนและแดชบอร์ดใหม่อัตโนมัติ (ไม่สามารถกู้คืนได้)");
+      });
+    });
+  }
+
+  function updateBulkDeleteButtonState(visibleRows) {
+    const selectedIds = Object.keys(state.admin.selectedAttemptIds);
+    const bulkBtn = document.getElementById("btn-admin-bulk-delete");
+    if (bulkBtn) {
+      bulkBtn.disabled = selectedIds.length === 0;
+      bulkBtn.textContent = "ลบรายการที่เลือก (" + selectedIds.length + ")";
+    }
+    const selectAllChk = document.getElementById("admin-select-all-attempts");
+    if (selectAllChk && Array.isArray(visibleRows)) {
+      selectAllChk.checked =
+        visibleRows.length > 0 &&
+        visibleRows.every(function (r) {
+          return Boolean(state.admin.selectedAttemptIds[r.attemptId]);
+        });
+    }
+  }
+
+  function renderAdminStudentsTab() {
+    const data = state.admin.data;
+    const wrap = document.getElementById("admin-students-table-wrap");
+    if (!data || !wrap) return;
+
+    const q = (state.admin.studentsSearch || "").toLowerCase().trim();
+    const sortBy = state.admin.studentsSort || "avgDesc";
+    const f = state.admin.filters;
+
+    // เก็บประวัติการสอบของแต่ละคนเพื่อเทียบคะแนนล่าสุดกับรอบก่อนหน้า
+    const submittedByEmail = {};
+    (data.attempts || []).forEach(function (a) {
+      if (a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED") {
+        if (!submittedByEmail[a.gmail]) submittedByEmail[a.gmail] = [];
+        submittedByEmail[a.gmail].push(a); // ข้อมูลจาก server เรียงใหม่สุด -> เก่าสุดอยู่แล้ว
+      }
+    });
+
+    const list = (data.students || []).filter(function (st) {
+      if (f.excludeAdmin && st.isAdmin) return false;
+      if (f.grade !== "ALL" && st.gradeLevel !== f.grade) return false;
+      if (f.school !== "ALL" && st.school !== f.school) return false;
+      if (q) {
+        const hay = (st.firstName + " " + st.lastName + " " + st.gmail + " " + st.school + " " + st.lineId + " " + st.phone).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    list.sort(function (a, b) {
+      if (sortBy === "avgAsc") return a.averageScore - b.averageScore;
+      if (sortBy === "attemptsDesc") return b.totalAttempts - a.totalAttempts || b.averageScore - a.averageScore;
+      if (sortBy === "recentDesc") return String(b.updatedAt).localeCompare(String(a.updatedAt));
+      return b.averageScore - a.averageScore || b.totalAttempts - a.totalAttempts;
+    });
+
+    if (list.length === 0) {
+      wrap.innerHTML = '<div style="padding:28px; text-align:center; color:var(--ink-muted);">ไม่พบข้อมูลนักเรียนที่ตรงกับเงื่อนไข</div>';
+      return;
+    }
+
+    let html =
+      '<table class="admin-table"><thead><tr>' +
+      "<th>ชื่อ-สกุล / อีเมล</th><th>โรงเรียน / ชั้น</th><th>ติดต่อ</th><th>สอบแล้ว</th><th>สูงสุด</th><th>เฉลี่ย</th><th>ล่าสุด (เทียบก่อนหน้า)</th><th>จัดการ</th>" +
+      "</tr></thead><tbody>";
+
+    list.forEach(function (st) {
+      const attList = submittedByEmail[st.gmail] || [];
+      let latestHtml = "—";
+      if (attList.length > 0) {
+        const latest = attList[0].totalScore;
+        let deltaHtml = "";
+        if (attList.length > 1) {
+          const diff = latest - attList[1].totalScore;
+          if (diff > 0) deltaHtml = ' <span style="color:var(--status-success); font-size:12px; font-weight:700;">(+▲' + diff + ")</span>";
+          else if (diff < 0) deltaHtml = ' <span style="color:var(--status-danger); font-size:12px; font-weight:700;">(▼' + diff + ")</span>";
+        }
+        latestHtml = '<strong style="font-family:var(--font-mono);">' + latest + "/100</strong>" + deltaHtml;
+      }
+
+      const fullName = (st.firstName + " " + st.lastName).trim() || st.gmail;
+      html +=
+        "<tr>" +
+        "<td>" +
+        '<div style="font-weight:700;">' + escapeHtml(fullName) + (st.isAdmin ? '<span class="admin-tag-pill">Admin</span>' : "") + "</div>" +
+        '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(st.gmail) + "</div>" +
+        "</td>" +
+        "<td><div>" + escapeHtml(st.school || "—") + '</div><div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(st.gradeLevel || "—") + "</div></td>" +
+        '<td style="font-size:12px;"><div>Line: ' + escapeHtml(st.lineId || "—") + '</div><div style="color:var(--ink-muted);">' + escapeHtml(st.phone || "—") + "</div></td>" +
+        '<td style="font-family:var(--font-mono);">' + st.totalAttempts + " ครั้ง</td>" +
+        '<td style="font-family:var(--font-mono);">' + st.highestScore + "/100</td>" +
+        '<td style="font-family:var(--font-mono); font-weight:700; color:var(--brand-navy);">' + Number(st.averageScore || 0).toFixed(1) + "</td>" +
+        "<td>" + latestHtml + "</td>" +
+        '<td><div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+        '<button type="button" class="btn btn-secondary btn-sm btn-adm-student-detail" data-email="' + escapeHtml(st.gmail) + '">วิเคราะห์</button>' +
+        '<button type="button" class="btn btn-danger btn-sm btn-adm-del-student" data-email="' + escapeHtml(st.gmail) + '" data-name="' + escapeHtml(fullName) + '">ลบบัญชี</button>' +
+        "</div></td>" +
+        "</tr>";
+    });
+    html += "</tbody></table>";
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll(".btn-adm-student-detail").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openStudentDetailModal(btn.getAttribute("data-email"));
+      });
+    });
+
+    wrap.querySelectorAll(".btn-adm-del-student").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const em = btn.getAttribute("data-email");
+        const nm = btn.getAttribute("data-name");
+        confirmDeleteStudent(em, nm);
+      });
+    });
+  }
+
+  function openStudentDetailModal(gmail) {
+    const data = state.admin.data;
+    if (!data) return;
+    const target = String(gmail || "").toLowerCase().trim();
+    const stu = (data.students || []).find(function (s) { return s.gmail === target; });
+    const stuAttempts = (data.attempts || []).filter(function (a) { return a.gmail === target; });
+    const submitted = stuAttempts.filter(function (a) { return a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED"; });
+
+    const fullName = stu ? (stu.firstName + " " + stu.lastName).trim() : target;
+    document.getElementById("student-detail-title").textContent = "วิเคราะห์ผลรายบุคคล: " + fullName;
+
+    // 20-chapter breakdown for this student
+    const aggByAtt = data.attemptChapterAgg || {};
+    const chTotals = {};
+    submitted.forEach(function (a) {
+      const m = aggByAtt[a.attemptId];
+      if (!m) return;
+      Object.keys(m).forEach(function (chKey) {
+        const chNo = Number(chKey);
+        if (!chTotals[chNo]) chTotals[chNo] = [0, 0];
+        chTotals[chNo][0] += Number(m[chKey][0] || 0);
+        chTotals[chNo][1] += Number(m[chKey][1] || 0);
+      });
+    });
+
+    const trendPts = submitted
+      .slice()
+      .reverse()
+      .map(function (a) {
+        return {
+          attemptId: a.attemptId,
+          studentName: fullName,
+          submittedAt: a.submittedAt || a.startedAt,
+          totalScore: Number(a.totalScore || 0),
+        };
+      });
+
+    let chHtml = '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; margin-bottom:20px;">';
+    (window.APP_CONFIG.CHAPTERS || []).forEach(function (ch) {
+      const pair = chTotals[ch.no] || [0, 0];
+      const has = pair[0] > 0;
+      const acc = has ? (pair[1] * 100) / pair[0] : 0;
+      const bg = !has ? "var(--bg-elevated)" : acc >= 70 ? "var(--status-success-bg)" : acc >= 50 ? "var(--status-warn-bg)" : "var(--status-danger-bg)";
+      chHtml +=
+        '<div style="padding:8px 12px; border-radius:8px; border:1px solid var(--border-subtle); background:' + bg + '; display:flex; justify-content:space-between; align-items:center; font-size:13px;">' +
+        "<span><strong>บท " + ch.no + "</strong> " + escapeHtml(ch.name) + "</span>" +
+        '<strong style="font-family:var(--font-mono); margin-left:8px;">' + (has ? acc.toFixed(0) + "% (" + pair[1] + "/" + pair[0] + ")" : "—") + "</strong>" +
+        "</div>";
+    });
+    chHtml += "</div>";
+
+    let attRowsHtml = "";
+    if (stuAttempts.length === 0) {
+      attRowsHtml = '<div style="color:var(--ink-muted); padding:14px 0;">ยังไม่มีประวัติการทำข้อสอบ</div>';
+    } else {
+      attRowsHtml =
+        '<div class="admin-table-wrap"><table class="admin-table" style="min-width:520px;"><thead><tr><th>วันที่</th><th>โหมด</th><th>สถานะ</th><th>คะแนน</th><th>จัดการ</th></tr></thead><tbody>' +
+        stuAttempts
+          .map(function (a) {
+            const isSub = a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED";
+            return (
+              "<tr>" +
+              '<td style="font-family:var(--font-mono); font-size:12.5px;">' + escapeHtml(a.submittedAt || a.startedAt) + "</td>" +
+              '<td style="font-size:12.5px;">' + escapeHtml(formatExamModeLabel(a.examMode)) + "</td>" +
+              "<td>" + getStatusBadgeHtml(a.status) + "</td>" +
+              '<td style="font-family:var(--font-mono);">' + (isSub ? "<strong>" + a.totalScore + "</strong>/100" : "—") + "</td>" +
+              '<td><div style="display:flex; gap:6px;">' +
+              (isSub
+                ? '<button type="button" class="btn btn-secondary btn-sm btn-stu-view-rev" data-att-id="' + escapeHtml(a.attemptId) + '">ดูใบตรวจ</button>'
+                : "") +
+              '<button type="button" class="btn btn-danger btn-sm btn-stu-del-att" data-att-id="' + escapeHtml(a.attemptId) + '">ลบ</button>' +
+              "</div></td></tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table></div>";
+    }
+
+    const body = document.getElementById("student-detail-body");
+    body.innerHTML =
+      '<div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:10px; padding:14px 16px; margin-bottom:18px; font-size:14px;">' +
+      "<div><strong>อีเมล:</strong> " + escapeHtml(target) + " • <strong>โรงเรียน:</strong> " + escapeHtml(stu ? stu.school : "—") + " (" + escapeHtml(stu ? stu.gradeLevel : "—") + ")</div>" +
+      '<div style="margin-top:4px;"><strong>เบอร์โทร:</strong> ' + escapeHtml(stu ? stu.phone : "—") + " • <strong>Line ID:</strong> " + escapeHtml(stu ? stu.lineId : "—") + "</div>" +
+      '<div style="margin-top:8px; display:flex; gap:16px; flex-wrap:wrap; font-family:var(--font-mono);">' +
+      "<span>สอบแล้ว: <strong>" + submitted.length + " ครั้ง</strong></span>" +
+      "<span>สูงสุด: <strong>" + (stu ? stu.highestScore : 0) + "/100</strong></span>" +
+      "<span>เฉลี่ย: <strong>" + (stu ? Number(stu.averageScore || 0).toFixed(1) : "0.0") + "/100</strong></span>" +
+      "</div></div>" +
+      '<h4 style="margin:0 0 8px 0; font-size:15px;">กราฟพัฒนาการคะแนน</h4>' +
+      buildScoreTrendSvgHtml(trendPts) +
+      '<h4 style="margin:18px 0 10px 0; font-size:15px;">ความแม่นยำสะสมรายบท (20 บท)</h4>' +
+      chHtml +
+      '<h4 style="margin:12px 0 10px 0; font-size:15px;">ประวัติการทำข้อสอบทั้งหมด</h4>' +
+      attRowsHtml;
+
+    document.getElementById("modal-admin-student-detail").classList.remove("hidden");
+
+    body.querySelectorAll(".btn-stu-view-rev").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.getElementById("modal-admin-student-detail").classList.add("hidden");
+        loadAttemptReviewFromAdmin(btn.getAttribute("data-att-id"));
+      });
+    });
+    body.querySelectorAll(".btn-stu-del-att").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-att-id");
+        document.getElementById("modal-admin-student-detail").classList.add("hidden");
+        confirmDeleteAttempts([id], "คุณต้องการลบประวัติการสอบรหัส <code>" + escapeHtml(id) + "</code> ของ <strong>" + escapeHtml(fullName) + "</strong> ใช่หรือไม่?");
+      });
+    });
+  }
+
+  function renderAdminSettingsTab() {
+    const data = state.admin.data;
+    if (!data || !data.systemStatus) return;
+    const ss = data.systemStatus;
+    const msgEl = document.getElementById("setting-closed-message");
+    const emailsEl = document.getElementById("setting-admin-emails");
+    const pinStatusEl = document.getElementById("setting-pin-status");
+    const secTip = document.getElementById("admin-security-tip");
+    const clearPinBtn = document.getElementById("btn-clear-admin-pin");
+
+    if (msgEl) msgEl.value = ss.closedMessage || "";
+    if (emailsEl) emailsEl.value = (ss.adminEmails || []).join(", ");
+    if (pinStatusEl) {
+      pinStatusEl.textContent = ss.hasAdminPasscode ? "🔒 ตั้งรหัส PIN ไว้แล้ว" : "⚠️ ยังไม่ได้ตั้งรหัส PIN";
+      pinStatusEl.style.color = ss.hasAdminPasscode ? "var(--status-success)" : "var(--status-warn)";
+    }
+    if (clearPinBtn) clearPinBtn.classList.toggle("hidden", !ss.hasAdminPasscode);
+    if (secTip) secTip.classList.toggle("hidden", state.authMethod === "google" || ss.hasAdminPasscode);
+  }
+
+  function handleAdminToggleSystem() {
+    if (state.admin.needsBackendUpgrade) {
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชันใหม่ก่อน", "warn");
+      return;
+    }
+    const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
+    const nextOpen = !isCurrentlyOpen;
+    const msg = nextOpen
+      ? "ต้องการ <strong>เปิดระบบสอบ</strong> ให้นักเรียนทุกคนกลับมาทำข้อสอบตามปกติใช่หรือไม่?"
+      : "ต้องการ <strong>ปิดระบบสอบชั่วคราว</strong> สำหรับนักเรียนทั่วไปใช่หรือไม่?<br><span style='font-size:13px; color:var(--ink-muted);'>(บัญชี Admin ของคุณยังสามารถกดเข้าไปทำข้อสอบเพื่อทดสอบระบบได้ตามปกติ)</span>";
+
+    openAdminConfirmModal(
+      nextOpen ? "เปิดระบบสอบให้นักเรียน" : "ปิดระบบสอบชั่วคราว",
+      msg,
+      nextOpen ? "เปิดระบบทันที" : "ปิดระบบชั่วคราว",
+      nextOpen ? "btn-primary" : "btn-danger",
+      async function () {
+        const res = await callApi("adminUpdateSettings", {
+          sessionToken: state.sessionToken,
+          systemOpen: nextOpen,
+        });
+        if (res.systemStatus) {
+          state.systemStatus = {
+            isOpen: res.systemStatus.isOpen !== false,
+            closedMessage: res.systemStatus.closedMessage || "",
+          };
+          if (state.admin.data) {
+            state.admin.data.systemStatus = res.systemStatus;
+          }
+        }
+        renderAdminHeroAndSystemStatus();
+        renderPortalDashboard();
+        showToast(nextOpen ? "เปิดระบบสอบให้นักเรียนเรียบร้อยแล้ว" : "ปิดระบบสอบชั่วคราวเรียบร้อยแล้ว");
+      }
+    );
+  }
+
+  function confirmDeleteAttempts(attemptIds, descHtml) {
+    openAdminConfirmModal(
+      "ยืนยันการลบข้อมูลการตอบกลับ (" + attemptIds.length + " รายการ)",
+      descHtml,
+      "ลบข้อมูลถาวร",
+      "btn-danger",
+      async function () {
+        const res = await callApi("adminDeleteAttempts", {
+          sessionToken: state.sessionToken,
+          attemptIds: attemptIds,
+        });
+        attemptIds.forEach(function (id) {
+          delete state.admin.selectedAttemptIds[id];
+          localStorage.removeItem(STORAGE_KEYS.EXAM_PREFIX + id);
+        });
+        showToast(
+          "ลบข้อมูลการสอบสำเร็จ " +
+            res.deletedAttemptsCount +
+            " รอบ (และบันทึกรายข้อ " +
+            res.deletedLogsCount +
+            " ข้อ)"
+        );
+        await openAdminDashboard(true);
+        if (Array.isArray(res.affectedEmails) && res.affectedEmails.indexOf(String(state.email).toLowerCase()) !== -1) {
+          callApi("getPortalData", { sessionToken: state.sessionToken })
+            .then(applyPortalPayload)
+            .catch(function () {});
+        }
+      }
+    );
+  }
+
+  function confirmDeleteStudent(gmail, fullName) {
+    const desc =
+      "คุณต้องการลบบัญชีนักเรียน <strong>" +
+      escapeHtml(fullName) +
+      "</strong> (<code>" +
+      escapeHtml(gmail) +
+      "</code>) ออกจาก <code>Students_Profile</code> พร้อมประวัติการสอบและคำตอบรายข้อทั้งหมดของบัญชีนี้ใช่หรือไม่?<br><br><strong style='color:var(--status-danger);'>คำเตือน:</strong> ข้อมูลจะถูกลบถาวรจาก Google Sheets ทั้ง 3 แท็บ";
+    openAdminConfirmModal("ยืนยันการลบบัญชีและประวัติทั้งหมด", desc, "ลบบัญชีถาวร", "btn-danger", async function () {
+      const res = await callApi("adminDeleteStudent", {
+        sessionToken: state.sessionToken,
+        targetEmail: gmail,
+      });
+      showToast(
+        "ลบบัญชี " +
+          res.deletedEmail +
+          " แล้ว (ลบ " +
+          res.deletedAttemptsCount +
+          " รอบสอบ, " +
+          res.deletedLogsCount +
+          " บันทึกรายข้อ)"
+      );
+      await openAdminDashboard(true);
+      if (String(gmail).toLowerCase() === String(state.email).toLowerCase()) {
+        callApi("getPortalData", { sessionToken: state.sessionToken })
+          .then(applyPortalPayload)
+          .catch(function () {});
+      }
+    });
+  }
+
+  async function handleSaveAdminSettingsSubmit(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById("btn-save-admin-settings");
+    const closedMsg = document.getElementById("setting-closed-message").value.trim();
+    const adminEmails = document.getElementById("setting-admin-emails").value.trim();
+    const pinVal = document.getElementById("setting-admin-pin").value.trim();
+
+    const payload = {
+      sessionToken: state.sessionToken,
+      closedMessage: closedMsg,
+      adminEmails: adminEmails,
+    };
+    if (pinVal) payload.adminPasscode = pinVal;
+
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
+    try {
+      const res = await callApi("adminUpdateSettings", payload);
+      if (res.systemStatus) {
+        state.systemStatus = {
+          isOpen: res.systemStatus.isOpen !== false,
+          closedMessage: res.systemStatus.closedMessage || "",
+        };
+        if (state.admin.data) {
+          state.admin.data.systemStatus = res.systemStatus;
+        }
+      }
+      document.getElementById("setting-admin-pin").value = "";
+      renderAdminHeroAndSystemStatus();
+      renderAdminSettingsTab();
+      renderPortalDashboard();
+      showToast("บันทึกการตั้งค่าระบบเรียบร้อยแล้ว");
+    } catch (err) {
+      showToast(err.message, "danger");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "บันทึกการตั้งค่าระบบ";
+    }
+  }
+
+  async function loadAttemptReviewFromAdmin(attemptId) {
+    state.review.returnView = "view-admin";
+    await loadPastAttemptReview(attemptId);
+  }
+
+  function exportAdminCsv() {
+    const analytics = getFilteredAdminAnalytics();
+    if (!analytics || analytics.attempts.length === 0) {
+      showToast("ไม่มีข้อมูลสำหรับการส่งออกตามตัวกรองที่เลือก", "warn");
+      return;
+    }
+    const headers = [
+      "Attempt_ID",
+      "เริ่มสอบเมื่อ",
+      "ส่งเมื่อ",
+      "ชื่อ-สกุล",
+      "Gmail",
+      "โรงเรียน",
+      "ระดับชั้น",
+      "โหมดสอบ",
+      "สถานะ",
+      "เวลาที่ใช้",
+      "คะแนนปรนัย (/75)",
+      "คะแนนเติมคำ (/25)",
+      "คะแนนรวม (/100)",
+      "บทที่ควรทบทวน",
+    ];
+    function csvCell(v) {
+      const s = String(v === undefined || v === null ? "" : v);
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    const lines = [headers.map(csvCell).join(",")];
+    analytics.attempts.forEach(function (a) {
+      lines.push(
+        [
+          a.attemptId,
+          a.startedAt,
+          a.submittedAt,
+          a.studentFullName,
+          a.gmail,
+          a.school,
+          a.gradeLevel,
+          formatExamModeLabel(a.examMode),
+          a.status,
+          a.durationDisplay,
+          a.mcScore,
+          a.numScore,
+          a.totalScore,
+          a.weakChapters,
+        ]
+          .map(csvCell)
+          .join(",")
+      );
+    });
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const aEl = document.createElement("a");
+    const todayStr = new Date().toISOString().slice(0, 10);
+    aEl.href = url;
+    aEl.download = "physics_alevel_report_" + todayStr + ".csv";
+    document.body.appendChild(aEl);
+    aEl.click();
+    document.body.removeChild(aEl);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    showToast("ส่งออกรายงาน CSV (" + analytics.attempts.length + " รายการ) เรียบร้อย");
+  }
+
+  /* ==========================================================================
      9. Event Wiring & Session Auto-Restore on Boot
      ========================================================================== */
 
@@ -1578,6 +3047,7 @@
 
       document.getElementById("modal-teacher-setup").classList.add("hidden");
       refreshAuthScreenState();
+      refreshPublicSystemPing();
       showToast("บันทึกการตั้งค่าการเชื่อมต่อเรียบร้อยแล้ว");
     });
 
@@ -1588,6 +3058,18 @@
       document.getElementById("setup-client-id").value = "";
       refreshAuthScreenState();
       showToast("ล้างค่าที่บันทึกไว้ในเบราว์เซอร์แล้ว");
+    });
+
+    // Header Admin Navigation
+    document.getElementById("btn-nav-admin").addEventListener("click", function () {
+      openAdminDashboard(false);
+    });
+    document.getElementById("btn-nav-student").addEventListener("click", function () {
+      renderPortalDashboard();
+      showView("view-portal");
+    });
+    document.getElementById("btn-portal-go-admin").addEventListener("click", function () {
+      openAdminDashboard(false);
     });
 
     // Profile & Logout
@@ -1632,6 +3114,142 @@
     });
     document.getElementById("btn-discard-and-new").addEventListener("click", function () {
       startOrResumeExam(true);
+    });
+
+    // Admin Dashboard Controls & Filters
+    document.getElementById("btn-admin-toggle-system").addEventListener("click", handleAdminToggleSystem);
+    document.getElementById("btn-admin-refresh").addEventListener("click", function () {
+      openAdminDashboard(true);
+    });
+    document.getElementById("btn-admin-export-csv").addEventListener("click", exportAdminCsv);
+
+    ["admin-filter-mode", "admin-filter-grade", "admin-filter-school"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", function (ev) {
+        const key = id === "admin-filter-mode" ? "mode" : id === "admin-filter-grade" ? "grade" : "school";
+        state.admin.filters[key] = ev.target.value;
+        state.admin.selectedAttemptIds = {};
+        renderAllAdminDashboardViews();
+      });
+    });
+    document.getElementById("admin-filter-exclude-admin").addEventListener("change", function (ev) {
+      state.admin.filters.excludeAdmin = Boolean(ev.target.checked);
+      state.admin.selectedAttemptIds = {};
+      renderAllAdminDashboardViews();
+    });
+
+    document.querySelectorAll("[data-admin-tab]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchAdminTab(btn.getAttribute("data-admin-tab"));
+      });
+    });
+
+    document.getElementById("admin-chapter-sort").addEventListener("change", function (ev) {
+      state.admin.chapterSort = ev.target.value;
+      const analytics = getFilteredAdminAnalytics();
+      if (analytics) renderAdminChaptersTab(analytics);
+    });
+
+    document.getElementById("admin-attempts-search").addEventListener("input", function (ev) {
+      state.admin.attemptsSearch = ev.target.value;
+      renderAdminAttemptsTab();
+    });
+    document.getElementById("admin-attempts-status").addEventListener("change", function (ev) {
+      state.admin.attemptsStatus = ev.target.value;
+      renderAdminAttemptsTab();
+    });
+    document.getElementById("admin-select-all-attempts").addEventListener("change", function (ev) {
+      const checked = Boolean(ev.target.checked);
+      const wrap = document.getElementById("admin-attempts-table-wrap");
+      wrap.querySelectorAll(".adm-att-chk").forEach(function (chk) {
+        const id = chk.getAttribute("data-att-id");
+        chk.checked = checked;
+        if (checked) state.admin.selectedAttemptIds[id] = true;
+        else delete state.admin.selectedAttemptIds[id];
+      });
+      updateBulkDeleteButtonState();
+    });
+    document.getElementById("btn-admin-bulk-delete").addEventListener("click", function () {
+      const ids = Object.keys(state.admin.selectedAttemptIds);
+      if (ids.length === 0) return;
+      confirmDeleteAttempts(
+        ids,
+        "คุณต้องการลบประวัติการสอบที่เลือกทั้งหมด <strong>" +
+          ids.length +
+          " รายการ</strong> พร้อมคำตอบรายข้อทั้งหมดที่เกี่ยวข้องใช่หรือไม่?<br><br>เมื่อลบแล้วระบบจะคำนวณสถิติเฉลี่ยใหม่ทันที (ไม่สามารถกู้คืนได้)"
+      );
+    });
+
+    document.getElementById("admin-students-search").addEventListener("input", function (ev) {
+      state.admin.studentsSearch = ev.target.value;
+      renderAdminStudentsTab();
+    });
+    document.getElementById("admin-students-sort").addEventListener("change", function (ev) {
+      state.admin.studentsSort = ev.target.value;
+      renderAdminStudentsTab();
+    });
+
+    // Admin Settings & Modals
+    document.getElementById("form-admin-settings").addEventListener("submit", handleSaveAdminSettingsSubmit);
+    document.getElementById("btn-clear-admin-pin").addEventListener("click", function () {
+      openAdminConfirmModal(
+        "ยืนยันการลบรหัส PIN แอดมิน",
+        "ต้องการลบรหัส PIN แอดมินออกใช่หรือไม่? หากลบออก ใครก็ตามที่ใช้อีเมลแอดมินเข้าสู่ระบบจะสามารถเปิดหน้าแดชบอร์ดครูได้โดยตรง",
+        "ลบรหัส PIN",
+        "btn-danger",
+        async function () {
+          const res = await callApi("adminUpdateSettings", {
+            sessionToken: state.sessionToken,
+            clearAdminPasscode: true,
+          });
+          if (state.admin.data && res.systemStatus) {
+            state.admin.data.systemStatus = res.systemStatus;
+          }
+          renderAdminSettingsTab();
+          showToast("ลบรหัส PIN แอดมินออกเรียบร้อยแล้ว");
+        }
+      );
+    });
+    document.getElementById("btn-admin-clear-cache").addEventListener("click", async function () {
+      try {
+        const res = await callApi("clearCache", {});
+        showToast(res.message || "ล้างแคชคลังข้อสอบเรียบร้อยแล้ว");
+        openAdminDashboard(true);
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    });
+
+    document.getElementById("form-admin-pin").addEventListener("submit", handleAdminPinSubmit);
+    document.getElementById("btn-cancel-admin-pin").addEventListener("click", function () {
+      document.getElementById("modal-admin-pin").classList.add("hidden");
+      showView("view-portal");
+      if (!state.isRegistered) openProfileModal(true);
+    });
+
+    document.getElementById("btn-admin-confirm-cancel").addEventListener("click", closeAdminConfirmModal);
+    document.getElementById("btn-admin-confirm-ok").addEventListener("click", async function () {
+      const cb = state.admin.confirmCallback;
+      if (!cb) {
+        closeAdminConfirmModal();
+        return;
+      }
+      const okBtn = document.getElementById("btn-admin-confirm-ok");
+      const origText = okBtn.textContent;
+      okBtn.disabled = true;
+      okBtn.textContent = "กำลังดำเนินการ...";
+      try {
+        await cb();
+        closeAdminConfirmModal();
+      } catch (err) {
+        showToast("ดำเนินการไม่สำเร็จ: " + (err && err.message ? err.message : err), "danger");
+      } finally {
+        okBtn.disabled = false;
+        okBtn.textContent = origText;
+      }
+    });
+
+    document.getElementById("btn-close-student-detail").addEventListener("click", function () {
+      document.getElementById("modal-admin-student-detail").classList.add("hidden");
     });
 
     // Exam controls
@@ -1757,7 +3375,13 @@
 
     // Review filters & navigation
     document.getElementById("btn-back-to-portal").addEventListener("click", function () {
-      showView("view-portal");
+      const target = state.review.returnView === "view-admin" ? "view-admin" : "view-portal";
+      state.review.returnView = "view-portal";
+      if (target === "view-admin") {
+        openAdminDashboard(false);
+      } else {
+        showView("view-portal");
+      }
     });
     document.querySelectorAll(".filter-pill").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1787,6 +3411,15 @@
       try {
         const res = await callApi("getPortalData", { sessionToken: state.sessionToken });
         applyPortalPayload(res);
+        if (state.isAdmin) {
+          showView("view-admin");
+          if (state.adminRequiresPin) {
+            openAdminPinModal();
+          } else {
+            openAdminDashboard(true);
+          }
+          return;
+        }
         showView("view-portal");
         if (!state.isRegistered) openProfileModal(true);
         return;
@@ -1796,6 +3429,7 @@
       }
     }
     showView("view-auth");
+    refreshPublicSystemPing();
   }
 
   window.addEventListener("DOMContentLoaded", boot);

@@ -39,6 +39,12 @@
       </div>
 
       <div class="header-actions">
+        <button id="btn-nav-admin" type="button" class="btn btn-primary btn-sm hidden">
+          แดชบอร์ดครู (Admin)
+        </button>
+        <button id="btn-nav-student" type="button" class="btn btn-secondary btn-sm hidden">
+          โหมดสอบ (นักเรียน)
+        </button>
         <button id="btn-open-setup" type="button" class="btn btn-ghost btn-sm" title="ตั้งค่าเชื่อมต่อหลังบ้านสำหรับครู">
           ตั้งค่าระบบ (ครู)
         </button>
@@ -89,6 +95,12 @@
       <aside class="login-card" aria-label="เข้าสู่ระบบสำหรับนักเรียน">
         <h2>เข้าสู่ระบบนักเรียน</h2>
         <p>ใช้อีเมล Gmail เพื่อบันทึกประวัติการสอบและสถิติความแม่นยำรายบทของคุณอย่างถาวร</p>
+
+        <!-- แบนเนอร์แจ้งเตือนเมื่อครูผู้สอนปิดระบบสอบชั่วคราว -->
+        <div id="system-closed-auth-banner" class="closed-system-banner hidden" role="status">
+          <strong>🔴 ขณะนี้ระบบสอบปิดให้บริการชั่วคราว</strong>
+          <p id="system-closed-auth-msg" style="margin: 6px 0 0 0;"></p>
+        </div>
 
         <!-- แจ้งเตือนกรณีครูยังไม่ได้วางลิงก์ GAS Web App URL -->
         <div id="unconfigured-banner" class="setup-notice hidden">
@@ -158,6 +170,28 @@
           <span id="stat-average-score" class="stat-pill-val">0.0</span>
         </div>
       </div>
+    </section>
+
+    <!-- แบนเนอร์แจ้งปิดระบบชั่วคราวสำหรับนักเรียน -->
+    <section id="portal-closed-student-banner" class="closed-system-banner hidden" role="status" style="margin-bottom: 22px;">
+      <strong style="font-size: 16px;">🔴 ขณะนี้ระบบปิดให้บริการเริ่มทำข้อสอบใหม่ชั่วคราว</strong>
+      <p id="portal-closed-student-msg" style="margin: 6px 0 0 0; font-size: 14.5px;"></p>
+      <p style="margin: 6px 0 0 0; font-size: 13.5px; opacity: 0.9;">
+        คุณยังคงสามารถเปิดดูสถิติ 20 บทและประวัติการสอบย้อนหลังด้านล่างได้ตามปกติ
+      </p>
+    </section>
+
+    <!-- แบนเนอร์แจ้ง Admin เมื่อระบบปิดแต่อนุญาตให้แอดมินทดสอบสอบได้ -->
+    <section id="portal-closed-admin-banner" class="admin-test-banner hidden" role="status" style="margin-bottom: 22px;">
+      <div>
+        <strong>🛠️ ระบบอยู่ในสถานะ "ปิดชั่วคราว" (สำหรับนักเรียนทั่วไป)</strong>
+        <p style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--ink-secondary);">
+          เนื่องจากคุณเข้าสู่ระบบในสิทธิ์ผู้ดูแล (Admin) จึงสามารถสุ่มทำข้อสอบเพื่อทดสอบระบบได้ตามปกติ
+        </p>
+      </div>
+      <button id="btn-portal-go-admin" type="button" class="btn btn-primary btn-sm">
+        กลับหน้าแดชบอร์ดครู (เปิดระบบ / ลบผลสอบ)
+      </button>
     </section>
 
     <!-- แบนเนอร์กู้คืนข้อสอบที่ทำค้างไว้ -->
@@ -421,6 +455,7 @@
         <span class="score-max">เต็ม 100 คะแนน</span>
       </div>
       <div>
+        <div id="review-student-badge" class="review-student-pill hidden"></div>
         <h1 id="review-headline" style="margin: 0 0 6px 0; font-size: 24px;">สรุปผลการทำข้อสอบ</h1>
         <p id="review-submeta" style="margin: 0; opacity: 0.9; font-size: 14.5px;">—</p>
         <div class="score-submetrics">
@@ -446,6 +481,283 @@
     </div>
 
     <div id="review-items-container"></div>
+  </main>
+
+  <!-- ====================================================================
+       VIEW 5: ADMIN PANEL & STUDENT ANALYTICS DASHBOARD
+       ==================================================================== -->
+  <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
+    <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
+    <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชันใหม่ (เพื่อเปิดใช้งานระบบ Admin):</strong>
+      <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ <code>สุ่มข้อสอบทำ/</code><br />
+        2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
+        3. กด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) จากนั้นกดปุ่ม <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
+      </p>
+    </section>
+
+    <!-- แถบหัวหน้าจอ Admin พร้อมปุ่มเปิด-ปิดระบบสอบ -->
+    <section class="admin-hero">
+      <div style="min-width: 0;">
+        <span class="hero-kicker" style="margin-bottom: 8px;">โหมดผู้ดูแลระบบสำหรับคุณครู</span>
+        <h1 style="margin: 0 0 6px 0; font-size: 22px;">แผงผู้ดูแลระบบ &amp; แดชบอร์ดวิเคราะห์ผลนักเรียน</h1>
+        <p id="admin-subtitle" style="margin: 0; font-size: 14px; color: var(--ink-secondary);">กำลังเชื่อมต่อข้อมูล...</p>
+      </div>
+
+      <div class="system-power-box">
+        <div id="admin-system-status-pill" class="status-pill-open">🟢 เปิดระบบให้นักเรียนสอบอยู่</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-admin-toggle-system" type="button" class="btn btn-danger btn-sm">
+            ปิดระบบชั่วคราว
+          </button>
+          <button id="btn-admin-refresh" type="button" class="btn btn-secondary btn-sm">
+            ↻ รีเฟรชข้อมูล
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- แถบตัวกรองข้อมูลสำหรับการวิเคราะห์ผล -->
+    <section class="admin-filter-bar" aria-label="ตัวกรองข้อมูลวิเคราะห์ผล">
+      <div class="admin-filter-controls">
+        <div class="admin-filter-field">
+          <label for="admin-filter-mode">โหมดข้อสอบ</label>
+          <select id="admin-filter-mode" class="form-select">
+            <option value="ALL">ทุกโหมดข้อสอบ</option>
+            <option value="NEW_ONLY">หลักสูตรใหม่ล้วน (2564–2569)</option>
+            <option value="MIXED_IN_2560">ผสมใหม่+เก่า (เฉพาะใน 2560)</option>
+            <option value="MIXED_ALL">ผสมใหม่+เก่า (รวมนอกหลักสูตร 2560)</option>
+          </select>
+        </div>
+
+        <div class="admin-filter-field">
+          <label for="admin-filter-grade">ระดับชั้น</label>
+          <select id="admin-filter-grade" class="form-select">
+            <option value="ALL">ทุกระดับชั้น</option>
+          </select>
+        </div>
+
+        <div class="admin-filter-field">
+          <label for="admin-filter-school">โรงเรียน</label>
+          <select id="admin-filter-school" class="form-select">
+            <option value="ALL">ทุกโรงเรียน</option>
+          </select>
+        </div>
+
+        <label class="admin-checkbox-pill">
+          <input id="admin-filter-exclude-admin" type="checkbox" />
+          <span>ซ่อนผลการทดสอบของแอดมิน</span>
+        </label>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span id="admin-filter-note" style="font-size: 13px; color: var(--ink-muted);"></span>
+        <button id="btn-admin-export-csv" type="button" class="btn btn-secondary btn-sm">
+          ⬇ ส่งออกรายงาน CSV
+        </button>
+      </div>
+    </section>
+
+    <!-- แถบแท็บหลักของหน้า Admin -->
+    <div class="tab-bar admin-tab-bar" role="tablist">
+      <button id="admin-tab-btn-overview" type="button" class="tab-btn active" role="tab" data-admin-tab="overview">
+        ภาพรวมและกราฟ
+      </button>
+      <button id="admin-tab-btn-chapters" type="button" class="tab-btn" role="tab" data-admin-tab="chapters">
+        วิเคราะห์ 20 บท &amp; ข้อที่ผิดบ่อย
+      </button>
+      <button id="admin-tab-btn-attempts" type="button" class="tab-btn" role="tab" data-admin-tab="attempts">
+        จัดการการตอบกลับ <span id="admin-attempts-count-badge" class="tab-badge">0</span>
+      </button>
+      <button id="admin-tab-btn-students" type="button" class="tab-btn" role="tab" data-admin-tab="students">
+        นักเรียนรายบุคคล <span id="admin-students-count-badge" class="tab-badge">0</span>
+      </button>
+      <button id="admin-tab-btn-settings" type="button" class="tab-btn" role="tab" data-admin-tab="settings">
+        ตั้งค่าระบบ &amp; แอดมิน
+      </button>
+    </div>
+
+    <!-- TAB 1: ภาพรวมและกราฟ -->
+    <section id="admin-tab-overview" class="admin-tab-panel" role="tabpanel">
+      <div id="admin-kpi-grid" class="admin-kpi-grid"></div>
+
+      <div class="admin-chart-grid">
+        <div class="card">
+          <h2 class="card-title">การกระจายตัวของคะแนนสอบ (Score Distribution 0–100)</h2>
+          <p class="card-subtitle">จำนวนครั้งที่ส่งข้อสอบแยกตามช่วงคะแนน</p>
+          <div id="admin-score-dist-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">ความแม่นยำแยกตาม 5 กลุ่มสาระหลัก</h2>
+          <p class="card-subtitle">เปรียบเทียบเปอร์เซ็นต์ความถูกต้องสะสมในแต่ละกลุ่มบทเรียน</p>
+          <div id="admin-group-bars-chart"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 22px;">
+        <h2 class="card-title">แนวโน้มคะแนนสอบตามลำดับเวลา</h2>
+        <p class="card-subtitle">ติดตามพัฒนาการคะแนนสอบย้อนหลังสูงสุด 40 ครั้งล่าสุดตามตัวกรองที่เลือก</p>
+        <div id="admin-score-trend-chart"></div>
+      </div>
+
+      <div class="admin-insights-grid">
+        <div class="card">
+          <h2 class="card-title" style="color: var(--status-danger);">5 บทที่ควรเร่งติวเสริม (แม่นยำต่ำสุด)</h2>
+          <p class="card-subtitle">เรียงลำดับจากเปอร์เซ็นต์ความถูกต้องน้อยที่สุด</p>
+          <div id="admin-weakest-chapters"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title" style="color: var(--status-success);">5 บทที่นักเรียนทำได้ดีที่สุด</h2>
+          <p class="card-subtitle">เรียงลำดับจากเปอร์เซ็นต์ความถูกต้องมากที่สุด</p>
+          <div id="admin-strongest-chapters"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: วิเคราะห์ 20 บท & ข้อที่ผิดบ่อย -->
+    <section id="admin-tab-chapters" class="admin-tab-panel hidden" role="tabpanel">
+      <div class="card" style="margin-bottom: 22px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+          <div>
+            <h2 class="card-title" style="margin-bottom: 2px;">ความแม่นยำรายบทเรียนทั้งหมด (บทที่ 1–20 และหัวข้อเสริม)</h2>
+            <p class="card-subtitle" style="margin: 0;">คำนวณเฉพาะชุดข้อสอบที่ส่งตรวจแล้วตามตัวกรองด้านบน</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label for="admin-chapter-sort" style="font-size: 13.5px; font-weight: 600; color: var(--ink-secondary);">เรียงตาม:</label>
+            <select id="admin-chapter-sort" class="form-select" style="width: auto; min-height: 38px; padding: 6px 12px;">
+              <option value="chapterNo">บทที่ 1 → 21</option>
+              <option value="accAsc">แม่นยำน้อย → มาก (หาจุดอ่อน)</option>
+              <option value="accDesc">แม่นยำมาก → น้อย</option>
+            </select>
+          </div>
+        </div>
+        <div id="admin-chapters-table-wrap" class="admin-table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">15 อันดับข้อสอบที่นักเรียนตอบผิดบ่อยที่สุด (Item Analysis &amp; ช้อยส์ลวงยอดนิยม)</h2>
+        <p class="card-subtitle">ช่วยให้คุณครูเห็นว่าโจทย์ข้อใดมีอัตราตอบถูกต่ำ และนักเรียนมักหลงไปเลือกตัวเลือกใด</p>
+        <div id="admin-hardest-questions-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: จัดการการตอบกลับ (ลบรายครั้ง / ลบหลายรายการ) -->
+    <section id="admin-tab-attempts" class="admin-tab-panel hidden" role="tabpanel">
+      <div class="card">
+        <div class="admin-toolbar">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 240px;">
+            <input
+              id="admin-attempts-search"
+              type="search"
+              class="form-input"
+              placeholder="ค้นหาชื่อนักเรียน, Gmail หรือรหัสชุดสอบ (ATT-...)"
+              style="flex: 1; min-width: 220px; min-height: 40px;"
+            />
+            <select id="admin-attempts-status" class="form-select" style="width: auto; min-height: 40px;">
+              <option value="ALL">ทุกสถานะ</option>
+              <option value="SUBMITTED_ALL">ส่งตรวจแล้วทั้งหมด</option>
+              <option value="IN_PROGRESS">กำลังทำอยู่ (IN_PROGRESS)</option>
+              <option value="ABANDONED">สละสิทธิ์ (ABANDONED)</option>
+            </select>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer;">
+              <input id="admin-select-all-attempts" type="checkbox" />
+              <span>เลือกทั้งหมดในตาราง</span>
+            </label>
+            <button id="btn-admin-bulk-delete" type="button" class="btn btn-danger btn-sm" disabled>
+              ลบรายการที่เลือก (0)
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-attempts-table-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: นักเรียนรายบุคคล -->
+    <section id="admin-tab-students" class="admin-tab-panel hidden" role="tabpanel">
+      <div class="card">
+        <div class="admin-toolbar">
+          <input
+            id="admin-students-search"
+            type="search"
+            class="form-input"
+            placeholder="ค้นหาชื่อ, นามสกุล, Gmail, โรงเรียน หรือ Line ID..."
+            style="flex: 1; min-width: 240px; min-height: 40px;"
+          />
+          <select id="admin-students-sort" class="form-select" style="width: auto; min-height: 40px;">
+            <option value="avgDesc">คะแนนเฉลี่ย สูง → ต่ำ</option>
+            <option value="avgAsc">คะแนนเฉลี่ย ต่ำ → สูง</option>
+            <option value="attemptsDesc">จำนวนครั้งที่สอบ มาก → น้อย</option>
+            <option value="recentDesc">อัปเดตล่าสุด</option>
+          </select>
+        </div>
+
+        <div id="admin-students-table-wrap" class="admin-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ตั้งค่าระบบ & แอดมิน -->
+    <section id="admin-tab-settings" class="admin-tab-panel hidden" role="tabpanel">
+      <div id="admin-security-tip" class="setup-notice hidden" style="margin-bottom: 18px;">
+        <strong>🔒 คำแนะนำความปลอดภัย:</strong> ขณะนี้ระบบใช้โหมดล็อกอินด้วยอีเมล (ยังไม่ได้ตั้งค่า Google OAuth Client ID) เพื่อป้องกันไม่ให้นักเรียนทดลองพิมพ์อีเมลของคุณครูเข้าหน้าแอดมิน แนะนำให้ตั้ง <strong>รหัส PIN แอดมินเสริม</strong> ด้านล่างไว้ด้วยครับ
+      </div>
+
+      <div class="admin-chart-grid">
+        <div class="card">
+          <h2 class="card-title">ตั้งค่าสิทธิ์ Admin และข้อความแจ้งปิดระบบ</h2>
+          <p class="card-subtitle">บันทึกลงแท็บ <code>System_Settings</code> ใน Google Sheets ทันที</p>
+
+          <form id="form-admin-settings" style="display: flex; flex-direction: column; gap: 14px;">
+            <div class="form-group">
+              <label for="setting-closed-message" class="form-label">ข้อความแจ้งเตือนนักเรียนเมื่อปิดระบบชั่วคราว</label>
+              <textarea id="setting-closed-message" class="form-input" rows="3" style="min-height: 84px; resize: vertical;"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-admin-emails" class="form-label">รายชื่ออีเมล Admin (คั่นด้วยเครื่องหมายจุลภาค <code>,</code>)</label>
+              <input id="setting-admin-emails" type="text" class="form-input" placeholder="chawanon4555@gmail.com" />
+              <span style="font-size: 12.5px; color: var(--ink-muted);">ระบบจะรักษาอีเมลแอดมินที่กำลังใช้งานไว้เสมอ เพื่อป้องกันการล็อกตัวเองโดยไม่ได้ตั้งใจ</span>
+            </div>
+
+            <div class="form-group">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <label for="setting-admin-pin" class="form-label" style="margin: 0;">รหัส PIN แอดมินเสริม (ไม่บังคับ)</label>
+                <span id="setting-pin-status" style="font-size: 12.5px; font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input id="setting-admin-pin" type="password" class="form-input" style="flex: 1; min-width: 180px;" placeholder="พิมพ์รหัส PIN ใหม่ (เว้นว่างถ้าไม่เปลี่ยน)" autocomplete="new-password" />
+                <button id="btn-clear-admin-pin" type="button" class="btn btn-secondary btn-sm">
+                  ลบรหัส PIN ออก
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-save-admin-settings" type="submit" class="btn btn-primary btn-lg">
+              บันทึกการตั้งค่าระบบ
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">เครื่องมือดูแลรักษาคลังข้อสอบ</h2>
+          <p class="card-subtitle">ใช้เมื่อคุณครูมีการแก้ไขโจทย์ ตัวเลือก หรือเฉลยในแท็บ <code>Questions_Bank</code> / <code>Blueprint_Config</code> บน Google Sheets ด้วยตนเอง</p>
+
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px; font-size: 14px; color: var(--ink-secondary); margin-bottom: 16px; line-height: 1.65;">
+            โดยปกติระบบจะจำข้อมูลคลังข้อสอบไว้ในหน่วยความจำชั่วคราว (Cache) นาน 5 นาทีเพื่อให้โหลดข้อสอบได้ไวที่สุด หากต้องการให้ระบบดึงข้อสอบที่เพิ่งแก้ใน Google Sheets ไปใช้ทันที ให้กดปุ่มด้านล่างครับ
+          </div>
+
+          <button id="btn-admin-clear-cache" type="button" class="btn btn-secondary">
+            ↻ ล้างแคชคลังข้อสอบบน Server ทันที
+          </button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- ====================================================================
@@ -611,6 +923,59 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 6: ยืนยันรหัส PIN แอดมิน (แสดงเฉพาะเมื่อตั้ง ADMIN_PASSCODE ไว้)
+       ==================================================================== -->
+  <div id="modal-admin-pin" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-admin-pin-title">
+    <div class="modal-panel" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 id="modal-admin-pin-title">ยืนยันรหัส PIN ผู้ดูแลระบบ</h3>
+      </div>
+      <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 16px 0;">
+        บัญชีนี้มีสิทธิ์ผู้ดูแลระบบ (Admin) กรุณากรอกรหัส PIN แอดมินเพื่อปลดล็อกแดชบอร์ดครูและเครื่องมือจัดการข้อมูล
+      </p>
+      <form id="form-admin-pin" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-group">
+          <label for="input-admin-pin" class="form-label">รหัส PIN แอดมิน</label>
+          <input id="input-admin-pin" type="password" class="form-input" required placeholder="กรอกรหัส PIN" autocomplete="current-password" />
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-admin-pin" type="button" class="btn btn-secondary">ข้ามไปโหมดสอบนักเรียน</button>
+          <button id="btn-submit-admin-pin" type="submit" class="btn btn-primary">ปลดล็อกแดชบอร์ดครู</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 7: ยืนยันการลบข้อมูล / ปิดระบบ (Admin Confirm Dialog)
+       ==================================================================== -->
+  <div id="modal-admin-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
+    <div class="modal-panel" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 id="admin-confirm-title">ยืนยันการดำเนินการ</h3>
+      </div>
+      <div id="admin-confirm-desc" style="font-size: 14.5px; color: var(--ink-secondary); margin: 0 0 22px 0; line-height: 1.65;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button id="btn-admin-confirm-cancel" type="button" class="btn btn-secondary">ยกเลิก</button>
+        <button id="btn-admin-confirm-ok" type="button" class="btn btn-danger">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 8: วิเคราะห์ผลนักเรียนรายบุคคล (Drill-Down Modal)
+       ==================================================================== -->
+  <div id="modal-admin-student-detail" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="student-detail-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <h3 id="student-detail-title">ข้อมูลและผลวิเคราะห์รายบุคคล</h3>
+        <button id="btn-close-student-detail" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
+      </div>
+      <div id="student-detail-body"></div>
     </div>
   </div>
 
