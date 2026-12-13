@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.6-reviewnum -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.7-qmanager -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.6-reviewnum</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.7-qmanager</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับคำตอบอัตนัย 8 หลัก ทศนิยม 3 ตำแหน่งในหัวข้อทบทวน และการอัปโหลดรูปภาพขึ้น Google Drive โดยตรง กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับการดูโจทย์ทั้งหมด สลับลำดับ และแก้ไขโจทย์/เฉลยจากหน้า Admin รวมถึงคำตอบอัตนัย 8 หลักทศนิยม 3 ตำแหน่งและการอัปโหลดรูป Drive กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -683,9 +683,9 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.6-reviewnum</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.7-qmanager</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับคำตอบอัตนัย 8 หลัก ทศนิยม 3 ตำแหน่งในหัวข้อทบทวน และระบบอัปโหลดรูปภาพลง Drive)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการดูโจทย์ทั้งหมดในแต่ละหัวข้อ, สลับลำดับข้อ, แก้ไขโจทย์/เฉลย และคำตอบอัตนัย 8.3)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
         3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
@@ -1166,6 +1166,38 @@
           <button id="btn-submit-admin-pin" type="submit" class="btn btn-primary">ปลดล็อกแดชบอร์ดครู</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 6B: ดูโจทย์ทั้งหมด สลับลำดับ และแก้ไขเฉลยรายข้อ (Admin Question Manager)
+       ==================================================================== -->
+  <div id="modal-admin-set-questions" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adm-qm-title">
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div style="min-width: 0;">
+          <h3 id="adm-qm-title" style="margin: 0;">จัดการโจทย์และเฉลยในชุดข้อสอบ</h3>
+          <p id="adm-qm-subtitle" style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--brand-blue); font-weight: 600;"></p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-adm-qm-add-q" type="button" class="btn btn-primary btn-sm">+ เพิ่มโจทย์ใหม่</button>
+          <button id="btn-close-adm-qm" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
+        </div>
+      </div>
+
+      <div id="adm-qm-reorder-bar" class="adm-q-reorder-bar hidden" role="status">
+        <span id="adm-qm-reorder-msg" style="font-weight: 700; font-size: 13.5px;">มีการสลับลำดับข้อสอบที่ยังไม่บันทึก</span>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-adm-qm-reset-order" type="button" class="btn btn-secondary btn-sm">คืนค่าลำดับเดิม</button>
+          <button id="btn-adm-qm-save-order" type="button" class="btn btn-primary btn-sm">💾 บันทึกลำดับโจทย์ใหม่</button>
+        </div>
+      </div>
+
+      <div id="adm-qm-hint" style="font-size: 13px; color: var(--ink-muted); margin-bottom: 12px;">
+        ลากการ์ดโจทย์ หรือกดปุ่ม ▲ / ▼ เพื่อสลับลำดับข้อ แล้วกด <strong>บันทึกลำดับโจทย์ใหม่</strong> • สามารถแก้เฉลยด่วน หรือกด <strong>แก้ไขโจทย์/เฉลย</strong> เพื่อปรับข้อความและรูปภาพได้ทันที
+      </div>
+
+      <div id="adm-qm-list" class="adm-q-list"></div>
     </div>
   </div>
 
