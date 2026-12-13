@@ -148,6 +148,111 @@
   </main>
 
   <!-- ====================================================================
+       VIEW 1.5: STUDENT PERSONAL PROFILE PAGE (7 FIELDS: REQUIRED 1-4, OPTIONAL 5-7)
+       ==================================================================== -->
+  <main id="view-profile" class="container hidden" aria-label="ข้อมูลส่วนตัวนักเรียน">
+    <div class="profile-page-wrap">
+      <section class="card profile-card">
+        <div class="profile-card-head">
+          <div>
+            <span id="profile-page-kicker" class="hero-kicker">ขั้นตอนการลงทะเบียนครั้งแรก</span>
+            <h1 id="profile-page-title" style="margin: 6px 0 0 0; font-size: 24px;">ข้อมูลส่วนตัวนักเรียน</h1>
+          </div>
+          <button id="btn-cancel-profile-view" type="button" class="btn btn-secondary btn-sm hidden">
+            ← กลับหน้าหลัก
+          </button>
+        </div>
+
+        <div class="profile-account-pill">
+          บัญชีที่เข้าสู่ระบบ: <strong id="profile-view-email"></strong> — ระบบจะผูกประวัติการทำข้อสอบทั้งหมดไว้กับบัญชีนี้
+        </div>
+
+        <form id="form-student-profile">
+          <div class="profile-section">
+            <div class="profile-section-head">
+              <h2 class="profile-section-title">ข้อมูลจำเป็น</h2>
+              <span class="profile-badge-required">บังคับกรอก (ข้อ 1–4)</span>
+            </div>
+            <div class="profile-form-grid">
+              <div class="form-group">
+                <label for="prof-firstname" class="form-label">1. ชื่อ <span class="req-mark">*</span></label>
+                <input id="prof-firstname" type="text" class="form-input" required autocomplete="given-name" placeholder="เช่น ธนภัทร" />
+              </div>
+              <div class="form-group">
+                <label for="prof-lastname" class="form-label">2. นามสกุล <span class="req-mark">*</span></label>
+                <input id="prof-lastname" type="text" class="form-input" required autocomplete="family-name" placeholder="เช่น วงศ์สวัสดิ์" />
+              </div>
+              <div class="form-group">
+                <label for="prof-phone" class="form-label">3. เบอร์โทร <span class="req-mark">*</span></label>
+                <input id="prof-phone" type="tel" inputmode="tel" class="form-input" required autocomplete="tel" placeholder="เช่น 0812345678" />
+              </div>
+              <div class="form-group">
+                <label for="prof-line" class="form-label">4. ID Line <span class="req-mark">*</span></label>
+                <input id="prof-line" type="text" class="form-input" required placeholder="ระบุ Line ID สำหรับติดต่อ" />
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-section">
+            <div class="profile-section-head">
+              <h2 class="profile-section-title">ข้อมูลเพิ่มเติม</h2>
+              <span class="profile-badge-optional">ไม่บังคับกรอก (ข้อ 5–7)</span>
+            </div>
+            <div class="profile-form-grid">
+              <div class="form-group profile-field-full">
+                <label for="prof-student-id" class="form-label">5. รหัสนักเรียน <span class="opt-mark">(ไม่บังคับ)</span></label>
+                <input id="prof-student-id" type="text" class="form-input" placeholder="เช่น 65123 (เว้นว่างได้)" />
+              </div>
+              <div class="form-group">
+                <label for="prof-grade" class="form-label">6. ระดับชั้น <span class="opt-mark">(ไม่บังคับ)</span></label>
+                <select id="prof-grade" class="form-select">
+                  <option value="">— ไม่ระบุ —</option>
+                  <option value="ม.4">ม.4</option>
+                  <option value="ม.5">ม.5</option>
+                  <option value="ม.6">ม.6</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="prof-room" class="form-label">7. ห้อง <span class="opt-mark">(ไม่บังคับ)</span></label>
+                <select id="prof-room" class="form-select">
+                  <option value="">— ไม่ระบุ —</option>
+                  <option value="1">ห้อง 1</option>
+                  <option value="2">ห้อง 2</option>
+                  <option value="3">ห้อง 3</option>
+                  <option value="4">ห้อง 4</option>
+                  <option value="5">ห้อง 5</option>
+                  <option value="6">ห้อง 6</option>
+                  <option value="7">ห้อง 7</option>
+                  <option value="8">ห้อง 8</option>
+                  <option value="9">ห้อง 9</option>
+                  <option value="10">ห้อง 10</option>
+                  <option value="11">ห้อง 11</option>
+                  <option value="12">ห้อง 12</option>
+                  <option value="13">ห้อง 13</option>
+                  <option value="14">ห้อง 14</option>
+                  <option value="15">ห้อง 15</option>
+                  <option value="16">ห้อง 16</option>
+                  <option value="17">ห้อง 17</option>
+                  <option value="18">ห้อง 18</option>
+                  <option value="19">ห้อง 19</option>
+                  <option value="20">ห้อง 20</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-save-profile" type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;">
+            บันทึกข้อมูลและเข้าสู่หน้าหลัก
+          </button>
+          <p id="profile-firsttime-note" class="profile-submit-note">
+            สามารถกลับมาแก้ไขข้อมูลส่วนตัวได้ภายหลังที่ปุ่ม “ข้อมูลส่วนตัว” มุมขวาบน
+          </p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- ====================================================================
        VIEW 2: STUDENT PORTAL DASHBOARD & EXAM SET CATALOG
        ==================================================================== -->
   <main id="view-portal" class="container hidden">
@@ -176,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.1-hub -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.2-profile -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.1-hub</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.2-profile</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อใช้งานครบทั้ง 3 หมวดหลัก (ซ่อมสอบ / ทบทวนบทเรียน / ข้อสอบแข่งขัน) กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับข้อมูลส่วนตัวนักเรียน 7 หัวข้อ (รหัสนักเรียน, ชั้น, ห้อง) และ 3 หมวดหลัก (ซ่อมสอบ / ทบทวนบทเรียน / ข้อสอบแข่งขัน) กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -575,9 +680,9 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.1-hub</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.2-profile</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับข้อมูลส่วนตัว 7 หัวข้อ + 3 หมวดหลัก)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
         3. กด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) จากนั้นกดปุ่ม <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
@@ -643,9 +748,9 @@
         </div>
 
         <div class="admin-filter-field">
-          <label for="admin-filter-school">โรงเรียน</label>
-          <select id="admin-filter-school" class="form-select">
-            <option value="ALL">ทุกโรงเรียน</option>
+          <label for="admin-filter-room">ห้อง</label>
+          <select id="admin-filter-room" class="form-select">
+            <option value="ALL">ทุกห้อง</option>
           </select>
         </div>
 
@@ -794,7 +899,7 @@
             id="admin-students-search"
             type="search"
             class="form-input"
-            placeholder="ค้นหาชื่อ, นามสกุล, Gmail, โรงเรียน หรือ Line ID..."
+            placeholder="ค้นหาชื่อ, นามสกุล, รหัสนักเรียน, เบอร์โทร, Line ID หรือ Gmail..."
             style="flex: 1; min-width: 240px; min-height: 40px;"
           />
           <select id="admin-students-sort" class="form-select" style="width: auto; min-height: 40px;">
@@ -922,60 +1027,6 @@
       </div>
     </section>
   </main>
-
-  <!-- ====================================================================
-       MODAL 1: ลงทะเบียนครั้งแรก / แก้ไขข้อมูลส่วนตัว 6 ช่อง
-       ==================================================================== -->
-  <div id="modal-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-profile-title">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h3 id="modal-profile-title">ข้อมูลทะเบียนผู้เข้าสอบ</h3>
-        <button id="btn-close-profile-modal" type="button" class="btn btn-ghost btn-sm hidden">ปิด</button>
-      </div>
-      <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 18px 0;">
-        กรอกข้อมูลส่วนตัวเพียงครั้งแรกเดียว ระบบจะผูกประวัติการสอบทั้งหมดไว้กับบัญชี <strong id="profile-modal-email"></strong>
-      </p>
-
-      <form id="form-student-profile" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
-        <div class="form-group">
-          <label for="prof-firstname" class="form-label">ชื่อจริง *</label>
-          <input id="prof-firstname" type="text" class="form-input" required placeholder="เช่น ธนภัทร" />
-        </div>
-        <div class="form-group">
-          <label for="prof-lastname" class="form-label">นามสกุล *</label>
-          <input id="prof-lastname" type="text" class="form-input" required placeholder="เช่น วงศ์สวัสดิ์" />
-        </div>
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="prof-school" class="form-label">โรงเรียน *</label>
-          <input id="prof-school" type="text" class="form-input" required placeholder="ระบุชื่อโรงเรียน" />
-        </div>
-        <div class="form-group">
-          <label for="prof-grade" class="form-label">ระดับชั้น *</label>
-          <select id="prof-grade" class="form-select" required>
-            <option value="">— เลือกระดับชั้น —</option>
-            <option value="ม.4">มัธยมศึกษาปีที่ 4 (ม.4)</option>
-            <option value="ม.5">มัธยมศึกษาปีที่ 5 (ม.5)</option>
-            <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
-            <option value="เตรียมสอบซ้ำ (เด็กซิ่ว)">เตรียมสอบซ้ำ (เด็กซิ่ว)</option>
-            <option value="ครูผู้สอน / บุคลากร">ครูผู้สอน / บุคลากร</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="prof-phone" class="form-label">เบอร์โทรศัพท์ *</label>
-          <input id="prof-phone" type="tel" inputmode="tel" class="form-input" required placeholder="เช่น 0812345678" />
-        </div>
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="prof-line" class="form-label">ID Line *</label>
-          <input id="prof-line" type="text" class="form-input" required placeholder="ระบุ Line ID สำหรับติดต่อ" />
-        </div>
-        <div style="grid-column: 1 / -1; margin-top: 8px; display: flex; justify-content: flex-end; gap: 10px;">
-          <button id="btn-save-profile" type="submit" class="btn btn-primary btn-lg" style="width: 100%;">
-            บันทึกข้อมูลและเข้าสู่หน้าเลือกชุดข้อสอบ
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- ====================================================================
        MODAL 2: ค่าคงตัวทางฟิสิกส์

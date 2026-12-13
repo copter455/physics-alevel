@@ -24,6 +24,8 @@
     adminRequiresPin: false,
     authMethod: "preview",
     apiVersion: "",
+    currentView: "view-auth",
+    profileReturnView: "view-portal",
     systemStatus: { isOpen: true, closedMessage: "" },
     googleHint: { firstName: "", lastName: "" },
     isRegistered: false,
@@ -86,7 +88,7 @@
         category: "ALL",
         setId: "ALL",
         grade: "ALL",
-        school: "ALL",
+        room: "ALL",
         excludeAdmin: false,
         autoInitializedExclude: false,
       },
@@ -261,8 +263,9 @@
   }
 
   function showView(viewName) {
+    state.currentView = viewName;
     const siteHeader = document.getElementById("site-header");
-    const views = ["view-auth", "view-portal", "view-exam", "view-review", "view-admin"];
+    const views = ["view-auth", "view-profile", "view-portal", "view-exam", "view-review", "view-admin"];
     views.forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("hidden", id !== viewName);
@@ -278,7 +281,7 @@
     const navAdminBtn = document.getElementById("btn-nav-admin");
     const navStudentBtn = document.getElementById("btn-nav-student");
 
-    if (editBtn) editBtn.classList.toggle("hidden", !isLogged || !state.isRegistered);
+    if (editBtn) editBtn.classList.toggle("hidden", !isLogged || !state.isRegistered || viewName === "view-profile");
     if (logoutBtn) logoutBtn.classList.toggle("hidden", !isLogged);
     if (navAdminBtn) {
       navAdminBtn.classList.toggle("hidden", !isLogged || !state.isAdmin);
@@ -497,8 +500,7 @@
     }
 
     if (!state.isRegistered) {
-      showView("view-portal");
-      openProfileModal(true);
+      openProfileView(true);
     } else {
       showView("view-portal");
       showToast("ยินดีต้อนรับ " + state.profile.firstName + " " + state.profile.lastName);
@@ -533,45 +535,72 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV3 = String(state.apiVersion || "").startsWith("3.");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV3 && state.examSets.length === 0);
+      const hasV32 = String(state.apiVersion || "").startsWith("3.2");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV32);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
     renderPortalDashboard();
   }
 
-  function openProfileModal(isFirstTime) {
-    const modal = document.getElementById("modal-profile");
-    const closeBtn = document.getElementById("btn-close-profile-modal");
-    document.getElementById("profile-modal-email").textContent = state.email;
-    closeBtn.classList.toggle("hidden", Boolean(isFirstTime));
+  function openProfileView(isFirstTime, returnView) {
+    state.profileReturnView = isFirstTime ? "view-portal" : (returnView || "view-portal");
+    const emailEl = document.getElementById("profile-view-email");
+    const cancelBtn = document.getElementById("btn-cancel-profile-view");
+    const kickerEl = document.getElementById("profile-page-kicker");
+    const titleEl = document.getElementById("profile-page-title");
+    const saveBtn = document.getElementById("btn-save-profile");
+    const noteEl = document.getElementById("profile-firsttime-note");
+
+    if (emailEl) emailEl.textContent = state.email;
+    if (cancelBtn) cancelBtn.classList.toggle("hidden", Boolean(isFirstTime));
+    if (kickerEl) kickerEl.textContent = isFirstTime ? "ขั้นตอนการลงทะเบียนครั้งแรก" : "แก้ไขข้อมูลส่วนตัว";
+    if (titleEl) titleEl.textContent = isFirstTime ? "ข้อมูลส่วนตัวนักเรียน" : "แก้ไขข้อมูลส่วนตัวนักเรียน";
+    if (saveBtn) saveBtn.textContent = isFirstTime ? "บันทึกข้อมูลและเข้าสู่หน้าหลัก" : "บันทึกการแก้ไขข้อมูล";
+    if (noteEl) noteEl.classList.toggle("hidden", !isFirstTime);
 
     const p = state.profile || {};
     document.getElementById("prof-firstname").value = p.firstName || state.googleHint.firstName || "";
     document.getElementById("prof-lastname").value = p.lastName || state.googleHint.lastName || "";
-    document.getElementById("prof-school").value = p.school || "";
-    document.getElementById("prof-grade").value = p.gradeLevel || "";
     document.getElementById("prof-phone").value = p.phone || "";
     document.getElementById("prof-line").value = p.lineId || "";
+    document.getElementById("prof-student-id").value = p.studentId || "";
+    document.getElementById("prof-grade").value =
+      ["ม.4", "ม.5", "ม.6"].indexOf(p.gradeLevel) !== -1 ? p.gradeLevel : "";
+    const rn = Number(p.room);
+    document.getElementById("prof-room").value =
+      p.room && Number.isInteger(rn) && rn >= 1 && rn <= 20 ? String(rn) : "";
 
-    modal.classList.remove("hidden");
+    showView("view-profile");
   }
 
   async function handleSaveProfileSubmit(ev) {
     ev.preventDefault();
     const btn = document.getElementById("btn-save-profile");
+    const origBtnText = btn ? btn.textContent : "บันทึกข้อมูล";
     const profilePayload = {
       firstName: document.getElementById("prof-firstname").value.trim(),
       lastName: document.getElementById("prof-lastname").value.trim(),
-      school: document.getElementById("prof-school").value.trim(),
-      gradeLevel: document.getElementById("prof-grade").value.trim(),
       phone: document.getElementById("prof-phone").value.trim(),
       lineId: document.getElementById("prof-line").value.trim(),
+      studentId: document.getElementById("prof-student-id").value.trim(),
+      gradeLevel: document.getElementById("prof-grade").value.trim(),
+      room: document.getElementById("prof-room").value.trim(),
     };
 
-    btn.disabled = true;
-    btn.textContent = "กำลังบันทึกข้อมูล...";
+    if (!profilePayload.firstName || !profilePayload.lastName || !profilePayload.phone || !profilePayload.lineId) {
+      showToast("กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน (ชื่อ, นามสกุล, เบอร์โทร และ ID Line)", "danger");
+      if (!profilePayload.firstName) document.getElementById("prof-firstname").focus();
+      else if (!profilePayload.lastName) document.getElementById("prof-lastname").focus();
+      else if (!profilePayload.phone) document.getElementById("prof-phone").focus();
+      else document.getElementById("prof-line").focus();
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "กำลังบันทึกข้อมูล...";
+    }
     try {
       const res = await callApi("saveProfile", {
         sessionToken: state.sessionToken,
@@ -580,21 +609,33 @@
       state.isRegistered = true;
       state.profile = res.profile;
       state.admin.loaded = false;
-      document.getElementById("modal-profile").classList.add("hidden");
-      document.getElementById("btn-edit-profile").classList.remove("hidden");
       renderPortalDashboard();
-      showToast("บันทึกข้อมูลผู้เข้าสอบเรียบร้อยแล้ว");
+      showToast("บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว");
 
       if (state.pendingStartSetId) {
         const nextSetId = state.pendingStartSetId;
         state.pendingStartSetId = "";
+        showView("view-portal");
         requestStartExamSet(nextSetId);
+      } else {
+        showView(state.profileReturnView || "view-portal");
       }
     } catch (err) {
-      showToast(err.message, "danger");
+      const msg = String((err && err.message) || err || "");
+      if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
+        showToast(
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.2-profile แล้ว Deploy เวอร์ชันใหม่",
+          "danger",
+          7000
+        );
+      } else {
+        showToast(msg, "danger");
+      }
     } finally {
-      btn.disabled = false;
-      btn.textContent = "บันทึกข้อมูลและเข้าสู่หน้าเลือกชุดข้อสอบ";
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origBtnText;
+      }
     }
   }
 
@@ -621,7 +662,6 @@
     localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.SESSION_EMAIL);
     [
-      "modal-profile",
       "modal-confirm-switch-set",
       "modal-admin-pin",
       "modal-admin-confirm",
@@ -641,6 +681,16 @@
      4. Student Portal Rendering (Exam Sets Catalog, 20 Chapters, Past Attempts)
      ========================================================================== */
 
+  function formatStudentClassBadge(obj) {
+    if (!obj) return "";
+    const g = String(obj.gradeLevel || "").trim();
+    const r = String(obj.room || "").trim();
+    if (g && r) return g + "/" + r;
+    if (g) return g;
+    if (r) return "ห้อง " + r;
+    return "";
+  }
+
   function renderPortalDashboard() {
     const p = state.profile;
     const distinctSets = {};
@@ -652,10 +702,16 @@
     if (setsDoneEl) setsDoneEl.textContent = String(Object.keys(distinctSets).length);
 
     if (p) {
+      const clsBadge = formatStudentClassBadge(p);
       document.getElementById("portal-student-name").textContent =
-        p.firstName + " " + p.lastName + " (" + p.gradeLevel + ")";
-      document.getElementById("portal-student-detail").textContent =
-        p.school + " • บัญชี " + state.email + " • Line: " + p.lineId;
+        p.firstName + " " + p.lastName + (clsBadge ? " (" + clsBadge + ")" : "");
+      const detailParts = [
+        p.studentId ? "รหัส " + p.studentId : "",
+        "บัญชี " + state.email,
+        p.phone ? "โทร " + p.phone : "",
+        p.lineId ? "Line: " + p.lineId : "",
+      ].filter(Boolean);
+      document.getElementById("portal-student-detail").textContent = detailParts.join(" • ");
       document.getElementById("stat-total-attempts").textContent = String(p.totalAttempts || 0);
       const hi = Number(p.highestScore || 0);
       document.getElementById("stat-highest-score").textContent =
@@ -1332,7 +1388,7 @@
     if (!setId) return;
     if (!state.isRegistered) {
       state.pendingStartSetId = setId;
-      openProfileModal(true);
+      openProfileView(true);
       return;
     }
 
@@ -1358,7 +1414,7 @@
   async function startOrResumeExam(setId, forceNew) {
     if (!state.isRegistered) {
       if (setId) state.pendingStartSetId = setId;
-      openProfileModal(true);
+      openProfileView(true);
       return;
     }
 
@@ -2561,10 +2617,11 @@
       if (Array.isArray(res.examSets)) {
         state.examSets = res.examSets;
       }
+      const hasV32 = String(res.apiVersion || "").startsWith("3.2");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
-        if (upgradeBanner) upgradeBanner.classList.remove("hidden");
       }
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV32);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -2591,7 +2648,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.1-hub (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.2-profile (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -2638,7 +2695,7 @@
     const catSel = document.getElementById("admin-filter-category");
     const setSel = document.getElementById("admin-filter-set");
     const gradeSel = document.getElementById("admin-filter-grade");
-    const schoolSel = document.getElementById("admin-filter-school");
+    const roomSel = document.getElementById("admin-filter-room");
 
     const curCat = state.admin.filters.category || "ALL";
     if (catSel) catSel.value = curCat;
@@ -2673,18 +2730,18 @@
     }
 
     const gradeSet = {};
-    const schoolSet = {};
+    const roomSet = {};
     (data.students || []).forEach(function (st) {
       if (st.gradeLevel) gradeSet[st.gradeLevel] = true;
-      if (st.school) schoolSet[st.school] = true;
+      if (st.room) roomSet[String(st.room).trim()] = true;
     });
     (data.attempts || []).forEach(function (a) {
       if (a.gradeLevel) gradeSet[a.gradeLevel] = true;
-      if (a.school) schoolSet[a.school] = true;
+      if (a.room) roomSet[String(a.room).trim()] = true;
     });
 
     const curGrade = state.admin.filters.grade;
-    const curSchool = state.admin.filters.school;
+    const curRoom = state.admin.filters.room;
 
     if (gradeSel) {
       const opts = ['<option value="ALL">ทุกระดับชั้น</option>'];
@@ -2696,14 +2753,18 @@
       state.admin.filters.grade = gradeSel.value;
     }
 
-    if (schoolSel) {
-      const opts = ['<option value="ALL">ทุกโรงเรียน</option>'];
-      Object.keys(schoolSet).sort().forEach(function (sc) {
-        opts.push('<option value="' + escapeHtml(sc) + '">' + escapeHtml(sc) + "</option>");
-      });
-      schoolSel.innerHTML = opts.join("");
-      schoolSel.value = schoolSet[curSchool] ? curSchool : "ALL";
-      state.admin.filters.school = schoolSel.value;
+    if (roomSel) {
+      const opts = ['<option value="ALL">ทุกห้อง</option>'];
+      Object.keys(roomSet)
+        .sort(function (a, b) {
+          return Number(a) - Number(b);
+        })
+        .forEach(function (rm) {
+          opts.push('<option value="' + escapeHtml(rm) + '">ห้อง ' + escapeHtml(rm) + "</option>");
+        });
+      roomSel.innerHTML = opts.join("");
+      roomSel.value = roomSet[curRoom] ? curRoom : "ALL";
+      state.admin.filters.room = roomSel.value;
     }
 
     const exclChk = document.getElementById("admin-filter-exclude-admin");
@@ -2739,7 +2800,7 @@
     const filteredStudents = (data.students || []).filter(function (st) {
       if (f.excludeAdmin && st.isAdmin) return false;
       if (f.grade !== "ALL" && st.gradeLevel !== f.grade) return false;
-      if (f.school !== "ALL" && st.school !== f.school) return false;
+      if (f.room !== "ALL" && String(st.room || "") !== f.room) return false;
       return true;
     });
 
@@ -2750,7 +2811,7 @@
       if (f.category !== "ALL" && cat !== f.category) return false;
       if (f.setId !== "ALL" && sid !== f.setId) return false;
       if (f.grade !== "ALL" && a.gradeLevel !== f.grade) return false;
-      if (f.school !== "ALL" && a.school !== f.school) return false;
+      if (f.room !== "ALL" && String(a.room || "") !== f.room) return false;
       return true;
     });
 
@@ -3287,14 +3348,14 @@
       if (f.category !== "ALL" && cat !== f.category) return false;
       if (f.setId !== "ALL" && sid !== f.setId) return false;
       if (f.grade !== "ALL" && a.gradeLevel !== f.grade) return false;
-      if (f.school !== "ALL" && a.school !== f.school) return false;
+      if (f.room !== "ALL" && String(a.room || "") !== f.room) return false;
 
       if (stFilter === "SUBMITTED_ALL" && a.status !== "SUBMITTED" && a.status !== "TIMEOUT_SUBMITTED") return false;
       if (stFilter !== "ALL" && stFilter !== "SUBMITTED_ALL" && a.status !== stFilter) return false;
 
       if (q) {
         const setLabel = getExamSetLabel(sid, a.setTitle);
-        const hay = (a.studentFullName + " " + a.gmail + " " + a.attemptId + " " + a.school + " " + setLabel + " " + sid).toLowerCase();
+        const hay = (a.studentFullName + " " + a.gmail + " " + a.attemptId + " " + (a.studentId || "") + " " + (a.gradeLevel || "") + " " + (a.room || "") + " " + setLabel + " " + sid).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -3318,6 +3379,8 @@
       const setLabel = getExamSetLabel(a.setId || a.examMode, a.setTitle);
       const maxSc = Number(a.maxScore || 100);
       const pct = getAttemptPercent(a);
+      const clsBadge = formatStudentClassBadge(a);
+      const stuMeta = [a.gmail, clsBadge, a.studentId ? "รหัส " + a.studentId : ""].filter(Boolean).join(" • ");
 
       html +=
         "<tr>" +
@@ -3328,7 +3391,7 @@
         "</td>" +
         "<td>" +
         '<div style="font-weight:700;">' + escapeHtml(a.studentFullName) + (a.isAdminAccount ? '<span class="admin-tag-pill">Admin</span>' : "") + "</div>" +
-        '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(a.gmail) + (a.gradeLevel ? " • " + escapeHtml(a.gradeLevel) : "") + "</div>" +
+        '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(stuMeta) + "</div>" +
         "</td>" +
         '<td style="font-size:12.5px;">' +
         '<div style="margin-bottom:3px;"><span class="set-cat-badge ' + escapeHtml(cMeta.badgeClass) + '">' + escapeHtml(cMeta.shortLabel) + "</span></div>" +
@@ -3414,9 +3477,13 @@
     const list = (data.students || []).filter(function (st) {
       if (f.excludeAdmin && st.isAdmin) return false;
       if (f.grade !== "ALL" && st.gradeLevel !== f.grade) return false;
-      if (f.school !== "ALL" && st.school !== f.school) return false;
+      if (f.room !== "ALL" && String(st.room || "") !== f.room) return false;
       if (q) {
-        const hay = (st.firstName + " " + st.lastName + " " + st.gmail + " " + st.school + " " + st.lineId + " " + st.phone).toLowerCase();
+        const hay = (
+          st.firstName + " " + st.lastName + " " +
+          (st.studentId || "") + " " + (st.gradeLevel || "") + " " + (st.room || "") + " " +
+          st.gmail + " " + st.lineId + " " + st.phone
+        ).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -3436,7 +3503,7 @@
 
     let html =
       '<table class="admin-table"><thead><tr>' +
-      "<th>ชื่อ-สกุล / อีเมล</th><th>โรงเรียน / ชั้น</th><th>ติดต่อ</th><th>สอบแล้ว</th><th>สูงสุด (%)</th><th>เฉลี่ย (%)</th><th>ล่าสุด</th><th>จัดการ</th>" +
+      "<th>ชื่อ-สกุล / อีเมล</th><th>รหัส / ชั้น-ห้อง</th><th>ติดต่อ</th><th>สอบแล้ว</th><th>สูงสุด (%)</th><th>เฉลี่ย (%)</th><th>ล่าสุด</th><th>จัดการ</th>" +
       "</tr></thead><tbody>";
 
     list.forEach(function (st) {
@@ -3457,13 +3524,14 @@
       }
 
       const fullName = (st.firstName + " " + st.lastName).trim() || st.gmail;
+      const clsBadge = formatStudentClassBadge(st);
       html +=
         "<tr>" +
         "<td>" +
         '<div style="font-weight:700;">' + escapeHtml(fullName) + (st.isAdmin ? '<span class="admin-tag-pill">Admin</span>' : "") + "</div>" +
         '<div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(st.gmail) + "</div>" +
         "</td>" +
-        "<td><div>" + escapeHtml(st.school || "—") + '</div><div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(st.gradeLevel || "—") + "</div></td>" +
+        "<td><div>" + escapeHtml(clsBadge || "—") + '</div><div style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(st.studentId ? "รหัส " + st.studentId : "ไม่ระบุรหัสนักเรียน") + "</div></td>" +
         '<td style="font-size:12px;"><div>Line: ' + escapeHtml(st.lineId || "—") + '</div><div style="color:var(--ink-muted);">' + escapeHtml(st.phone || "—") + "</div></td>" +
         '<td style="font-family:var(--font-mono);">' + st.totalAttempts + " ครั้ง</td>" +
         '<td style="font-family:var(--font-mono);">' + Number(st.highestScore || 0).toFixed(1) + "%</td>" +
@@ -3575,11 +3643,12 @@
         "</tbody></table></div>";
     }
 
+    const clsBadge = formatStudentClassBadge(stu);
     const body = document.getElementById("student-detail-body");
     body.innerHTML =
       '<div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:10px; padding:14px 16px; margin-bottom:18px; font-size:14px;">' +
-      "<div><strong>อีเมล:</strong> " + escapeHtml(target) + " • <strong>โรงเรียน:</strong> " + escapeHtml(stu ? stu.school : "—") + " (" + escapeHtml(stu ? stu.gradeLevel : "—") + ")</div>" +
-      '<div style="margin-top:4px;"><strong>เบอร์โทร:</strong> ' + escapeHtml(stu ? stu.phone : "—") + " • <strong>Line ID:</strong> " + escapeHtml(stu ? stu.lineId : "—") + "</div>" +
+      "<div><strong>อีเมล:</strong> " + escapeHtml(target) + " • <strong>รหัสนักเรียน:</strong> " + escapeHtml(stu && stu.studentId ? stu.studentId : "—") + " • <strong>ชั้น/ห้อง:</strong> " + escapeHtml(clsBadge || "—") + "</div>" +
+      '<div style="margin-top:4px;"><strong>เบอร์โทร:</strong> ' + escapeHtml(stu && stu.phone ? stu.phone : "—") + " • <strong>Line ID:</strong> " + escapeHtml(stu && stu.lineId ? stu.lineId : "—") + "</div>" +
       '<div style="margin-top:8px; display:flex; gap:16px; flex-wrap:wrap; font-family:var(--font-mono);">' +
       "<span>สอบแล้ว: <strong>" + submitted.length + " ครั้ง</strong></span>" +
       "<span>สูงสุด: <strong>" + (stu ? Number(stu.highestScore || 0).toFixed(1) : "0.0") + "%</strong></span>" +
@@ -3896,7 +3965,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.1-hub ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.2-profile ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -4050,8 +4119,9 @@
       "ส่งเมื่อ",
       "ชื่อ-สกุล",
       "Gmail",
-      "โรงเรียน",
+      "รหัสนักเรียน",
       "ระดับชั้น",
+      "ห้อง",
       "หมวดหมู่",
       "ชื่อชุดข้อสอบ",
       "รหัสชุด",
@@ -4081,8 +4151,9 @@
           a.submittedAt,
           a.studentFullName,
           a.gmail,
-          a.school,
-          a.gradeLevel,
+          a.studentId || "",
+          a.gradeLevel || "",
+          a.room || "",
           cMeta.shortLabel,
           getExamSetLabel(sid, a.setTitle),
           sid,
@@ -4171,10 +4242,10 @@
     // Profile & Logout
     document.getElementById("form-student-profile").addEventListener("submit", handleSaveProfileSubmit);
     document.getElementById("btn-edit-profile").addEventListener("click", function () {
-      openProfileModal(false);
+      openProfileView(false, state.currentView === "view-admin" ? "view-admin" : "view-portal");
     });
-    document.getElementById("btn-close-profile-modal").addEventListener("click", function () {
-      document.getElementById("modal-profile").classList.add("hidden");
+    document.getElementById("btn-cancel-profile-view").addEventListener("click", function () {
+      showView(state.profileReturnView || "view-portal");
     });
     document.getElementById("btn-logout").addEventListener("click", handleLogout);
 
@@ -4277,9 +4348,9 @@
       state.admin.selectedAttemptIds = {};
       renderAllAdminDashboardViews();
     });
-    ["admin-filter-grade", "admin-filter-school"].forEach(function (id) {
+    ["admin-filter-grade", "admin-filter-room"].forEach(function (id) {
       document.getElementById(id).addEventListener("change", function (ev) {
-        const key = id === "admin-filter-grade" ? "grade" : "school";
+        const key = id === "admin-filter-grade" ? "grade" : "room";
         state.admin.filters[key] = ev.target.value;
         state.admin.selectedAttemptIds = {};
         renderAllAdminDashboardViews();
@@ -4416,8 +4487,11 @@
       document.getElementById("modal-admin-pin").classList.add("hidden");
       state.portalPillar = null;
       renderExamSetsCatalog();
-      showView("view-portal");
-      if (!state.isRegistered) openProfileModal(true);
+      if (!state.isRegistered) {
+        openProfileView(true);
+      } else {
+        showView("view-portal");
+      }
     });
 
     document.getElementById("btn-admin-confirm-cancel").addEventListener("click", closeAdminConfirmModal);
@@ -4617,8 +4691,11 @@
           }
           return;
         }
-        showView("view-portal");
-        if (!state.isRegistered) openProfileModal(true);
+        if (!state.isRegistered) {
+          openProfileView(true);
+        } else {
+          showView("view-portal");
+        }
         return;
       } catch (_) {
         localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
