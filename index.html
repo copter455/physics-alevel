@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.8-youtube -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.9-multinum -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.8-youtube</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.9-multinum</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับช่องใส่ลิงก์คลิปเฉลย YouTube ในคลังโจทย์และหน้าเฉลยหลังส่งข้อสอบ รวมถึงตัวจัดการโจทย์และการอัปโหลดรูป Drive กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับคำตอบอัตนัยหลายช่องและหลายคำตอบที่เป็นไปได้ในหมวดซ่อมสอบ/ทบทวน รวมถึงลิงก์คลิปเฉลย YouTube และตัวจัดการโจทย์ กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -532,39 +532,45 @@
         <!-- ตัวเลือกปรนัย (4 หรือ 5 ตัวเลือก) -->
         <div id="q-mc-container" class="choices-list"></div>
 
-        <!-- ช่องกรอกอัตนัย _ _ _ _ . _ _ -->
+        <!-- ช่องกรอกอัตนัย (_ _ _ _ . _ _ หรือ 8 หลักทศนิยม 3 ตำแหน่ง และหลายช่องย่อยสำหรับซ่อมสอบ/ทบทวน) -->
         <div id="q-num-container" class="numeric-answer-panel hidden">
           <p id="q-num-help" class="numeric-help">
             <strong>คำชี้แจงการกรอกคำตอบอัตนัย:</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้
           </p>
 
-          <div class="quick-num-row">
-            <input
-              id="input-num-quick"
-              type="text"
-              inputmode="decimal"
-              class="form-input"
-              placeholder="พิมพ์ตัวเลข เช่น 25.5 หรือ 120 แล้วจัดรูปแบบอัตโนมัติ"
-              aria-label="พิมพ์คำตอบตัวเลขด่วน"
-            />
-            <button id="btn-clear-num" type="button" class="btn btn-secondary btn-sm">
-              ล้างค่า
-            </button>
+          <div id="q-num-single-wrap">
+            <div id="q-num-single-label" class="num-single-label-pill hidden"></div>
+
+            <div class="quick-num-row">
+              <input
+                id="input-num-quick"
+                type="text"
+                inputmode="decimal"
+                class="form-input"
+                placeholder="พิมพ์ตัวเลข เช่น 25.5 หรือ 120 แล้วจัดรูปแบบอัตโนมัติ"
+                aria-label="พิมพ์คำตอบตัวเลขด่วน"
+              />
+              <button id="btn-clear-num" type="button" class="btn btn-secondary btn-sm">
+                ล้างค่า
+              </button>
+            </div>
+
+            <div id="digit-grid-row" class="digit-grid-row" role="group" aria-label="ช่องตัวเลข 6 หลัก">
+              <input id="digit-0" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักพัน" />
+              <input id="digit-1" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักร้อย" />
+              <input id="digit-2" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักสิบ" />
+              <input id="digit-3" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักหน่วย" />
+              <span class="digit-dot" aria-hidden="true">.</span>
+              <input id="digit-4" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 1" />
+              <input id="digit-5" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 2" />
+            </div>
+
+            <div class="formatted-preview">
+              รหัสคำตอบที่ระบบบันทึก: <code id="num-formatted-code">ยังไม่ได้ระบุคำตอบ</code>
+            </div>
           </div>
 
-          <div id="digit-grid-row" class="digit-grid-row" role="group" aria-label="ช่องตัวเลข 6 หลัก">
-            <input id="digit-0" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักพัน" />
-            <input id="digit-1" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักร้อย" />
-            <input id="digit-2" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักสิบ" />
-            <input id="digit-3" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="หลักหน่วย" />
-            <span class="digit-dot" aria-hidden="true">.</span>
-            <input id="digit-4" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 1" />
-            <input id="digit-5" class="digit-cell" type="text" inputmode="numeric" maxlength="1" aria-label="ทศนิยมตำแหน่งที่ 2" />
-          </div>
-
-          <div class="formatted-preview">
-            รหัสคำตอบที่ระบบบันทึก: <code id="num-formatted-code">ยังไม่ได้ระบุคำตอบ</code>
-          </div>
+          <div id="q-num-multi-wrap" class="hidden"></div>
         </div>
 
         <div class="q-footer-nav">
@@ -683,9 +689,9 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.8-youtube</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.9-multinum</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับช่องลิงก์คลิปเฉลย YouTube ในคลังโจทย์, ตัวจัดการโจทย์ และหน้าเฉลยหลังส่งข้อสอบ พร้อมดูโจทย์/สลับลำดับ/แก้เฉลยและอัตนัย 8.3)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับคำตอบอัตนัยหลายช่อง/หลายคำตอบในหมวดซ่อมสอบและทบทวน, ลิงก์คลิปเฉลย YouTube และตัวจัดการโจทย์)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
         3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
@@ -959,11 +965,13 @@
             <li><strong>คอลัมน์ A (<code>Question_ID</code>):</strong> รหัสข้อที่ไม่ซ้ำกัน เช่น <code>RETAKE_M4_T1_01</code>, <code>MID_M4_T1_01</code>, <code>LESSON_M4_01</code></li>
             <li><strong>คอลัมน์ E (<code>Question_Type</code>):</strong> <code>MC</code> (ปรนัย 4 หรือ 5 ตัวเลือก) หรือ <code>NUM</code> (เติมคำตอบตัวเลข)</li>
             <li><strong>คอลัมน์ K–O (<code>Choice_1..5</code>):</strong> หากเป็นปรนัย 4 ตัวเลือก ให้เว้นช่อง <code>Choice_5</code> ว่างไว้ (ระบบจะซ่อนตัวเลือกที่ 5 ให้อัตโนมัติ)</li>
+            <li><strong>คอลัมน์ P (<code>Correct_Answer</code>) สำหรับอัตนัย:</strong> หมวดซ่อมสอบ/ทบทวน (สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) รองรับหลายค่าที่ถูกในช่องเดียวโดยคั่นด้วย <code>|</code> (เช่น <code>9.8 | 10</code>) และหลายช่องย่อยโดยคั่นด้วย <code>;</code> (เช่น <code>10; 2.5</code> หรือ <code>9.8|10; 2.45|2.5</code>)</li>
             <li><strong>คอลัมน์ S (<code>Set_ID</code>):</strong> ใส่รหัสชุดให้ตรงกับแท็บ <code>Exam_Sets</code> เช่น <code>RETAKE_M4_T1</code>, <code>MID_M4_T1</code>, <code>LESSON_M4</code></li>
             <li><strong>คอลัมน์ T (<code>Question_Order</code>):</strong> ลำดับข้อ <code>1, 2, 3...</code> (ใช้สำหรับชุดเรียงตามลำดับที่ตั้ง <code>Sample_Count = 0</code>)</li>
             <li><strong>คอลัมน์ U (<code>Points</code>):</strong> คะแนนเฉพาะข้อ (ถ้าเว้นว่าง ระบบจะใช้คะแนนมาตรฐาน <code>MC_Points</code>/<code>NUM_Points</code> ของชุดนั้น)</li>
             <li><strong>คอลัมน์ V–Z (<code>Choice_1_Image..Choice_5_Image</code>):</strong> ลิงก์รูปภาพของแต่ละตัวเลือก (ถ้าโจทย์หรือตัวเลือกเป็นรูปภาพ รองรับลิงก์ https:// หรือลิงก์ Google Drive)</li>
             <li><strong>คอลัมน์ AA (<code>Solution_Video_URL</code>):</strong> ลิงก์คลิปวิดีโอเฉลยจาก YouTube (ไม่บังคับ รองรับลิงก์ <code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, <code>shorts/...</code> หรือระบุเวลาเริ่ม เช่น <code>?t=1m30s</code>)</li>
+            <li><strong>คอลัมน์ AB (<code>Answer_Labels</code>):</strong> ป้ายกำกับชื่อช่องคำตอบย่อยของอัตนัย (คั่นด้วย <code>;</code> เช่น <code>ก) ความเร็ว (m/s); ข) ความเร่ง (m/s^2)</code> — ไม่บังคับ)</li>
             <li><strong>ตั้งค่าซ่อมสอบสุ่มโจทย์ใน <code>Exam_Sets</code>:</strong> คอลัมน์ O (<code>Sample_Count</code>) ใส่จำนวนข้อที่สุ่มต่อครั้ง (เช่น <code>10</code> หรือ <code>0</code> ถ้าไม่สุ่ม), คอลัมน์ P (<code>Pass_Score_Percent</code>) ใส่เกณฑ์ผ่าน % (เช่น <code>60</code>), และ <code>Duration_Minutes</code> ใส่ <code>0</code> เพื่อให้ทำได้ไม่จำกัดเวลา</li>
             <li><strong>แยกชีตข้อสอบเฉพาะเรื่อง (<code>Source_Sheet</code> คอลัมน์ Q):</strong> หากสร้างแท็บใหม่ในรูปแบบ 11 คอลัมน์ (<code>โจทย์, รูปโจทย์, ตัวเลือก 1, รูปตัวเลือก 1, ..., ตัวเลือก 4, รูปตัวเลือก 4, เฉลย</code> เช่น <code>ซ่อมสอบ_คลื่น</code>) สามารถใส่ชื่อแท็บในคอลัมน์ Q หรือเลือกจากช่อง <strong>ชีตแหล่งข้อมูลโจทย์</strong> ในหน้าต่างสร้าง/แก้ไขชุดข้อสอบได้ทันที โดยไม่ต้องคัดลอกมาไว้ใน <code>Questions_Bank</code></li>
           </ul>
@@ -1523,9 +1531,25 @@
 
         <!-- ช่องคำตอบสำหรับ NUM -->
         <div id="addq-num-box" class="hidden" style="grid-column: 1 / -1; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px;">
-          <div class="form-group">
-            <label id="addq-answer-num-label" for="addq-answer-num" class="form-label">เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *</label>
-            <input id="addq-answer-num" type="number" step="0.01" min="0" max="9999.99" class="form-input" placeholder="เช่น 25.5 หรือ 120" />
+          <div id="addq-num-single-section">
+            <div class="form-group">
+              <label id="addq-answer-num-label" for="addq-answer-num" class="form-label">เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *</label>
+              <input id="addq-answer-num" type="number" step="0.01" min="0" max="9999.99" class="form-input" placeholder="เช่น 25.5 หรือ 120" />
+            </div>
+          </div>
+          <div id="addq-num-multi-section" class="hidden">
+            <div style="margin-bottom: 10px;">
+              <div class="form-label" style="margin-bottom: 4px;">เฉลยคำตอบอัตนัย (รองรับหลายคำตอบและหลายช่องย่อย • สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) *</div>
+              <p style="margin: 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.55;">
+                • หาก 1 ช่องตอบได้หลายค่า ให้คั่นด้วยเครื่องหมาย <code>|</code> หรือ <code>หรือ</code> เช่น <code>9.8 | 10</code> (สูงสุด 8 ค่า/ช่อง)<br />
+                • หากโจทย์ 1 ข้อถามหลายค่า ให้กด <strong>+ เพิ่มช่องคำตอบย่อย</strong> (สูงสุด 6 ช่อง)
+              </p>
+            </div>
+            <div id="addq-num-slots-list" class="addq-num-slots-list"></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+              <button id="btn-add-num-slot" type="button" class="btn btn-secondary btn-sm">+ เพิ่มช่องคำตอบย่อย</button>
+              <span style="font-size: 12.5px; color: var(--ink-muted);">เกณฑ์ให้คะแนน: นักเรียนต้องตอบถูกครบทุกช่องจึงจะได้คะแนนข้อนี้</span>
+            </div>
           </div>
         </div>
 

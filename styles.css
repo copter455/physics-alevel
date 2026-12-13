@@ -3361,7 +3361,7 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
-   YouTube Solution Video Player & Previews (v3.8-youtube)
+   YouTube Solution Video Player & Previews
    ========================================================================== */
 
 .solution-video-wrap {
@@ -3494,6 +3494,211 @@ button, input, select, textarea {
     padding: 8px 14px;
   }
 }
+
+/* ==========================================================================
+   Multi-Blank & Multi-Alternative Numeric Answers (v3.9-multinum)
+   ========================================================================== */
+
+.num-single-label-pill {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--brand-blue-soft, #eff6ff);
+  color: var(--brand-navy);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.num-multi-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.num-slot-card {
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.num-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.num-slot-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand-navy);
+}
+
+.num-slot-status {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+
+.num-slot-status.is-filled {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--status-success);
+}
+
+.num-slot-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.num-multi-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.num-multi-progress {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.num-multi-progress.is-complete {
+  color: var(--status-success);
+}
+
+.num-multi-progress.is-partial {
+  color: var(--status-warn, #d97706);
+}
+
+.review-num-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-num-slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.review-num-slot-row.is-correct {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(240, 253, 244, 0.7);
+}
+
+.review-num-slot-row.is-wrong {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(254, 242, 242, 0.7);
+}
+
+.review-num-slot-badge {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.review-num-slot-row.is-correct .review-num-slot-badge {
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--status-success);
+}
+
+.review-num-slot-row.is-wrong .review-num-slot-badge {
+  background: rgba(220, 38, 38, 0.14);
+  color: var(--status-danger);
+}
+
+.addq-num-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.addq-num-slot-row {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.addq-num-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.addq-num-slot-fields {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(240px, 2fr);
+  gap: 10px;
+}
+
+.addq-num-slot-preview {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--status-success);
+  font-weight: 600;
+}
+
+.addq-num-slot-preview.is-error {
+  color: var(--status-danger);
+}
+
+.adm-q-num-multi-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.adm-q-num-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle, #f1f5f9);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .addq-num-slot-fields {
+    grid-template-columns: 1fr;
+  }
+  .num-slot-card {
+    padding: 12px 10px;
+  }
+}
+
 
 
 

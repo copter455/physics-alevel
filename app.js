@@ -810,7 +810,7 @@
     if (bestAnswers) {
       let cnt = 0;
       Object.keys(bestAnswers).forEach(function (k) {
-        if (String(bestAnswers[k] || "").trim() !== "") cnt++;
+        if (hasAnyQuestionAnswer(bestAnswers[k])) cnt++;
       });
       answeredCount = cnt;
     }
@@ -871,8 +871,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV38 = String(state.apiVersion || "").startsWith("3.8");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV38);
+      const hasV39 = String(state.apiVersion || "").startsWith("3.9");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV39);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -960,7 +960,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.8-youtube แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.9-multinum แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -2436,21 +2436,41 @@
 
     const pts = Number(q.points || (q.questionType === "NUM" ? 5 : 3));
     const choiceCnt = (q.choices && q.choices.length) || 5;
+    const numSlotCount = Math.max(1, Number(q.numSlotCount || 1));
     document.getElementById("q-part-label").textContent =
       q.questionType === "MC"
         ? "ปรนัย " + choiceCnt + " ตัวเลือก (" + pts + " คะแนน)"
+        : numSlotCount > 1
+        ? "อัตนัยเติมคำตอบตัวเลข " + numSlotCount + " ช่อง (" + pts + " คะแนน)"
         : "อัตนัยเติมคำตอบตัวเลข (" + pts + " คะแนน)";
 
     const numHelp = document.getElementById("q-num-help");
     if (numHelp) {
       const numSpec = getCurrentExamNumericSpec();
-      numHelp.innerHTML = numSpec.isReview
-        ? "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
+      if (numSlotCount > 1) {
+        numHelp.innerHTML =
+          "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (" +
+          numSlotCount +
+          " ช่อง • ข้อละ " +
           pts +
-          " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 8 หลัก และทศนิยมสูงสุด 3 ตำแหน่ง (<code>_ _ _ _ _ _ _ _ . _ _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้"
-        : "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
-          pts +
-          " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้";
+          " คะแนน):</strong> กรอกตัวเลขครบทั้ง " +
+          numSlotCount +
+          " ช่อง (แต่ละช่องจำนวนเต็มสูงสุด " +
+          numSpec.intDigits +
+          " หลัก และทศนิยม " +
+          numSpec.decDigits +
+          " ตำแหน่ง <code>" +
+          numSpec.patternLabel +
+          "</code>) ต้องตอบถูกครบทุกช่องจึงจะได้คะแนนข้อนี้";
+      } else {
+        numHelp.innerHTML = numSpec.isReview
+          ? "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
+            pts +
+            " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 8 หลัก และทศนิยมสูงสุด 3 ตำแหน่ง (<code>_ _ _ _ _ _ _ _ . _ _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้"
+          : "<strong>คำชี้แจงการกรอกคำตอบอัตนัย (ข้อละ " +
+            pts +
+            " คะแนน):</strong> กรอกตัวเลขจำนวนเต็มสูงสุด 4 หลัก และทศนิยม 2 ตำแหน่ง (<code>_ _ _ _ . _ _</code>) สามารถพิมพ์ตัวเลขปกติในช่องด่วน หรือพิมพ์ทีละหลักก็ได้";
+      }
     }
 
     // Flag button
@@ -2560,18 +2580,19 @@
   }
 
   /* ==========================================================================
-     6. Numeric Input Widget (_ _ _ _ . _ _ & Review _ _ _ _ _ _ _ _ . _ _ _)
+     6. Numeric Input Widget (_ _ _ _ . _ _ & Retake/Review 8.3 + Multi-Answer)
      ========================================================================== */
 
   function isReviewNumericCategory(category) {
     const cat = String(category || "").trim().toUpperCase();
-    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL";
+    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL" || cat === "RETAKE";
   }
 
   function getNumericFormatSpec(category) {
     if (isReviewNumericCategory(category)) {
       return {
         isReview: true,
+        allowMulti: true,
         modeKey: "review11",
         intDigits: 8,
         decDigits: 3,
@@ -2584,6 +2605,7 @@
     }
     return {
       isReview: false,
+      allowMulti: false,
       modeKey: "standard6",
       intDigits: 4,
       decDigits: 2,
@@ -2612,6 +2634,186 @@
 
   function normalizeNumberTo6Digits(rawVal) {
     return normalizeNumericAnswer(rawVal, getNumericFormatSpec("ALEVEL"));
+  }
+
+  function formatHumanNumeric(val) {
+    const cleaned = String(val || "").replace(/^'/, "").replace(/,/g, "").trim();
+    if (!cleaned) return "";
+    const num = Number(cleaned);
+    if (isNaN(num)) return cleaned;
+    return String(num);
+  }
+
+  function parseClientNumericAnswerKey(raw, spec, strict) {
+    const MAX_SLOTS = 6;
+    const MAX_ALTS = 8;
+    const activeSpec = spec || getNumericFormatSpec("ALEVEL");
+    const cleaned = String(raw || "").replace(/^'/, "").trim();
+    const errRange = activeSpec.isReview
+      ? "คำตอบเติมคำต้องเป็นตัวเลขตั้งแต่ 0 ถึง 99,999,999.999 (สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง)"
+      : "คำตอบเติมคำต้องเป็นตัวเลขตั้งแต่ 0 ถึง 9999.99";
+
+    if (!cleaned) {
+      return strict
+        ? { ok: false, slots: [], canonical: "", error: errRange }
+        : { ok: true, slots: [], canonical: "" };
+    }
+
+    if (!activeSpec.allowMulti) {
+      const hasMultiSyntax = cleaned.indexOf(";") !== -1 || /\||\s+(?:หรือ|or)\s+/i.test(cleaned);
+      if (hasMultiSyntax) {
+        if (strict) {
+          return {
+            ok: false,
+            slots: [],
+            canonical: "",
+            error: "ข้อสอบหมวดนี้รองรับคำตอบอัตนัย 1 ช่อง 1 คำตอบ (0 ถึง 9999.99) เท่านั้น",
+          };
+        }
+        const firstPart = cleaned.split(";")[0].split(/\||\s+(?:หรือ|or)\s+/i)[0].replace(/,/g, "").trim();
+        const firstNum = Number(firstPart);
+        if (!firstPart || isNaN(firstNum) || firstNum < 0 || firstNum > activeSpec.maxValue) {
+          return { ok: true, slots: [], canonical: "" };
+        }
+        const fSingle = normalizeNumericAnswer(firstPart, activeSpec);
+        return { ok: true, slots: [[fSingle]], canonical: fSingle };
+      }
+      const tok = cleaned.replace(/,/g, "").trim();
+      const num = Number(tok);
+      if (!tok || isNaN(num) || num < 0 || num > activeSpec.maxValue) {
+        return strict
+          ? { ok: false, slots: [], canonical: "", error: errRange }
+          : { ok: true, slots: [], canonical: "" };
+      }
+      const fmt = normalizeNumericAnswer(tok, activeSpec);
+      return { ok: true, slots: [[fmt]], canonical: fmt };
+    }
+
+    const rawSlots = cleaned.split(";");
+    if (strict && rawSlots.length > MAX_SLOTS) {
+      return {
+        ok: false,
+        slots: [],
+        canonical: "",
+        error: "คำตอบอัตนัย 1 ข้อรองรับได้สูงสุด " + MAX_SLOTS + " ช่องคำตอบ",
+      };
+    }
+
+    const slots = [];
+    for (let s = 0; s < rawSlots.length; s++) {
+      const slotRaw = String(rawSlots[s] || "").trim();
+      if (!slotRaw) {
+        if (strict) {
+          return {
+            ok: false,
+            slots: [],
+            canonical: "",
+            error: "กรุณากรอกคำตอบในช่องที่ " + (s + 1) + " ให้ครบถ้วน (หรือลบเครื่องหมาย ; ส่วนเกิน)",
+          };
+        }
+        continue;
+      }
+
+      const rawAlts = slotRaw.split(/\||\s+(?:หรือ|or)\s+/i);
+      if (strict && rawAlts.length > MAX_ALTS) {
+        return {
+          ok: false,
+          slots: [],
+          canonical: "",
+          error: "ช่องคำตอบที่ " + (s + 1) + " รองรับคำตอบที่เป็นไปได้สูงสุด " + MAX_ALTS + " ค่า",
+        };
+      }
+
+      const slotVals = [];
+      const seen = {};
+      for (let a = 0; a < rawAlts.length; a++) {
+        const tok = String(rawAlts[a] || "").replace(/,/g, "").trim();
+        if (!tok) {
+          if (strict) {
+            return {
+              ok: false,
+              slots: [],
+              canonical: "",
+              error: "พบคำตอบว่างคั่นด้วยเครื่องหมาย | ในช่องคำตอบที่ " + (s + 1),
+            };
+          }
+          continue;
+        }
+        const num = Number(tok);
+        if (isNaN(num) || num < 0 || num > activeSpec.maxValue) {
+          if (strict) {
+            return { ok: false, slots: [], canonical: "", error: errRange };
+          }
+          continue;
+        }
+        const fmt = normalizeNumericAnswer(tok, activeSpec);
+        if (!seen[fmt]) {
+          seen[fmt] = true;
+          slotVals.push(fmt);
+        }
+        if (slotVals.length >= MAX_ALTS) break;
+      }
+
+      if (!slotVals.length) {
+        if (strict) {
+          return { ok: false, slots: [], canonical: "", error: errRange };
+        }
+        continue;
+      }
+      slots.push(slotVals);
+      if (slots.length >= MAX_SLOTS) break;
+    }
+
+    if (!slots.length) {
+      return strict
+        ? { ok: false, slots: [], canonical: "", error: errRange }
+        : { ok: true, slots: [], canonical: "" };
+    }
+
+    const canonical = slots
+      .map(function (alts) {
+        return alts.join("|");
+      })
+      .join(";");
+    return { ok: true, slots: slots, canonical: canonical };
+  }
+
+  function formatReadableNumericKey(raw, spec) {
+    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const parsed = parseClientNumericAnswerKey(raw, { ...activeSpec, allowMulti: true }, false);
+    return parsed.slots
+      .map(function (alts) {
+        return alts.map(formatHumanNumeric).join(" | ");
+      })
+      .join("; ");
+  }
+
+  function formatDisplayAlternatives(alts) {
+    return (Array.isArray(alts) ? alts : [])
+      .map(formatHumanNumeric)
+      .filter(Boolean)
+      .join(" หรือ ");
+  }
+
+  function hasAnyQuestionAnswer(rawAns) {
+    return String(rawAns || "").replace(/;/g, "").trim() !== "";
+  }
+
+  function isQuestionFullyAnswered(q, rawAns) {
+    if (!q) return false;
+    if (q.questionType === "NUM") {
+      const slotCount = Math.max(1, Number(q.numSlotCount || 1));
+      if (slotCount <= 1) return hasAnyQuestionAnswer(rawAns);
+      const raw = String(rawAns || "");
+      if (!raw) return false;
+      const parts = raw.split(";");
+      if (parts.length < slotCount) return false;
+      for (let i = 0; i < slotCount; i++) {
+        if (!String(parts[i] || "").trim()) return false;
+      }
+      return true;
+    }
+    return String(rawAns || "").trim() !== "";
   }
 
   function ensureDigitGridForSpec(spec) {
@@ -2667,15 +2869,353 @@
     grid.dataset.mode = activeSpec.modeKey;
   }
 
+  function getMultiNumSlotValues(q, spec) {
+    const activeSpec = spec || getCurrentExamNumericSpec();
+    const slotCount = Math.max(1, Number((q && q.numSlotCount) || 1));
+    const raw = String((q && state.exam.answers[q.questionId]) || "");
+    const parts = raw === "" ? [] : raw.split(";");
+    const vals = [];
+    for (let i = 0; i < slotCount; i++) {
+      const p = String(parts[i] || "").trim();
+      vals.push(p && /^\d+(?:\.\d+)?$/.test(p) ? normalizeNumericAnswer(p, activeSpec) : "");
+    }
+    return vals;
+  }
+
+  function writeMultiNumSlotValues(q, values) {
+    if (!q) return;
+    const anyFilled = values.some(function (v) {
+      return Boolean(v);
+    });
+    if (anyFilled) {
+      state.exam.answers[q.questionId] = values.join(";");
+    } else {
+      delete state.exam.answers[q.questionId];
+    }
+  }
+
+  function updateMultiNumProgressUI(q, values) {
+    const wrap = document.getElementById("q-num-multi-wrap");
+    if (!wrap || !q) return;
+    const slotCount = Math.max(1, Number(q.numSlotCount || 1));
+    let filledCount = 0;
+    for (let i = 0; i < slotCount; i++) {
+      const val = values[i] || "";
+      if (val) filledCount++;
+      const card = wrap.querySelector('.num-slot-card[data-slot-idx="' + i + '"]');
+      const statusEl = card ? card.querySelector(".num-slot-status") : null;
+      if (statusEl) {
+        statusEl.classList.toggle("is-filled", Boolean(val));
+        statusEl.textContent = val ? "✓ " + val : "ยังไม่ได้ตอบ";
+      }
+    }
+    const progEl = wrap.querySelector(".num-multi-progress");
+    if (progEl) {
+      progEl.classList.toggle("is-complete", filledCount === slotCount);
+      progEl.classList.toggle("is-partial", filledCount > 0 && filledCount < slotCount);
+      progEl.textContent =
+        filledCount === slotCount
+          ? "✓ กรอกครบทั้ง " + slotCount + " ช่องแล้ว"
+          : "กรอกแล้ว " + filledCount + " / " + slotCount + " ช่อง";
+    }
+  }
+
+  function renderMultiNumAnswerBoxes(q, spec) {
+    const wrap = document.getElementById("q-num-multi-wrap");
+    if (!wrap || !q) return;
+    const activeSpec = spec || getCurrentExamNumericSpec();
+    const slotCount = Math.max(2, Number(q.numSlotCount || 2));
+    const labels = Array.isArray(q.numSlotLabels) ? q.numSlotLabels : [];
+    const savedVals = getMultiNumSlotValues(q, activeSpec);
+    writeMultiNumSlotValues(q, savedVals);
+
+    wrap.innerHTML = "";
+    const listEl = document.createElement("div");
+    listEl.className = "num-multi-slots-list";
+
+    const intLabels = activeSpec.isReview
+      ? ["หลักสิบล้าน", "หลักล้าน", "หลักแสน", "หลักหมื่น", "หลักพัน", "หลักร้อย", "หลักสิบ", "หลักหน่วย"]
+      : ["หลักพัน", "หลักร้อย", "หลักสิบ", "หลักหน่วย"];
+
+    for (let si = 0; si < slotCount; si++) {
+      const val = savedVals[si] || "";
+      const card = document.createElement("div");
+      card.className = "num-slot-card";
+      card.setAttribute("data-slot-idx", String(si));
+
+      const head = document.createElement("div");
+      head.className = "num-slot-head";
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "num-slot-title";
+      const baseSpan = document.createElement("span");
+      baseSpan.textContent = "ช่องคำตอบที่ " + (si + 1);
+      titleEl.appendChild(baseSpan);
+      const lbl = String(labels[si] || "").trim();
+      if (lbl) {
+        titleEl.appendChild(document.createTextNode(" : "));
+        const lblSpan = document.createElement("span");
+        setMathText(lblSpan, lbl);
+        titleEl.appendChild(lblSpan);
+      }
+
+      const statusEl = document.createElement("span");
+      statusEl.className = "num-slot-status" + (val ? " is-filled" : "");
+      statusEl.textContent = val ? "✓ " + val : "ยังไม่ได้ตอบ";
+
+      head.appendChild(titleEl);
+      head.appendChild(statusEl);
+      card.appendChild(head);
+
+      const quickRow = document.createElement("div");
+      quickRow.className = "num-slot-quick-row";
+
+      const quickInp = document.createElement("input");
+      quickInp.type = "text";
+      quickInp.inputMode = "decimal";
+      quickInp.className = "form-input num-slot-quick-input";
+      quickInp.setAttribute("data-slot-idx", String(si));
+      quickInp.placeholder = activeSpec.isReview
+        ? "พิมพ์ตัวเลขช่องที่ " + (si + 1) + " เช่น 25.125"
+        : "พิมพ์ตัวเลขช่องที่ " + (si + 1) + " เช่น 25.5";
+      quickInp.setAttribute("aria-label", "พิมพ์คำตอบช่องที่ " + (si + 1));
+      quickInp.value = val ? formatHumanNumeric(val) : "";
+
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "btn btn-secondary btn-sm btn-clear-num-slot";
+      clearBtn.setAttribute("data-slot-idx", String(si));
+      clearBtn.textContent = "ล้างช่องนี้";
+
+      quickRow.appendChild(quickInp);
+      quickRow.appendChild(clearBtn);
+      card.appendChild(quickRow);
+
+      const gridRow = document.createElement("div");
+      gridRow.className = "digit-grid-row" + (activeSpec.isReview ? " is-extended" : "");
+      gridRow.setAttribute("role", "group");
+      gridRow.setAttribute("aria-label", "ช่องตัวเลขช่องที่ " + (si + 1));
+
+      const digitsOnly = val ? val.replace(".", "") : "";
+      for (let i = 0; i < activeSpec.intDigits; i++) {
+        const dInp = document.createElement("input");
+        dInp.type = "text";
+        dInp.inputMode = "numeric";
+        dInp.maxLength = 1;
+        dInp.className = "digit-cell num-slot-digit-cell";
+        dInp.setAttribute("data-slot-idx", String(si));
+        dInp.setAttribute("data-digit-idx", String(i));
+        dInp.setAttribute("aria-label", "ช่องที่ " + (si + 1) + " " + (intLabels[i] || "หลักที่ " + (i + 1)));
+        dInp.value = digitsOnly ? digitsOnly[i] || "" : "";
+        gridRow.appendChild(dInp);
+      }
+
+      const dotSpan = document.createElement("span");
+      dotSpan.className = "digit-dot";
+      dotSpan.setAttribute("aria-hidden", "true");
+      dotSpan.textContent = ".";
+      gridRow.appendChild(dotSpan);
+
+      for (let d = 0; d < activeSpec.decDigits; d++) {
+        const idx = activeSpec.intDigits + d;
+        const dInp = document.createElement("input");
+        dInp.type = "text";
+        dInp.inputMode = "numeric";
+        dInp.maxLength = 1;
+        dInp.className = "digit-cell num-slot-digit-cell";
+        dInp.setAttribute("data-slot-idx", String(si));
+        dInp.setAttribute("data-digit-idx", String(idx));
+        dInp.setAttribute("aria-label", "ช่องที่ " + (si + 1) + " ทศนิยมตำแหน่งที่ " + (d + 1));
+        dInp.value = digitsOnly ? digitsOnly[idx] || "" : "";
+        gridRow.appendChild(dInp);
+      }
+
+      card.appendChild(gridRow);
+      listEl.appendChild(card);
+    }
+
+    const footer = document.createElement("div");
+    footer.className = "num-multi-footer";
+    const progSpan = document.createElement("span");
+    progSpan.className = "num-multi-progress";
+    const clearAllBtn = document.createElement("button");
+    clearAllBtn.type = "button";
+    clearAllBtn.className = "btn btn-ghost btn-sm btn-clear-all-num-slots";
+    clearAllBtn.textContent = "ล้างคำตอบทุกช่อง";
+
+    footer.appendChild(progSpan);
+    footer.appendChild(clearAllBtn);
+
+    wrap.appendChild(listEl);
+    wrap.appendChild(footer);
+    updateMultiNumProgressUI(q, savedVals);
+  }
+
+  function syncMultiNumSlotFromDigits(slotIdx) {
+    const q = state.exam.questions[state.exam.currentIndex];
+    if (!q || q.questionType !== "NUM") return;
+    const spec = getCurrentExamNumericSpec();
+    const wrap = document.getElementById("q-num-multi-wrap");
+    const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
+    if (!card) return;
+
+    const vals = [];
+    let anyFilled = false;
+    for (let i = 0; i < spec.totalDigits; i++) {
+      const cell = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + i + '"]');
+      const ch = cell ? cell.value.replace(/\D/g, "").slice(0, 1) : "";
+      if (cell) cell.value = ch;
+      if (ch !== "") anyFilled = true;
+      vals.push(ch);
+    }
+
+    const slotVals = getMultiNumSlotValues(q, spec);
+    const quickInp = card.querySelector(".num-slot-quick-input");
+    if (!anyFilled) {
+      slotVals[slotIdx] = "";
+      if (quickInp) quickInp.value = "";
+    } else {
+      const padded = vals.map(function (v) {
+        return v === "" ? "0" : v;
+      });
+      const formatted =
+        padded.slice(0, spec.intDigits).join("") +
+        "." +
+        padded.slice(spec.intDigits, spec.totalDigits).join("");
+      slotVals[slotIdx] = formatted;
+      if (quickInp) quickInp.value = formatHumanNumeric(formatted);
+    }
+
+    writeMultiNumSlotValues(q, slotVals);
+    updateMultiNumProgressUI(q, slotVals);
+    renderExamPalettes();
+    updateProgressCounter();
+    persistLocalExamProgress();
+  }
+
+  function syncMultiNumSlotFromInput(slotIdx, fillCellsImmediately) {
+    const q = state.exam.questions[state.exam.currentIndex];
+    if (!q || q.questionType !== "NUM") return;
+    const spec = getCurrentExamNumericSpec();
+    const wrap = document.getElementById("q-num-multi-wrap");
+    const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
+    const quickInp = card ? card.querySelector(".num-slot-quick-input") : null;
+    if (!card || !quickInp) return;
+
+    const raw = quickInp.value.replace(/[^0-9.]/g, "");
+    const slotVals = getMultiNumSlotValues(q, spec);
+    if (raw.trim() === "") {
+      slotVals[slotIdx] = "";
+      for (let i = 0; i < spec.totalDigits; i++) {
+        const cell = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + i + '"]');
+        if (cell) cell.value = "";
+      }
+      if (fillCellsImmediately) quickInp.value = "";
+    } else {
+      const formatted = normalizeNumericAnswer(raw, spec);
+      if (formatted) {
+        slotVals[slotIdx] = formatted;
+        const digitsOnly = formatted.replace(".", "");
+        for (let i = 0; i < spec.totalDigits; i++) {
+          const cell = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + i + '"]');
+          if (cell) cell.value = digitsOnly[i] || "";
+        }
+        if (fillCellsImmediately) {
+          quickInp.value = formatHumanNumeric(formatted);
+        }
+      }
+    }
+
+    writeMultiNumSlotValues(q, slotVals);
+    updateMultiNumProgressUI(q, slotVals);
+    renderExamPalettes();
+    updateProgressCounter();
+    persistLocalExamProgress();
+  }
+
+  function clearMultiNumSlot(slotIdx) {
+    const q = state.exam.questions[state.exam.currentIndex];
+    if (!q || q.questionType !== "NUM") return;
+    const spec = getCurrentExamNumericSpec();
+    const wrap = document.getElementById("q-num-multi-wrap");
+    const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
+    if (!card) return;
+    const quickInp = card.querySelector(".num-slot-quick-input");
+    if (quickInp) quickInp.value = "";
+    card.querySelectorAll(".num-slot-digit-cell").forEach(function (c) {
+      c.value = "";
+    });
+    const slotVals = getMultiNumSlotValues(q, spec);
+    slotVals[slotIdx] = "";
+    writeMultiNumSlotValues(q, slotVals);
+    updateMultiNumProgressUI(q, slotVals);
+    renderExamPalettes();
+    updateProgressCounter();
+    persistLocalExamProgress();
+  }
+
+  function clearAllMultiNumSlots() {
+    const q = state.exam.questions[state.exam.currentIndex];
+    if (!q || q.questionType !== "NUM") return;
+    const spec = getCurrentExamNumericSpec();
+    const wrap = document.getElementById("q-num-multi-wrap");
+    if (wrap) {
+      wrap.querySelectorAll(".num-slot-quick-input").forEach(function (inp) {
+        inp.value = "";
+      });
+      wrap.querySelectorAll(".num-slot-digit-cell").forEach(function (c) {
+        c.value = "";
+      });
+    }
+    const slotCount = Math.max(1, Number(q.numSlotCount || 1));
+    const emptyVals = [];
+    for (let i = 0; i < slotCount; i++) emptyVals.push("");
+    writeMultiNumSlotValues(q, emptyVals);
+    updateMultiNumProgressUI(q, emptyVals);
+    renderExamPalettes();
+    updateProgressCounter();
+    persistLocalExamProgress();
+  }
+
   function renderNumAnswerBox(q) {
     const spec = getCurrentExamNumericSpec();
+    const slotCount = Math.max(1, Number((q && q.numSlotCount) || 1));
+    const labels = Array.isArray(q && q.numSlotLabels) ? q.numSlotLabels : [];
+    const singleWrap = document.getElementById("q-num-single-wrap");
+    const multiWrap = document.getElementById("q-num-multi-wrap");
+
+    if (slotCount > 1 && multiWrap) {
+      if (singleWrap) singleWrap.classList.add("hidden");
+      multiWrap.classList.remove("hidden");
+      renderMultiNumAnswerBoxes(q, spec);
+      return;
+    }
+
+    if (singleWrap) singleWrap.classList.remove("hidden");
+    if (multiWrap) {
+      multiWrap.classList.add("hidden");
+      multiWrap.innerHTML = "";
+    }
+
+    const singleLabelEl = document.getElementById("q-num-single-label");
+    if (singleLabelEl) {
+      const lbl = String(labels[0] || "").trim();
+      if (lbl) {
+        setMathText(singleLabelEl, lbl);
+        singleLabelEl.classList.remove("hidden");
+      } else {
+        singleLabelEl.textContent = "";
+        singleLabelEl.classList.add("hidden");
+      }
+    }
+
     ensureDigitGridForSpec(spec);
-    const saved = state.exam.answers[q.questionId] || "";
+    const rawSaved = String(state.exam.answers[q.questionId] || "").split(";")[0].trim();
     const quickInput = document.getElementById("input-num-quick");
     const codePreview = document.getElementById("num-formatted-code");
     const normalizedSaved =
-      saved && /^\d+(?:\.\d+)?$/.test(String(saved).trim())
-        ? normalizeNumericAnswer(saved, spec)
+      rawSaved && /^\d+(?:\.\d+)?$/.test(rawSaved)
+        ? normalizeNumericAnswer(rawSaved, spec)
         : "";
 
     if (normalizedSaved) {
@@ -2685,7 +3225,7 @@
         const cell = document.getElementById("digit-" + i);
         if (cell) cell.value = digitsOnly[i] || "";
       }
-      quickInput.value = String(Number(normalizedSaved));
+      quickInput.value = formatHumanNumeric(normalizedSaved);
       codePreview.textContent = normalizedSaved;
     } else {
       for (let i = 0; i < spec.totalDigits; i++) {
@@ -2731,7 +3271,7 @@
         padded.slice(spec.intDigits, spec.totalDigits).join("");
       state.exam.answers[q.questionId] = formatted;
       codePreview.textContent = formatted;
-      quickInput.value = String(Number(formatted));
+      quickInput.value = formatHumanNumeric(formatted);
     }
 
     renderExamPalettes();
@@ -2768,7 +3308,7 @@
           if (cell) cell.value = digitsOnly[i] || "";
         }
         if (fillCellsImmediately) {
-          quickInput.value = String(Number(formatted));
+          quickInput.value = formatHumanNumeric(formatted);
         }
       }
     }
@@ -2783,7 +3323,7 @@
     const visited = state.exam.visited || {};
     let highestAnsweredIdx = -1;
     qs.forEach(function (q, idx) {
-      if (state.exam.answers[q.questionId]) {
+      if (isQuestionFullyAnswered(q, state.exam.answers[q.questionId] || "")) {
         highestAnsweredIdx = idx;
       }
     });
@@ -2792,7 +3332,7 @@
     const skippedSeqs = [];
     const statuses = qs.map(function (q, idx) {
       const ans = state.exam.answers[q.questionId] || "";
-      const isAns = Boolean(ans);
+      const isAns = isQuestionFullyAnswered(q, ans);
       const isCur = idx === state.exam.currentIndex;
       const isFlag = Boolean(state.exam.flags[q.questionId]);
       if (isAns) answeredCount++;
@@ -3312,7 +3852,7 @@
         '">' +
         (item.isCorrect
           ? "✓ ตอบถูก (+" + item.scoreEarned + " คะแนน)"
-          : item.studentAnswer
+          : hasAnyQuestionAnswer(item.studentAnswer)
           ? "✗ ตอบผิด (0/" + (item.maxScore || 3) + ")"
           : "— ไม่ได้ตอบ (0/" + (item.maxScore || 3) + ")") +
         "</span>";
@@ -3384,17 +3924,119 @@
         });
         card.appendChild(choiceBox);
       } else {
-        const numSummary = document.createElement("div");
-        numSummary.style.cssText =
-          "display:flex; gap:18px; flex-wrap:wrap; padding:14px 16px; border-radius:10px; background:var(--bg-subtle); font-size:15px;";
-        numSummary.innerHTML =
-          "<div>คำตอบของคุณ: <strong style='font-family:var(--font-mono);'>" +
-          escapeHtml(item.studentAnswer || "ไม่ได้ตอบ") +
-          "</strong></div>" +
-          "<div>เฉลยที่ถูกต้อง: <strong style='font-family:var(--font-mono); color:var(--status-success);'>" +
-          escapeHtml(item.correctAnswer) +
-          "</strong></div>";
-        card.appendChild(numSummary);
+        const revCat = (state.review.summary && state.review.summary.category) || state.exam.category;
+        const revSpec = getNumericFormatSpec(revCat);
+        const parsedCorr = parseClientNumericAnswerKey(item.correctAnswer, { ...revSpec, allowMulti: true }, false);
+        const slotCount = Math.max(1, Number(item.numSlotCount || 0), parsedCorr.slots.length);
+        const slotLabels = Array.isArray(item.numSlotLabels) ? item.numSlotLabels : [];
+        const slotResults = Array.isArray(item.numSlotResults) ? item.numSlotResults : [];
+        const rawStuStr = String(item.studentAnswer || "");
+        const stuParts = rawStuStr === "" ? [] : rawStuStr.split(";");
+
+        if (slotCount <= 1) {
+          const numSummary = document.createElement("div");
+          numSummary.style.cssText =
+            "display:flex; flex-direction:column; gap:8px; padding:14px 16px; border-radius:10px; background:var(--bg-subtle); font-size:15px;";
+
+          const lbl = String(slotLabels[0] || "").trim();
+          if (lbl) {
+            const lblDiv = document.createElement("div");
+            lblDiv.style.cssText = "font-weight:700; color:var(--brand-navy); font-size:14px;";
+            setMathText(lblDiv, lbl);
+            numSummary.appendChild(lblDiv);
+          }
+
+          const rowLine = document.createElement("div");
+          rowLine.style.cssText = "display:flex; gap:18px; flex-wrap:wrap;";
+          const stuVal = String(stuParts[0] || "").trim();
+          const stuDisplay = stuVal ? formatHumanNumeric(stuVal) + " (" + stuVal + ")" : "ไม่ได้ตอบ";
+          const accepted = parsedCorr.slots[0] || [];
+          const corrLabel = accepted.length > 1 ? "เฉลยที่ยอมรับ" : "เฉลยที่ถูกต้อง";
+          const corrDisplay =
+            accepted.length > 1
+              ? formatDisplayAlternatives(accepted)
+              : accepted[0]
+              ? formatHumanNumeric(accepted[0]) + " (" + accepted[0] + ")"
+              : String(item.correctAnswer || "-");
+
+          rowLine.innerHTML =
+            "<div>คำตอบของคุณ: <strong style='font-family:var(--font-mono);'>" +
+            escapeHtml(stuDisplay) +
+            "</strong></div>" +
+            "<div>" +
+            corrLabel +
+            ": <strong style='font-family:var(--font-mono); color:var(--status-success);'>" +
+            escapeHtml(corrDisplay) +
+            "</strong></div>";
+          numSummary.appendChild(rowLine);
+          card.appendChild(numSummary);
+        } else {
+          const multiList = document.createElement("div");
+          multiList.className = "review-num-multi-list";
+          let anyRight = false;
+
+          for (let si = 0; si < slotCount; si++) {
+            const accepted = parsedCorr.slots[si] || [];
+            const stuVal = String(stuParts[si] || "").trim();
+            const isSlotOk =
+              slotResults[si] !== undefined
+                ? Boolean(slotResults[si])
+                : Boolean(stuVal && accepted.some(function (c) { return Number(c) === Number(stuVal); }));
+            if (isSlotOk) anyRight = true;
+
+            const row = document.createElement("div");
+            row.className = "review-num-slot-row " + (isSlotOk ? "is-correct" : "is-wrong");
+
+            const infoCol = document.createElement("div");
+            infoCol.style.cssText = "display:flex; flex-direction:column; gap:4px; flex:1; min-width:200px;";
+
+            const titleLine = document.createElement("div");
+            titleLine.style.cssText = "font-weight:700; color:var(--brand-navy);";
+            const chTitle = document.createElement("span");
+            chTitle.textContent = "ช่องคำตอบที่ " + (si + 1);
+            titleLine.appendChild(chTitle);
+            const lbl = String(slotLabels[si] || "").trim();
+            if (lbl) {
+              titleLine.appendChild(document.createTextNode(" : "));
+              const lblSpan = document.createElement("span");
+              setMathText(lblSpan, lbl);
+              titleLine.appendChild(lblSpan);
+            }
+            infoCol.appendChild(titleLine);
+
+            const ansLine = document.createElement("div");
+            ansLine.style.cssText = "display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px;";
+            const stuDisplay = stuVal ? formatHumanNumeric(stuVal) + " (" + stuVal + ")" : "ไม่ได้ตอบ";
+            const corrDisplay = accepted.length
+              ? formatDisplayAlternatives(accepted)
+              : "-";
+            ansLine.innerHTML =
+              "<span>คำตอบของคุณ: <strong style='font-family:var(--font-mono);'>" +
+              escapeHtml(stuDisplay) +
+              "</strong></span>" +
+              "<span>เฉลยที่ยอมรับ: <strong style='font-family:var(--font-mono); color:var(--status-success);'>" +
+              escapeHtml(corrDisplay) +
+              "</strong></span>";
+            infoCol.appendChild(ansLine);
+
+            const badge = document.createElement("span");
+            badge.className = "review-num-slot-badge";
+            badge.textContent = isSlotOk ? "✓ ถูก" : "✗ ผิด";
+
+            row.appendChild(infoCol);
+            row.appendChild(badge);
+            multiList.appendChild(row);
+          }
+
+          if (!item.isCorrect && anyRight) {
+            const noteEl = document.createElement("div");
+            noteEl.style.cssText = "font-size:12.5px; color:var(--status-danger); font-weight:600; padding:4px 2px;";
+            noteEl.textContent = "※ ตอบถูกบางช่องยังไม่นับคะแนน (ต้องตอบถูกครบทั้ง " + slotCount + " ช่องจึงจะได้คะแนนข้อนี้)";
+            multiList.appendChild(noteEl);
+          }
+
+          card.appendChild(multiList);
+        }
       }
 
       // กล่องแสดงคำอธิบายเสริม, ภาพวิธีทำเฉลยจาก Google Drive และคลิปอธิบาย YouTube
@@ -3645,11 +4287,11 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasV38 = String(res.apiVersion || "").startsWith("3.8");
+      const hasV39 = String(res.apiVersion || "").startsWith("3.9");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV38);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV39);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -3676,7 +4318,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.8-youtube (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.9-multinum (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -5248,7 +5890,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.8-youtube ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.9-multinum ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -5300,14 +5942,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.8-youtube ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.9-multinum ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.8-youtube แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.9-multinum แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -5456,8 +6098,15 @@
     const numSpec = getNumericFormatSpec(setObj && setObj.category);
     const numTypeOpt = document.getElementById("addq-type-num-opt");
     if (numTypeOpt) {
-      numTypeOpt.textContent = "อัตนัยเติมคำตอบตัวเลข (" + numSpec.patternLabel + ")";
+      numTypeOpt.textContent = numSpec.allowMulti
+        ? "อัตนัยเติมคำตอบตัวเลข (" + numSpec.patternLabel + " • หลายคำตอบ/หลายช่อง)"
+        : "อัตนัยเติมคำตอบตัวเลข (" + numSpec.patternLabel + ")";
     }
+    const singleSec = document.getElementById("addq-num-single-section");
+    const multiSec = document.getElementById("addq-num-multi-section");
+    if (singleSec) singleSec.classList.toggle("hidden", Boolean(numSpec.allowMulti));
+    if (multiSec) multiSec.classList.toggle("hidden", !numSpec.allowMulti);
+
     const ansNumLbl = document.getElementById("addq-answer-num-label");
     if (ansNumLbl) {
       ansNumLbl.textContent = numSpec.isReview
@@ -5471,6 +6120,204 @@
       ansNumInp.max = String(numSpec.maxValue);
       ansNumInp.placeholder = numSpec.isReview ? "เช่น 25.125 หรือ 12500000" : "เช่น 25.5 หรือ 120";
     }
+  }
+
+  function refreshAddQuestionNumSlotHeaders() {
+    const listEl = document.getElementById("addq-num-slots-list");
+    if (!listEl) return;
+    const rows = listEl.querySelectorAll(".addq-num-slot-row");
+    rows.forEach(function (row, idx) {
+      const titleEl = row.querySelector(".addq-num-slot-title");
+      if (titleEl) {
+        titleEl.textContent = "ช่องคำตอบที่ " + (idx + 1);
+      }
+      const rmBtn = row.querySelector(".addq-slot-remove-btn");
+      if (rmBtn) {
+        rmBtn.classList.toggle("hidden", rows.length <= 1);
+      }
+    });
+    const addBtn = document.getElementById("btn-add-num-slot");
+    if (addBtn) {
+      addBtn.disabled = rows.length >= 6;
+    }
+  }
+
+  function updateAddQuestionNumSlotPreview(row, spec) {
+    if (!row) return;
+    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const valsInp = row.querySelector(".addq-slot-vals-input");
+    const prevEl = row.querySelector(".addq-num-slot-preview");
+    if (!valsInp || !prevEl) return;
+    const raw = String(valsInp.value || "").trim();
+    if (!raw) {
+      prevEl.textContent = "";
+      prevEl.classList.add("hidden");
+      prevEl.classList.remove("is-error");
+      return;
+    }
+    prevEl.classList.remove("hidden");
+    if (raw.indexOf(";") !== -1) {
+      prevEl.classList.add("is-error");
+      prevEl.textContent = "⚠️ หากต้องการเพิ่มหลายช่องคำตอบ ให้กดปุ่ม '+ เพิ่มช่องคำตอบย่อย' ด้านล่างแทนการใช้เครื่องหมาย ;";
+      return;
+    }
+    const parsed = parseClientNumericAnswerKey(raw, { ...activeSpec, allowMulti: true }, true);
+    if (!parsed.ok) {
+      prevEl.classList.add("is-error");
+      prevEl.textContent = "⚠️ " + (parsed.error || "รูปแบบตัวเลขไม่ถูกต้อง");
+      return;
+    }
+    prevEl.classList.remove("is-error");
+    const alts = parsed.slots[0] || [];
+    prevEl.textContent =
+      "✓ ยอมรับ: " +
+      formatDisplayAlternatives(alts) +
+      (alts.length === 1 ? " (รหัส " + alts[0] + ")" : " (" + alts.length + " ค่า)");
+  }
+
+  function createAddQuestionNumSlotRow(labelVal, valsStr, spec) {
+    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const row = document.createElement("div");
+    row.className = "addq-num-slot-row";
+
+    const head = document.createElement("div");
+    head.className = "addq-num-slot-head";
+    const titleEl = document.createElement("strong");
+    titleEl.className = "addq-num-slot-title";
+    titleEl.style.cssText = "font-size:13.5px; color:var(--brand-navy);";
+    titleEl.textContent = "ช่องคำตอบที่ 1";
+
+    const rmBtn = document.createElement("button");
+    rmBtn.type = "button";
+    rmBtn.className = "btn btn-ghost btn-xs addq-slot-remove-btn";
+    rmBtn.style.color = "var(--status-danger)";
+    rmBtn.textContent = "ลบช่องนี้";
+    rmBtn.addEventListener("click", function () {
+      const listEl = document.getElementById("addq-num-slots-list");
+      if (listEl && listEl.children.length > 1) {
+        row.remove();
+        refreshAddQuestionNumSlotHeaders();
+      }
+    });
+    head.appendChild(titleEl);
+    head.appendChild(rmBtn);
+    row.appendChild(head);
+
+    const fields = document.createElement("div");
+    fields.className = "addq-num-slot-fields";
+
+    const lblGrp = document.createElement("div");
+    const lblTitle = document.createElement("label");
+    lblTitle.className = "form-label";
+    lblTitle.style.fontSize = "12.5px";
+    lblTitle.textContent = "ป้ายชื่อค่า (ไม่บังคับ รองรับ $...$)";
+    const lblInp = document.createElement("input");
+    lblInp.type = "text";
+    lblInp.className = "form-input addq-slot-label-input";
+    lblInp.placeholder = "เช่น ก) ความเร็ว (m/s)";
+    lblInp.value = String(labelVal || "");
+    lblGrp.appendChild(lblTitle);
+    lblGrp.appendChild(lblInp);
+
+    const valGrp = document.createElement("div");
+    const valTitle = document.createElement("label");
+    valTitle.className = "form-label";
+    valTitle.style.fontSize = "12.5px";
+    valTitle.textContent = "คำตอบที่ยอมรับ (คั่นหลายค่าด้วย | ) *";
+    const valInp = document.createElement("input");
+    valInp.type = "text";
+    valInp.className = "form-input addq-slot-vals-input";
+    valInp.style.fontFamily = "var(--font-mono)";
+    valInp.placeholder = "เช่น 9.8 หรือ 9.8 | 10";
+    valInp.value = String(valsStr || "");
+    valGrp.appendChild(valTitle);
+    valGrp.appendChild(valInp);
+
+    fields.appendChild(lblGrp);
+    fields.appendChild(valGrp);
+    row.appendChild(fields);
+
+    const prev = document.createElement("div");
+    prev.className = "addq-num-slot-preview hidden";
+    row.appendChild(prev);
+
+    valInp.addEventListener("input", function () {
+      const s = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
+      updateAddQuestionNumSlotPreview(row, getNumericFormatSpec(s && s.category));
+    });
+
+    if (valsStr) {
+      updateAddQuestionNumSlotPreview(row, activeSpec);
+    }
+    return row;
+  }
+
+  function populateAddQuestionNumBuilder(correctAnswer, answerLabels, spec) {
+    const listEl = document.getElementById("addq-num-slots-list");
+    if (!listEl) return;
+    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    listEl.innerHTML = "";
+    const parsed = parseClientNumericAnswerKey(correctAnswer, { ...activeSpec, allowMulti: true }, false);
+    const labels = Array.isArray(answerLabels) ? answerLabels : [];
+
+    if (!parsed.slots.length) {
+      listEl.appendChild(createAddQuestionNumSlotRow(labels[0] || "", "", activeSpec));
+    } else {
+      parsed.slots.forEach(function (alts, idx) {
+        const readable = alts.map(formatHumanNumeric).join(" | ");
+        listEl.appendChild(createAddQuestionNumSlotRow(labels[idx] || "", readable, activeSpec));
+      });
+    }
+    refreshAddQuestionNumSlotHeaders();
+  }
+
+  function collectAddQuestionNumBuilder(spec) {
+    const listEl = document.getElementById("addq-num-slots-list");
+    if (!listEl) return { ok: false, error: "ไม่พบช่องคำตอบอัตนัย" };
+    const rows = listEl.querySelectorAll(".addq-num-slot-row");
+    if (!rows.length || rows.length > 6) {
+      return { ok: false, error: "คำตอบอัตนัยต้องมีตั้งแต่ 1 ถึง 6 ช่องคำตอบ" };
+    }
+    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const slotCanonicals = [];
+    const labels = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const lblInp = row.querySelector(".addq-slot-label-input");
+      const valInp = row.querySelector(".addq-slot-vals-input");
+      const rawVals = valInp ? String(valInp.value || "").trim() : "";
+      if (!rawVals) {
+        return {
+          ok: false,
+          error: "กรุณากรอกคำตอบในช่องคำตอบที่ " + (i + 1),
+          focusEl: valInp,
+        };
+      }
+      if (rawVals.indexOf(";") !== -1) {
+        return {
+          ok: false,
+          error: "หากต้องการเพิ่มหลายช่องคำตอบ กรุณากดปุ่ม '+ เพิ่มช่องคำตอบย่อย' ด้านล่างแทนการใช้เครื่องหมาย ;",
+          focusEl: valInp,
+        };
+      }
+      const parsed = parseClientNumericAnswerKey(rawVals, { ...activeSpec, allowMulti: true }, true);
+      if (!parsed.ok || !parsed.slots.length) {
+        return {
+          ok: false,
+          error: "ช่องคำตอบที่ " + (i + 1) + ": " + (parsed.error || "รูปแบบตัวเลขไม่ถูกต้อง"),
+          focusEl: valInp,
+        };
+      }
+      slotCanonicals.push(parsed.slots[0].join("|"));
+      labels.push(lblInp ? String(lblInp.value || "").trim() : "");
+    }
+
+    return {
+      ok: true,
+      canonical: slotCanonicals.join(";"),
+      labels: labels,
+    };
   }
 
   function openAddQuestionModal(setId) {
@@ -5503,6 +6350,7 @@
       chSel.value = hasOpt ? candidateVal : "1";
     }
     configureAddQuestionNumericFields(s);
+    populateAddQuestionNumBuilder("", [], getNumericFormatSpec(s && s.category));
     updateAddQuestionTypeVisibility();
     document.getElementById("addq-preview").textContent = "พิมพ์โจทย์ด้านบนเพื่อดูตัวอย่างการแสดงผล...";
     updateAddQuestionYoutubePreview("");
@@ -5566,11 +6414,19 @@
       document.getElementById("addq-choice-img-" + (i + 1)).value = choiceImgs[i] || "";
     }
 
+    const editNumSpec = getNumericFormatSpec(s && s.category);
     if (qObj.questionType === "NUM") {
-      const rawAns = String(qObj.correctAnswer || "").trim();
-      const numVal = rawAns !== "" && !isNaN(Number(rawAns)) ? String(Number(rawAns)) : rawAns;
-      document.getElementById("addq-answer-num").value = numVal;
+      if (editNumSpec.allowMulti) {
+        populateAddQuestionNumBuilder(qObj.correctAnswer || "", qObj.answerLabels || [], editNumSpec);
+      } else {
+        const rawAns = String(qObj.correctAnswer || "").trim();
+        const numVal = rawAns !== "" && !isNaN(Number(rawAns)) ? String(Number(rawAns)) : rawAns;
+        document.getElementById("addq-answer-num").value = numVal;
+      }
     } else {
+      if (editNumSpec.allowMulti) {
+        populateAddQuestionNumBuilder("", [], editNumSpec);
+      }
       const mcSel = document.getElementById("addq-answer-mc");
       const ansKey = String(qObj.correctAnswer || "1").trim();
       mcSel.value = ["1", "2", "3", "4", "5"].indexOf(ansKey) !== -1 ? ansKey : "1";
@@ -5638,25 +6494,32 @@
       }
     }
 
-    const correctAnswer =
+    let correctAnswer =
       qType === "MC"
         ? document.getElementById("addq-answer-mc").value
         : document.getElementById("addq-answer-num").value.trim();
+    let answerLabelsPayload = [];
 
     const addSetObj = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
     if (qType === "NUM") {
       const numSpec = getNumericFormatSpec(addSetObj && addSetObj.category);
-      const cleanedAns = String(correctAnswer || "").replace(/,/g, "").trim();
-      const numAns = Number(cleanedAns);
-      if (!cleanedAns || isNaN(numAns) || numAns < 0 || numAns > numSpec.maxValue) {
-        showToast(
-          numSpec.isReview
-            ? "คำตอบเติมคำของชุดทบทวนต้องเป็นตัวเลขตั้งแต่ 0 ถึง 99,999,999.999"
-            : "คำตอบเติมคำต้องเป็นตัวเลขตั้งแต่ 0 ถึง 9999.99",
-          "danger"
-        );
-        document.getElementById("addq-answer-num").focus();
-        return;
+      if (numSpec.allowMulti) {
+        const collected = collectAddQuestionNumBuilder(numSpec);
+        if (!collected.ok) {
+          showToast(collected.error || "กรุณาตรวจสอบรูปแบบคำตอบอัตนัย", "danger");
+          if (collected.focusEl) collected.focusEl.focus();
+          return;
+        }
+        correctAnswer = collected.canonical;
+        answerLabelsPayload = collected.labels;
+      } else {
+        const cleanedAns = String(correctAnswer || "").replace(/,/g, "").trim();
+        const numAns = Number(cleanedAns);
+        if (!cleanedAns || isNaN(numAns) || numAns < 0 || numAns > numSpec.maxValue) {
+          showToast("คำตอบเติมคำต้องเป็นตัวเลขตั้งแต่ 0 ถึง 9999.99", "danger");
+          document.getElementById("addq-answer-num").focus();
+          return;
+        }
       }
     }
 
@@ -5684,6 +6547,7 @@
       choices: choices,
       choiceImages: choiceImages,
       correctAnswer: correctAnswer,
+      answerLabels: answerLabelsPayload,
       solutionDriveId: document.getElementById("addq-sol-drive-id").value.trim(),
       solutionNote: document.getElementById("addq-sol-note").value.trim(),
       solutionVideoUrl: ytParsed ? ytParsed.watchUrl : "",
@@ -5859,20 +6723,16 @@
     const setId = state.admin.manageQuestionsSetId;
     const setObj = state.admin.manageQuestionsSet || getExamSetObj(setId);
     const cleaned = String(newVal || "").trim();
+    let payloadCorrect = cleaned;
 
     if (qObj.questionType === "NUM") {
       const numSpec = getNumericFormatSpec(setObj && setObj.category);
-      const rawNum = cleaned.replace(/,/g, "");
-      const num = Number(rawNum);
-      if (!rawNum || isNaN(num) || num < 0 || num > numSpec.maxValue) {
-        showToast(
-          numSpec.isReview
-            ? "เฉลยตัวเลขของชุดทบทวนต้องอยู่ระหว่าง 0 ถึง 99,999,999.999"
-            : "เฉลยตัวเลขต้องอยู่ระหว่าง 0 ถึง 9999.99",
-          "danger"
-        );
+      const parsed = parseClientNumericAnswerKey(cleaned, numSpec, true);
+      if (!parsed.ok) {
+        showToast(parsed.error || "รูปแบบเฉลยตัวเลขไม่ถูกต้อง", "danger", 5000);
         return;
       }
+      payloadCorrect = parsed.canonical;
     }
 
     const origText = btnEl ? btnEl.textContent : "";
@@ -5886,7 +6746,7 @@
         setId: setId,
         questionId: qObj.questionId,
         quickAnswerOnly: true,
-        correctAnswer: cleaned,
+        correctAnswer: payloadCorrect,
       });
       if (Array.isArray(res.questions)) {
         const orderByQid = {};
@@ -6033,7 +6893,7 @@
       const msg = String((err && err.message) || err || "");
       const friendly =
         msg.indexOf("ไม่พบคำสั่ง API") !== -1
-          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.8-youtube และ Deploy New version ก่อนใช้งาน"
+          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.9-multinum และ Deploy New version ก่อนใช้งาน"
           : msg;
       document.getElementById("adm-qm-list").innerHTML =
         '<div style="padding:24px; text-align:center; color:var(--status-danger); font-weight:600;">โหลดโจทย์ไม่สำเร็จ: ' +
@@ -6150,14 +7010,66 @@
 
       // Choices or Numeric Answer Display
       if (q.questionType === "NUM") {
-        const numBadge = document.createElement("div");
-        numBadge.className = "adm-q-num-badge";
-        const dispNum =
-          q.correctAnswer && !isNaN(Number(q.correctAnswer))
-            ? String(Number(q.correctAnswer)) + " (" + q.correctAnswer + ")"
-            : q.correctAnswer || "ยังไม่ระบุ";
-        numBadge.textContent = "✓ เฉลยตัวเลข: " + dispNum;
-        card.appendChild(numBadge);
+        const numSpec = getNumericFormatSpec(setObj && setObj.category);
+        const parsedNum = parseClientNumericAnswerKey(q.correctAnswer, { ...numSpec, allowMulti: true }, false);
+        const labels = Array.isArray(q.answerLabels) ? q.answerLabels : [];
+        if (!parsedNum.slots.length) {
+          const numBadge = document.createElement("div");
+          numBadge.className = "adm-q-num-badge";
+          numBadge.textContent = "✓ เฉลยตัวเลข: ยังไม่ระบุ";
+          card.appendChild(numBadge);
+        } else if (parsedNum.slots.length === 1) {
+          const numBadge = document.createElement("div");
+          numBadge.className = "adm-q-num-badge";
+          const alts = parsedNum.slots[0];
+          const lbl = String(labels[0] || "").trim();
+          const prefixSpan = document.createElement("span");
+          prefixSpan.textContent = "✓ เฉลยตัวเลข";
+          numBadge.appendChild(prefixSpan);
+          if (lbl) {
+            const lblWrap = document.createElement("span");
+            lblWrap.style.fontWeight = "600";
+            lblWrap.appendChild(document.createTextNode(" ["));
+            const lblMath = document.createElement("span");
+            setMathText(lblMath, lbl);
+            lblWrap.appendChild(lblMath);
+            lblWrap.appendChild(document.createTextNode("]"));
+            numBadge.appendChild(lblWrap);
+          }
+          const valSpan = document.createElement("span");
+          valSpan.textContent =
+            ": " +
+            formatDisplayAlternatives(alts) +
+            (alts.length === 1 ? " (" + alts[0] + ")" : "");
+          numBadge.appendChild(valSpan);
+          card.appendChild(numBadge);
+        } else {
+          const multiList = document.createElement("div");
+          multiList.className = "adm-q-num-multi-list";
+          parsedNum.slots.forEach(function (alts, si) {
+            const chip = document.createElement("div");
+            chip.className = "adm-q-num-slot-chip";
+            const chTitle = document.createElement("strong");
+            chTitle.textContent = "ช่องที่ " + (si + 1);
+            chip.appendChild(chTitle);
+            const lbl = String(labels[si] || "").trim();
+            if (lbl) {
+              chip.appendChild(document.createTextNode(" ("));
+              const lblMath = document.createElement("span");
+              setMathText(lblMath, lbl);
+              chip.appendChild(lblMath);
+              chip.appendChild(document.createTextNode(")"));
+            }
+            const eqVal = document.createElement("span");
+            eqVal.style.fontFamily = "var(--font-mono)";
+            eqVal.style.color = "var(--status-success)";
+            eqVal.style.fontWeight = "700";
+            eqVal.textContent = ": " + formatDisplayAlternatives(alts);
+            chip.appendChild(eqVal);
+            multiList.appendChild(chip);
+          });
+          card.appendChild(multiList);
+        }
       } else {
         const grid = document.createElement("div");
         grid.className = "adm-q-choices-grid";
@@ -6322,17 +7234,25 @@
       if (q.questionType === "NUM") {
         const numSpec = getNumericFormatSpec(setObj && setObj.category);
         const qInp = document.createElement("input");
-        qInp.type = "number";
-        qInp.step = numSpec.step;
-        qInp.min = "0";
-        qInp.max = String(numSpec.maxValue);
-        qInp.className = "form-input";
-        qInp.style.cssText = "width: 170px; min-height: 34px; padding: 4px 10px; font-size: 13.5px; font-family: var(--font-mono);";
-        qInp.value =
-          q.correctAnswer && !isNaN(Number(q.correctAnswer))
-            ? String(Number(q.correctAnswer))
-            : "";
-        qInp.placeholder = numSpec.isReview ? "0 - 99999999.999" : "0 - 9999.99";
+        if (numSpec.allowMulti) {
+          qInp.type = "text";
+          qInp.className = "form-input";
+          qInp.style.cssText = "width: 240px; max-width: 100%; min-height: 34px; padding: 4px 10px; font-size: 13px; font-family: var(--font-mono);";
+          qInp.value = formatReadableNumericKey(q.correctAnswer, numSpec);
+          qInp.placeholder = "เช่น 9.8 | 10 หรือ 2 ช่อง: 10; 2.5";
+        } else {
+          qInp.type = "number";
+          qInp.step = numSpec.step;
+          qInp.min = "0";
+          qInp.max = String(numSpec.maxValue);
+          qInp.className = "form-input";
+          qInp.style.cssText = "width: 170px; min-height: 34px; padding: 4px 10px; font-size: 13.5px; font-family: var(--font-mono);";
+          qInp.value =
+            q.correctAnswer && !isNaN(Number(q.correctAnswer))
+              ? String(Number(q.correctAnswer))
+              : "";
+          qInp.placeholder = "0 - 9999.99";
+        }
         quickEditGroup.appendChild(qInp);
         getQuickVal = function () {
           return qInp.value.trim();
@@ -6462,7 +7382,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.8-youtube ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.9-multinum ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -6963,6 +7883,24 @@
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("addq-type").addEventListener("change", updateAddQuestionTypeVisibility);
+    const addNumSlotBtn = document.getElementById("btn-add-num-slot");
+    if (addNumSlotBtn) {
+      addNumSlotBtn.addEventListener("click", function () {
+        const slotsList = document.getElementById("addq-num-slots-list");
+        if (!slotsList) return;
+        if (slotsList.children.length >= 6) {
+          showToast("คำตอบอัตนัย 1 ข้อรองรับได้สูงสุด 6 ช่องคำตอบ", "warn");
+          return;
+        }
+        const s = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
+        const spec = getNumericFormatSpec(s && s.category);
+        const row = createAddQuestionNumSlotRow("", "", spec);
+        slotsList.appendChild(row);
+        refreshAddQuestionNumSlotHeaders();
+        const labelInp = row.querySelector(".addq-slot-label-input");
+        if (labelInp) labelInp.focus();
+      });
+    }
     document.getElementById("addq-text").addEventListener("input", function (ev) {
       const val = ev.target.value;
       const previewEl = document.getElementById("addq-preview");
@@ -7170,6 +8108,83 @@
       quickInput.value = "";
       syncFromQuickNumberInput(true);
     });
+
+    const multiNumWrap = document.getElementById("q-num-multi-wrap");
+    if (multiNumWrap) {
+      multiNumWrap.addEventListener("input", function (ev) {
+        const qInp = ev.target && ev.target.closest ? ev.target.closest(".num-slot-quick-input") : null;
+        if (qInp) {
+          syncMultiNumSlotFromInput(Number(qInp.getAttribute("data-slot-idx") || 0), false);
+          return;
+        }
+        const cell = ev.target && ev.target.closest ? ev.target.closest(".num-slot-digit-cell") : null;
+        if (cell) {
+          const slotIdx = Number(cell.getAttribute("data-slot-idx") || 0);
+          const digitIdx = Number(cell.getAttribute("data-digit-idx") || 0);
+          const spec = getCurrentExamNumericSpec();
+          const clean = cell.value.replace(/\D/g, "").slice(0, 1);
+          cell.value = clean;
+          syncMultiNumSlotFromDigits(slotIdx);
+          if (clean !== "" && digitIdx < spec.totalDigits - 1) {
+            const card = cell.closest(".num-slot-card");
+            const next = card ? card.querySelector('.num-slot-digit-cell[data-digit-idx="' + (digitIdx + 1) + '"]') : null;
+            if (next) {
+              next.focus();
+              next.select();
+            }
+          }
+        }
+      });
+      multiNumWrap.addEventListener("focusout", function (ev) {
+        const qInp = ev.target && ev.target.closest ? ev.target.closest(".num-slot-quick-input") : null;
+        if (qInp) {
+          syncMultiNumSlotFromInput(Number(qInp.getAttribute("data-slot-idx") || 0), true);
+        }
+      });
+      multiNumWrap.addEventListener("keydown", function (ev) {
+        const cell = ev.target && ev.target.closest ? ev.target.closest(".num-slot-digit-cell") : null;
+        if (!cell) return;
+        const slotIdx = Number(cell.getAttribute("data-slot-idx") || 0);
+        const digitIdx = Number(cell.getAttribute("data-digit-idx") || 0);
+        const spec = getCurrentExamNumericSpec();
+        const card = cell.closest(".num-slot-card");
+        if (!card) return;
+        if (ev.key === "Backspace" && cell.value === "" && digitIdx > 0) {
+          const prev = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + (digitIdx - 1) + '"]');
+          if (prev) {
+            prev.focus();
+            prev.value = "";
+            syncMultiNumSlotFromDigits(slotIdx);
+          }
+          ev.preventDefault();
+        } else if (ev.key === "ArrowLeft" && digitIdx > 0) {
+          const prev = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + (digitIdx - 1) + '"]');
+          if (prev) {
+            prev.focus();
+            prev.select();
+          }
+          ev.preventDefault();
+        } else if (ev.key === "ArrowRight" && digitIdx < spec.totalDigits - 1) {
+          const next = card.querySelector('.num-slot-digit-cell[data-digit-idx="' + (digitIdx + 1) + '"]');
+          if (next) {
+            next.focus();
+            next.select();
+          }
+          ev.preventDefault();
+        }
+      });
+      multiNumWrap.addEventListener("click", function (ev) {
+        const clearSlotBtn = ev.target && ev.target.closest ? ev.target.closest(".btn-clear-num-slot") : null;
+        if (clearSlotBtn) {
+          clearMultiNumSlot(Number(clearSlotBtn.getAttribute("data-slot-idx") || 0));
+          return;
+        }
+        const clearAllBtn = ev.target && ev.target.closest ? ev.target.closest(".btn-clear-all-num-slots") : null;
+        if (clearAllBtn) {
+          clearAllMultiNumSlots();
+        }
+      });
+    }
 
     // Modals (Constants, Mobile Palette, Confirm Submit, Lightbox)
     document.getElementById("btn-open-constants").addEventListener("click", function () {
