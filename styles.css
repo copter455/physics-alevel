@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ระบบสุ่มข้อสอบฟิสิกส์ วิชาสามัญ & A-Level
+   ระบบฝึกทำข้อสอบฟิสิกส์ A-Level, วิชาสามัญ & ทบทวนกลางภาค/ปลายภาค
    Vanilla CSS Design System — Optimized for Safari (iPad / iPhone / Desktop)
    ========================================================================== */
 
@@ -1952,6 +1952,292 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
+   Exam Sets Catalog, Category Badges, Midterm/Final & Guide Styles
+   ========================================================================== */
+
+.catalog-category-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.catalog-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.catalog-cat-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.catalog-cat-btn.active {
+  background: var(--brand-navy);
+  border-color: var(--brand-navy);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.catalog-cat-btn.active .tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.catalog-grade-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.grade-chip {
+  min-height: 34px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.grade-chip:hover {
+  background: var(--bg-subtle);
+}
+
+.grade-chip.active {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
+}
+
+.exam-sets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.exam-set-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.exam-set-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+
+.exam-set-card.is-done {
+  border-color: hsla(152, 68%, 29%, 0.4);
+  background: linear-gradient(180deg, hsl(150, 50%, 98%) 0%, var(--bg-surface) 38%);
+}
+
+.exam-set-card.is-active {
+  border-color: var(--brand-blue);
+  background: linear-gradient(180deg, hsl(214, 90%, 97%) 0%, var(--bg-surface) 45%);
+  box-shadow: var(--shadow-sm);
+}
+
+.exam-set-card.is-coming-soon {
+  background: var(--bg-elevated);
+  border-style: dashed;
+}
+
+.exam-set-card.is-coming-soon:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.exam-set-card.is-hidden-set {
+  opacity: 0.78;
+  border-style: dotted;
+}
+
+.set-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.set-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.set-cat-badge.cat-alevel {
+  background: hsl(214, 88%, 94%);
+  color: hsl(214, 78%, 36%);
+}
+
+.set-cat-badge.cat-saman {
+  background: hsl(252, 72%, 94%);
+  color: hsl(252, 60%, 38%);
+}
+
+.set-cat-badge.cat-midterm {
+  background: hsl(186, 75%, 92%);
+  color: hsl(188, 76%, 28%);
+}
+
+.set-cat-badge.cat-final {
+  background: hsl(34, 92%, 92%);
+  color: hsl(28, 86%, 32%);
+}
+
+.set-cat-badge.cat-legacy {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.set-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.set-status-pill.done {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
+
+.set-status-pill.active {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+}
+
+.set-status-pill.coming {
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+
+.set-status-pill.hidden-pill {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.set-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.35;
+}
+
+.set-card-sub {
+  margin: 4px 0 0 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.set-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.set-meta-chip {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.set-card-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-my-score {
+  font-size: 12.5px;
+  color: var(--status-success);
+  font-weight: 600;
+}
+
+.exam-set-pill {
+  display: inline-block;
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.timer-box.untimed {
+  background: hsla(188, 72%, 34%, 0.9);
+}
+
+.sets-guide-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.katex-preview-box {
+  min-height: 54px;
+  padding: 12px 14px;
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-exam);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+}
+
+/* ==========================================================================
    Responsive Breakpoints (iPad Portrait & iPhone Safari)
    ========================================================================== */
 
@@ -1961,6 +2247,9 @@ button, input, select, textarea {
   }
   .portal-grid {
     grid-template-columns: 1fr;
+  }
+  .exam-sets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1992,6 +2281,9 @@ button, input, select, textarea {
     align-items: flex-start;
     width: 100%;
   }
+  .exam-set-pill {
+    max-width: 180px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1999,6 +2291,7 @@ button, input, select, textarea {
     padding: 20px 18px;
   }
   .spec-list,
+  .exam-sets-grid,
   .admin-kpi-grid {
     grid-template-columns: 1fr;
   }

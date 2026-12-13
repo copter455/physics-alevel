@@ -1,5 +1,5 @@
 /**
- * การตั้งค่าหน้าเว็บสอบฟิสิกส์ วิชาสามัญ & A-Level (GitHub Pages Frontend)
+ * การตั้งค่าหน้าเว็บฝึกทำข้อสอบฟิสิกส์ A-Level, วิชาสามัญ & ทบทวนกลางภาค/ปลายภาค (GitHub Pages Frontend)
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
@@ -9,14 +9,41 @@ window.APP_CONFIG = {
   // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
   GOOGLE_CLIENT_ID: "",
 
-  EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที
+  EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที (ค่าเริ่มต้นสำหรับชุด A-Level / วิชาสามัญ)
+
+  EXAM_CATEGORIES: {
+    ALEVEL: {
+      id: "ALEVEL",
+      label: "ข้อสอบ A-Level (2564–2569)",
+      shortLabel: "A-Level",
+      badgeClass: "cat-alevel"
+    },
+    SAMAN: {
+      id: "SAMAN",
+      label: "ข้อสอบวิชาสามัญ (2556–2563)",
+      shortLabel: "วิชาสามัญ",
+      badgeClass: "cat-saman"
+    },
+    MIDTERM: {
+      id: "MIDTERM",
+      label: "ทบทวนก่อนสอบกลางภาค",
+      shortLabel: "กลางภาค",
+      badgeClass: "cat-midterm"
+    },
+    FINAL: {
+      id: "FINAL",
+      label: "ทบทวนก่อนสอบปลายภาค",
+      shortLabel: "ปลายภาค",
+      badgeClass: "cat-final"
+    }
+  },
 
   GROUPS: [
-    { groupNo: 1, name: "กลศาสตร์", quotaDesc: "9–10 ข้อ" },
-    { groupNo: 2, name: "คลื่นกลและแสง", quotaDesc: "5–6 ข้อ" },
-    { groupNo: 3, name: "ไฟฟ้า แม่เหล็ก และคลื่นแม่เหล็กไฟฟ้า", quotaDesc: "7 ข้อ" },
-    { groupNo: 4, name: "ความร้อน แก๊ส และสมบัติของสาร", quotaDesc: "4–5 ข้อ" },
-    { groupNo: 5, name: "ฟิสิกส์แผนใหม่", quotaDesc: "3–4 ข้อ" }
+    { groupNo: 1, name: "กลศาสตร์" },
+    { groupNo: 2, name: "คลื่นกลและแสง" },
+    { groupNo: 3, name: "ไฟฟ้า แม่เหล็ก และคลื่นแม่เหล็กไฟฟ้า" },
+    { groupNo: 4, name: "ความร้อน แก๊ส และสมบัติของสาร" },
+    { groupNo: 5, name: "ฟิสิกส์แผนใหม่" }
   ],
 
   CHAPTERS: [
@@ -72,6 +99,8 @@ window.APP_CONFIG = {
         groupNo: 1,
         chapterNo: 2,
         chapterName: "การเคลื่อนที่แนวตรง",
+        in2560Scope: true,
+        points: 3,
         questionText: "[ตัวอย่างทดสอบหน้าจอ UI ข้อที่ 1] อนุภาคหนึ่งเคลื่อนที่แนวตรงด้วยความเร็วต้น $u = 4.0\\text{ m/s}$ และมีความเร่งคงตัว $a = 2.0\\text{ m/s}^2$ เป็นเวลา $t = 5.0\\text{ s}$ การกระจัดในช่วงเวลานี้มีค่าเท่าใด (ลองกดเลือกคำตอบ หรือกดปุ่ม “ข้อถัดไป” เพื่อทดสอบสถานะข้อที่ข้ามในแถบด้านข้าง)",
         questionImageUrl: "",
         choices: ["$20\\text{ m}$", "$35\\text{ m}$", "$45\\text{ m}$", "$50\\text{ m}$", "$65\\text{ m}$"]
@@ -84,6 +113,8 @@ window.APP_CONFIG = {
         groupNo: 1,
         chapterNo: 3,
         chapterName: "แรงและกฎการเคลื่อนที่",
+        in2560Scope: true,
+        points: 3,
         questionText: "[ตัวอย่างทดสอบหน้าจอ UI ข้อที่ 2] ทดสอบการแสดงผลรูปประกอบโจทย์และสมการเศษส่วน $\\sum \\vec{F} = m\\vec{a}$ เมื่อออกแรงดึงกล่องมวล $m = 0.5\\text{ kg}$ ดังรูป (แตะที่รูปเพื่อซูมขยายเต็มจอได้)",
         questionImageUrl: "assets/questions/2567/AL67_02.png",
         choices: [
@@ -104,6 +135,8 @@ window.APP_CONFIG = {
         groupNo: ((i - 1) % 5) + 1,
         chapterNo: ((i - 1) % 20) + 1,
         chapterName: "ตัวอย่างบทเรียนฟิสิกส์",
+        in2560Scope: true,
+        points: 3,
         questionText: "[ตัวอย่างทดสอบแถบสถานะด้านข้าง — ปรนัยข้อที่ " + i + "] ทดสอบการทำข้อสอบหรือกดข้ามข้อ เพื่อดูแถบสถานะด้านข้างแสดงแยกสีระหว่าง “ตอบแล้ว”, “ข้ามมา (ยังไม่ได้ตอบ)” และ “ยังไม่ถึง” สำหรับสมการ $E_k = \\dfrac{1}{2}mv^2$",
         questionImageUrl: "",
         choices: ["ตัวเลือกที่ $1$", "ตัวเลือกที่ $2$", "ตัวเลือกที่ $3$", "ตัวเลือกที่ $4$", "ตัวเลือกที่ $5$"]
@@ -118,6 +151,8 @@ window.APP_CONFIG = {
         groupNo: ((i - 1) % 5) + 1,
         chapterNo: ((i - 1) % 20) + 1,
         chapterName: "ตัวอย่างบทเรียนอัตนัย",
+        in2560Scope: true,
+        points: 5,
         questionText: "[ตัวอย่างทดสอบช่องกรอกอัตนัย ข้อที่ " + i + "] ทดสอบการกรอกคำตอบตัวเลขรูปแบบ A-Level `_ _ _ _ . _ _` สามารถพิมพ์ตัวเลขปกติ (เช่น `25.5` หรือ `120`) หรือพิมพ์ทีละหลักลงในช่องด้านล่าง ระบบจะจัดรูปแบบเป็น `0025.50` และอัปเดตสถานะในแถบด้านข้างทันที",
         questionImageUrl: "",
         choices: []
