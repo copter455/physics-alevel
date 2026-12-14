@@ -281,11 +281,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.9-multinum -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.10-moveq -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.9-multinum</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.10-moveq</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับคำตอบอัตนัยหลายช่องและหลายคำตอบที่เป็นไปได้ในหมวดซ่อมสอบ/ทบทวน รวมถึงลิงก์คลิปเฉลย YouTube และตัวจัดการโจทย์ กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับการย้ายโจทย์ข้ามหัวข้อเมื่อแก้ไขบทเรียน, คำตอบอัตนัยหลายช่อง/หลายคำตอบ และ Google Sign-In กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -689,9 +689,9 @@
   <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
     <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
     <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.9-multinum</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.10-moveq</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับคำตอบอัตนัยหลายช่อง/หลายคำตอบในหมวดซ่อมสอบและทบทวน, ลิงก์คลิปเฉลย YouTube และตัวจัดการโจทย์)<br />
+        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการย้ายโจทย์ข้ามหัวข้อเมื่อแก้ไขบทเรียน, คำตอบอัตนัยหลายช่อง/หลายคำตอบ และ Google Sign-In)<br />
         2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
         3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
       </p>
@@ -1369,6 +1369,11 @@
       </div>
 
       <form id="form-admin-add-question" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+        <div id="addq-target-set-group" class="form-group hidden" style="grid-column: 1 / -1;">
+          <label for="addq-target-set" class="form-label">หัวข้อ / ชุดข้อสอบที่เก็บโจทย์ข้อนี้ (สามารถย้ายไปหัวข้ออื่นได้)</label>
+          <select id="addq-target-set" class="form-select"></select>
+          <div id="addq-target-set-hint" class="hidden" style="margin-top: 4px; font-size: 12.5px; color: var(--brand-blue); font-weight: 600;"></div>
+        </div>
         <div class="form-group">
           <label for="addq-type" class="form-label">รูปแบบคำถาม *</label>
           <select id="addq-type" class="form-select">

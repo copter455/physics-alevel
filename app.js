@@ -871,8 +871,8 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasV39 = String(state.apiVersion || "").startsWith("3.9");
-      const needsUpgrade = Boolean(state.isAdmin && !hasV39);
+      const hasV310 = String(state.apiVersion || "").startsWith("3.10");
+      const needsUpgrade = Boolean(state.isAdmin && !hasV310);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
 
@@ -960,7 +960,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.9-multinum แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.10-moveq แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -4287,11 +4287,11 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasV39 = String(res.apiVersion || "").startsWith("3.9");
+      const hasV310 = String(res.apiVersion || "").startsWith("3.10");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
-      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV39);
+      if (upgradeBanner) upgradeBanner.classList.toggle("hidden", hasV310);
       if (res.systemStatus) {
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
@@ -4318,7 +4318,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.9-multinum (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.10-moveq (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -5890,7 +5890,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.9-multinum ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.10-moveq ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -5942,14 +5942,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.9-multinum ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.10-moveq ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.9-multinum แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.10-moveq แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -6320,11 +6320,116 @@
     };
   }
 
+  function populateAddQuestionTargetSets(currentSetId) {
+    const sel = document.getElementById("addq-target-set");
+    if (!sel) return;
+    const allSets = getAllExamSetsList().filter(function (item) {
+      return !item.sourceSheet || item.sourceSheet === "Questions_Bank";
+    });
+    const catLabels = {
+      RETAKE: "ซ่อมสอบ",
+      LESSON: "ทบทวนบทเรียน",
+      MIDTERM: "กลางภาค",
+      FINAL: "ปลายภาค",
+      ALEVEL: "A-Level",
+      SAMAN: "วิชาสามัญ",
+      COMPETITION: "ข้อสอบแข่งขัน",
+    };
+    sel.innerHTML = "";
+    allSets.forEach(function (item) {
+      const opt = document.createElement("option");
+      opt.value = item.setId;
+      const catTxt = catLabels[item.category] || item.category || "";
+      opt.textContent = "[" + catTxt + "] " + item.title + " (" + item.setId + ")";
+      sel.appendChild(opt);
+    });
+    if (currentSetId) {
+      const hasCurrent = allSets.some(function (item) {
+        return item.setId === currentSetId;
+      });
+      if (!hasCurrent) {
+        const fallbackOpt = document.createElement("option");
+        fallbackOpt.value = currentSetId;
+        fallbackOpt.textContent = currentSetId;
+        sel.appendChild(fallbackOpt);
+      }
+      sel.value = currentSetId;
+    }
+    sel.dataset.manualOverride = "";
+  }
+
+  function updateAddQuestionTargetSetHint(isAutoMatched) {
+    const sel = document.getElementById("addq-target-set");
+    const hintEl = document.getElementById("addq-target-set-hint");
+    if (!sel || !hintEl) return;
+    const destId = String(sel.value || "").trim();
+    const origId = String(state.admin.addQuestionSetId || "").trim();
+    if (!destId || destId === origId) {
+      hintEl.classList.add("hidden");
+      hintEl.textContent = "";
+      return;
+    }
+    const destObj = getExamSetObj(destId);
+    hintEl.classList.remove("hidden");
+    hintEl.textContent =
+      (isAutoMatched
+        ? "✓ ระบบเลือกย้ายโจทย์นี้ไปยังหัวข้อ \""
+        : "✓ เมื่อกดบันทึก ระบบจะย้ายโจทย์นี้ไปยังหัวข้อ \"") +
+      (destObj ? destObj.title : destId) +
+      "\" (" +
+      destId +
+      ")";
+  }
+
+  function syncTargetSetFromChapterChange() {
+    if (!state.admin.editingQuestionId) return;
+    const groupEl = document.getElementById("addq-target-set-group");
+    const sel = document.getElementById("addq-target-set");
+    const chSel = document.getElementById("addq-chapter");
+    if (!groupEl || groupEl.classList.contains("hidden") || !sel || !chSel) return;
+    if (sel.dataset.manualOverride === "1") return;
+
+    const newChNo = Number(chSel.value || 0);
+    if (!newChNo) return;
+
+    const origSetObj = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
+    if (!origSetObj) return;
+    const origSetCh = resolveSetChapterNo(origSetObj, origSetObj.setId);
+    if (origSetCh < 1 || origSetCh > 20) return;
+
+    if (newChNo === origSetCh) {
+      sel.value = origSetObj.setId;
+      updateAddQuestionTargetSetHint(false);
+      configureAddQuestionNumericFields(origSetObj);
+      return;
+    }
+
+    const allSets = getAllExamSetsList().filter(function (item) {
+      return !item.sourceSheet || item.sourceSheet === "Questions_Bank";
+    });
+    const match = allSets.find(function (item) {
+      return item.category === origSetObj.category && resolveSetChapterNo(item, item.setId) === newChNo;
+    });
+    if (match) {
+      sel.value = match.setId;
+      updateAddQuestionTargetSetHint(true);
+      configureAddQuestionNumericFields(match);
+    }
+  }
+
   function openAddQuestionModal(setId) {
     const s = getExamSetObj(setId) || state.admin.manageQuestionsSet;
     state.admin.addQuestionSetId = setId;
     state.admin.editingQuestionId = "";
     populateAddQuestionChapters();
+
+    const targetGroup = document.getElementById("addq-target-set-group");
+    const targetHint = document.getElementById("addq-target-set-hint");
+    if (targetGroup) targetGroup.classList.add("hidden");
+    if (targetHint) {
+      targetHint.classList.add("hidden");
+      targetHint.textContent = "";
+    }
 
     document.getElementById("addq-modal-title").textContent = "เพิ่มข้อสอบใหม่ลงในชุด";
     document.getElementById("addq-set-title").textContent =
@@ -6377,6 +6482,21 @@
 
     document.getElementById("form-admin-add-question").reset();
     resetAllAddQuestionDropzones();
+
+    const targetGroup = document.getElementById("addq-target-set-group");
+    const targetHint = document.getElementById("addq-target-set-hint");
+    if (targetGroup) {
+      if (qObj.isCustomSheet) {
+        targetGroup.classList.add("hidden");
+      } else {
+        populateAddQuestionTargetSets(setId);
+        targetGroup.classList.remove("hidden");
+      }
+    }
+    if (targetHint) {
+      targetHint.classList.add("hidden");
+      targetHint.textContent = "";
+    }
 
     const typeSel = document.getElementById("addq-type");
     typeSel.value = qObj.questionType === "NUM" ? "NUM" : "MC";
@@ -6500,7 +6620,14 @@
         : document.getElementById("addq-answer-num").value.trim();
     let answerLabelsPayload = [];
 
-    const addSetObj = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
+    const targetSetGroup = document.getElementById("addq-target-set-group");
+    const targetSetSel = document.getElementById("addq-target-set");
+    const targetSetId =
+      isEdit && targetSetGroup && !targetSetGroup.classList.contains("hidden") && targetSetSel && targetSetSel.value
+        ? targetSetSel.value.trim()
+        : state.admin.addQuestionSetId;
+
+    const addSetObj = getExamSetObj(targetSetId) || getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
     if (qType === "NUM") {
       const numSpec = getNumericFormatSpec(addSetObj && addSetObj.category);
       if (numSpec.allowMulti) {
@@ -6537,6 +6664,7 @@
 
     const questionPayload = {
       setId: state.admin.addQuestionSetId,
+      targetSetId: isEdit ? targetSetId : state.admin.addQuestionSetId,
       questionId: editQid || "",
       questionType: qType,
       chapterNo: Number(document.getElementById("addq-chapter").value || 1),
@@ -6561,6 +6689,7 @@
         ? await callApi("adminUpdateQuestion", {
             sessionToken: state.sessionToken,
             setId: state.admin.addQuestionSetId,
+            targetSetId: targetSetId,
             questionId: editQid,
             question: questionPayload,
           })
@@ -6573,8 +6702,15 @@
       resetAllAddQuestionDropzones();
       updateAddQuestionYoutubePreview("");
       document.getElementById("modal-admin-add-question").classList.add("hidden");
+      const movedDestObj = res.movedToSetId ? getExamSetObj(res.movedToSetId) : null;
       showToast(
-        isEdit
+        res.movedToSetId
+          ? "บันทึกและย้ายข้อสอบ " +
+            (res.questionId || editQid) +
+            " ไปยังหัวข้อ \"" +
+            (movedDestObj ? movedDestObj.title : res.movedToSetId) +
+            "\" เรียบร้อยแล้ว"
+          : isEdit
           ? "บันทึกการแก้ไขข้อสอบ " + (res.questionId || editQid) + " เรียบร้อยแล้ว"
           : "เพิ่มข้อสอบรหัส " + res.questionId + " (ลำดับข้อ " + res.questionOrder + ") เรียบร้อยแล้ว"
       );
@@ -6893,7 +7029,7 @@
       const msg = String((err && err.message) || err || "");
       const friendly =
         msg.indexOf("ไม่พบคำสั่ง API") !== -1
-          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.9-multinum และ Deploy New version ก่อนใช้งาน"
+          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.10-moveq และ Deploy New version ก่อนใช้งาน"
           : msg;
       document.getElementById("adm-qm-list").innerHTML =
         '<div style="padding:24px; text-align:center; color:var(--status-danger); font-weight:600;">โหลดโจทย์ไม่สำเร็จ: ' +
@@ -7382,7 +7518,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.9-multinum ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.10-moveq ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -7883,6 +8019,21 @@
       document.getElementById("modal-admin-add-question").classList.add("hidden");
     });
     document.getElementById("addq-type").addEventListener("change", updateAddQuestionTypeVisibility);
+    const chSelEl = document.getElementById("addq-chapter");
+    if (chSelEl) {
+      chSelEl.addEventListener("change", syncTargetSetFromChapterChange);
+    }
+    const targetSetEl = document.getElementById("addq-target-set");
+    if (targetSetEl) {
+      targetSetEl.addEventListener("change", function () {
+        targetSetEl.dataset.manualOverride = "1";
+        updateAddQuestionTargetSetHint(false);
+        const destObj = getExamSetObj(targetSetEl.value) || getExamSetObj(state.admin.addQuestionSetId);
+        if (destObj) {
+          configureAddQuestionNumericFields(destObj);
+        }
+      });
+    }
     const addNumSlotBtn = document.getElementById("btn-add-num-slot");
     if (addNumSlotBtn) {
       addNumSlotBtn.addEventListener("click", function () {
