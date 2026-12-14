@@ -352,6 +352,15 @@
     return null;
   }
 
+  function getAllExamSetsList() {
+    const adminSets =
+      state.admin && state.admin.data && Array.isArray(state.admin.data.examSets)
+        ? state.admin.data.examSets
+        : [];
+    if (adminSets.length > 0) return adminSets;
+    return Array.isArray(state.examSets) ? state.examSets : [];
+  }
+
   function getExamSetLabel(setIdOrLegacy, optTitle) {
     if (optTitle) return optTitle;
     const key = String(setIdOrLegacy || "").trim();
@@ -6370,6 +6379,7 @@
       return;
     }
     const destObj = getExamSetObj(destId);
+    hintEl.style.color = "var(--brand-blue)";
     hintEl.classList.remove("hidden");
     hintEl.textContent =
       (isAutoMatched
@@ -6511,6 +6521,31 @@
         return opt.value === chCandidate;
       });
       chSel.value = hasOpt ? chCandidate : "1";
+    }
+
+    if (!qObj.isCustomSheet && s && targetHint) {
+      const origSetCh = resolveSetChapterNo(s, setId);
+      const currentCh = Number(chSel ? chSel.value : 0);
+      if (origSetCh >= 1 && origSetCh <= 20 && currentCh >= 1 && currentCh <= 20 && currentCh !== origSetCh) {
+        const allSets = getAllExamSetsList().filter(function (item) {
+          return !item.sourceSheet || item.sourceSheet === "Questions_Bank";
+        });
+        const match = allSets.find(function (item) {
+          return item.category === s.category && resolveSetChapterNo(item, item.setId) === currentCh;
+        });
+        if (match) {
+          targetHint.style.color = "var(--status-warning, #b45309)";
+          targetHint.textContent =
+            "⚠️ โจทย์ข้อนี้ระบุเป็นบทที่ " +
+            currentCh +
+            " แต่ยังเก็บอยู่ใน \"" +
+            s.title +
+            "\" — หากต้องการย้าย ให้เลือก \"" +
+            match.title +
+            "\" ในช่องหัวข้อด้านบนแล้วกดบันทึก";
+          targetHint.classList.remove("hidden");
+        }
+      }
     }
 
     configureAddQuestionNumericFields(s);
@@ -6702,18 +6737,29 @@
       resetAllAddQuestionDropzones();
       updateAddQuestionYoutubePreview("");
       document.getElementById("modal-admin-add-question").classList.add("hidden");
+      const requestedMove = Boolean(isEdit && targetSetId && targetSetId !== state.admin.addQuestionSetId);
       const movedDestObj = res.movedToSetId ? getExamSetObj(res.movedToSetId) : null;
-      showToast(
-        res.movedToSetId
-          ? "บันทึกและย้ายข้อสอบ " +
-            (res.questionId || editQid) +
-            " ไปยังหัวข้อ \"" +
-            (movedDestObj ? movedDestObj.title : res.movedToSetId) +
-            "\" เรียบร้อยแล้ว"
-          : isEdit
-          ? "บันทึกการแก้ไขข้อสอบ " + (res.questionId || editQid) + " เรียบร้อยแล้ว"
-          : "เพิ่มข้อสอบรหัส " + res.questionId + " (ลำดับข้อ " + res.questionOrder + ") เรียบร้อยแล้ว"
-      );
+      if (requestedMove && !res.movedToSetId) {
+        const wantedDestObj = getExamSetObj(targetSetId);
+        showToast(
+          "บันทึกข้อมูลแล้ว แต่ระบบหลังบ้านยังไม่ย้ายหัวข้อไป \"" +
+            (wantedDestObj ? wantedDestObj.title : targetSetId) +
+            "\" กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน 3.10-moveq ก่อน",
+          "warn"
+        );
+      } else {
+        showToast(
+          res.movedToSetId
+            ? "บันทึกและย้ายข้อสอบ " +
+              (res.questionId || editQid) +
+              " ไปยังหัวข้อ \"" +
+              (movedDestObj ? movedDestObj.title : res.movedToSetId) +
+              "\" เรียบร้อยแล้ว"
+            : isEdit
+            ? "บันทึกการแก้ไขข้อสอบ " + (res.questionId || editQid) + " เรียบร้อยแล้ว"
+            : "เพิ่มข้อสอบรหัส " + res.questionId + " (ลำดับข้อ " + res.questionOrder + ") เรียบร้อยแล้ว"
+        );
+      }
 
       if (Array.isArray(res.examSets) && state.admin.data) {
         state.admin.data.examSets = res.examSets;
@@ -8031,6 +8077,19 @@
         const destObj = getExamSetObj(targetSetEl.value) || getExamSetObj(state.admin.addQuestionSetId);
         if (destObj) {
           configureAddQuestionNumericFields(destObj);
+          const destSpec = getNumericFormatSpec(destObj.category);
+          const singleInp = document.getElementById("addq-answer-num");
+          const slotsList = document.getElementById("addq-num-slots-list");
+          if (destSpec.allowMulti && slotsList && slotsList.children.length === 0) {
+            populateAddQuestionNumBuilder(singleInp ? singleInp.value : "", [], destSpec);
+          } else if (!destSpec.allowMulti && singleInp && !String(singleInp.value || "").trim() && slotsList) {
+            const firstValInp = slotsList.querySelector(".addq-slot-vals-input");
+            const val = firstValInp ? String(firstValInp.value || "").trim() : "";
+            const firstToken = val ? val.split(/[|,]/)[0].trim() : "";
+            if (firstToken && !isNaN(Number(firstToken))) {
+              singleInp.value = firstToken;
+            }
+          }
         }
       });
     }
@@ -8043,7 +8102,16 @@
           showToast("คำตอบอัตนัย 1 ข้อรองรับได้สูงสุด 6 ช่องคำตอบ", "warn");
           return;
         }
-        const s = getExamSetObj(state.admin.addQuestionSetId) || state.admin.manageQuestionsSet;
+        const targetGroup = document.getElementById("addq-target-set-group");
+        const targetSel = document.getElementById("addq-target-set");
+        const activeSetId =
+          targetGroup && !targetGroup.classList.contains("hidden") && targetSel && targetSel.value
+            ? targetSel.value
+            : state.admin.addQuestionSetId;
+        const s =
+          getExamSetObj(activeSetId) ||
+          getExamSetObj(state.admin.addQuestionSetId) ||
+          state.admin.manageQuestionsSet;
         const spec = getNumericFormatSpec(s && s.category);
         const row = createAddQuestionNumSlotRow("", "", spec);
         slotsList.appendChild(row);
