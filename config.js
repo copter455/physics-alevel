@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
 
   // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "607778394685-gjc03hjpoe67oulnld26oq89a8h6d3ao.apps.googleusercontent.com",
 
   EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที (ค่าเริ่มต้นสำหรับชุด A-Level / วิชาสามัญ)
 
