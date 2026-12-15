@@ -197,7 +197,7 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasLatestApi = String(res.apiVersion || "").startsWith("3.11");
+      const hasLatestApi = String(res.apiVersion || "").startsWith("3.12");
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
@@ -228,7 +228,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.11-sec-audit (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.12-instant-review (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -1800,7 +1800,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.11-sec-audit ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.12-instant-review ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -1852,14 +1852,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.11-sec-audit ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.12-instant-review ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.11-sec-audit แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.12-instant-review แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -2645,7 +2645,7 @@
         showToast(
           "บันทึกข้อมูลแล้ว แต่ระบบหลังบ้านยังไม่ย้ายหัวข้อไป \"" +
             (wantedDestObj ? wantedDestObj.title : targetSetId) +
-            "\" กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน 3.11-sec-audit ก่อน",
+            "\" กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน 3.12-instant-review ก่อน",
           "warn"
         );
       } else {
@@ -2976,7 +2976,7 @@
       const msg = String((err && err.message) || err || "");
       const friendly =
         msg.indexOf("ไม่พบคำสั่ง API") !== -1
-          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.11-sec-audit และ Deploy New version ก่อนใช้งาน"
+          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.12-instant-review และ Deploy New version ก่อนใช้งาน"
           : msg;
       document.getElementById("adm-qm-list").innerHTML =
         '<div style="padding:24px; text-align:center; color:var(--status-danger); font-weight:600;">โหลดโจทย์ไม่สำเร็จ: ' +
@@ -3465,7 +3465,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.11-sec-audit ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.12-instant-review ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;

@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.11.0";
+  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.12.0";
 
   const STORAGE_KEYS = {
     SESSION_TOKEN: "phys_alevel_session_token_v1",
@@ -65,6 +65,11 @@
       answers: {},
       flags: {},
       visited: {},
+      checkedResults: {},
+      solutionOpen: {},
+      solutionImages: {},
+      solutionLoading: {},
+      checkingQuestionId: "",
       durationLimitSeconds: 5400,
       isUntimed: false,
       deadlineMs: 0,
@@ -900,7 +905,7 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasLatestApi = String(state.apiVersion || "").startsWith("3.11");
+      const hasLatestApi = String(state.apiVersion || "").startsWith("3.12");
       const needsUpgrade = Boolean(state.isAdmin && !hasLatestApi);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
@@ -1018,7 +1023,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.11-sec-audit แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.12-instant-review แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -1055,6 +1060,11 @@
     state.pendingStartSetId = "";
     state.exam.attemptId = "";
     state.exam.draftDirty = false;
+    state.exam.checkedResults = {};
+    state.exam.solutionOpen = {};
+    state.exam.solutionImages = {};
+    state.exam.solutionLoading = {};
+    state.exam.checkingQuestionId = "";
     state.admin.loaded = false;
     state.admin.data = null;
     state.admin.availableQuestionSheets = [];
@@ -2088,6 +2098,7 @@
         sampleCount: Number(res.sampleCount || 0),
         passScorePercent: Number(res.passScorePercent || 0),
         draftState: res.draftState || null,
+        checkedResults: res.checkedResults || {},
         questions: res.questions || [],
         durationSeconds: Number(res.durationSeconds || 0),
         remainingSeconds: Number(res.remainingSeconds || 0),
@@ -2192,6 +2203,11 @@
     state.exam.sampleCount = Number(opts.sampleCount || 0);
     state.exam.passScorePercent = Number(opts.passScorePercent || 0);
     state.exam.draftDirty = false;
+    state.exam.checkedResults = {};
+    state.exam.solutionOpen = {};
+    state.exam.solutionImages = {};
+    state.exam.solutionLoading = {};
+    state.exam.checkingQuestionId = "";
     state.exam.questions = opts.questions || [];
     state.exam.currentIndex = 0;
     state.exam.answers = {};
@@ -2238,6 +2254,18 @@
       }
     } catch (_) {}
 
+    if (opts.checkedResults && typeof opts.checkedResults === "object" && isInstantReviewExam()) {
+      Object.keys(opts.checkedResults).forEach(function (qid) {
+        const entry = opts.checkedResults[qid];
+        if (entry && typeof entry === "object") {
+          state.exam.checkedResults[qid] = entry;
+          if (entry.studentAnswer !== undefined && entry.studentAnswer !== null) {
+            state.exam.answers[qid] = String(entry.studentAnswer);
+          }
+        }
+      });
+    }
+
     if (state.exam.questions[state.exam.currentIndex]) {
       state.exam.visited[state.exam.questions[state.exam.currentIndex].questionId] = true;
     }
@@ -2251,6 +2279,16 @@
     document.getElementById("demo-exam-banner").classList.toggle("hidden", !state.exam.isDemo);
     const exitMenuBtn = document.getElementById("btn-exit-to-menu");
     if (exitMenuBtn) exitMenuBtn.classList.toggle("hidden", state.exam.isDemo);
+
+    const isRev = isInstantReviewExam();
+    const revBanner = document.getElementById("instant-review-banner");
+    if (revBanner) revBanner.classList.toggle("hidden", !isRev);
+    ["side", "mob"].forEach(function (prefix) {
+      const stdLeg = document.getElementById(prefix + "-palette-legend-std");
+      const revLeg = document.getElementById(prefix + "-palette-legend-review");
+      if (stdLeg) stdLeg.classList.toggle("hidden", isRev);
+      if (revLeg) revLeg.classList.toggle("hidden", !isRev);
+    });
 
     showView("view-exam");
     renderCurrentQuestion();
@@ -2478,6 +2516,26 @@
     }
   }
 
+  function isInstantReviewCategory(category) {
+    const cat = String(category || "").trim().toUpperCase();
+    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL";
+  }
+
+  function isInstantReviewExam() {
+    return Boolean(!state.exam.isDemo && isInstantReviewCategory(state.exam.category));
+  }
+
+  function getCheckedQuestionResult(questionId) {
+    if (!isInstantReviewExam() || !questionId || !state.exam.checkedResults) return null;
+    return state.exam.checkedResults[questionId] || null;
+  }
+
+  function isCurrentQuestionLocked() {
+    const qs = state.exam.questions;
+    const q = qs && qs[state.exam.currentIndex];
+    return Boolean(q && getCheckedQuestionResult(q.questionId));
+  }
+
   function renderCurrentQuestion() {
     const qs = state.exam.questions;
     if (!qs || qs.length === 0) return;
@@ -2558,11 +2616,12 @@
     const mcContainer = document.getElementById("q-mc-container");
     const numContainer = document.getElementById("q-num-container");
     const clearMcBtn = document.getElementById("btn-clear-mc");
+    const isLocked = Boolean(getCheckedQuestionResult(q.questionId));
 
     if (q.questionType === "MC") {
       mcContainer.classList.remove("hidden");
       numContainer.classList.add("hidden");
-      clearMcBtn.classList.remove("hidden");
+      clearMcBtn.classList.toggle("hidden", isLocked);
       renderMcChoices(q);
     } else {
       mcContainer.classList.add("hidden");
@@ -2570,6 +2629,8 @@
       clearMcBtn.classList.add("hidden");
       renderNumAnswerBox(q);
     }
+
+    renderInstantReviewPanel(q);
 
     document.getElementById("btn-prev-q").disabled = idx === 0;
     const nextBtn = document.getElementById("btn-next-q");
@@ -2585,14 +2646,31 @@
 
   function renderMcChoices(q) {
     const mcContainer = document.getElementById("q-mc-container");
-    const selectedVal = state.exam.answers[q.questionId] || "";
+    const checked = getCheckedQuestionResult(q.questionId);
+    const solOpen = Boolean(checked && state.exam.solutionOpen && state.exam.solutionOpen[q.questionId]);
+    const selectedVal = checked ? String(checked.studentAnswer || "") : state.exam.answers[q.questionId] || "";
     mcContainer.innerHTML = "";
 
     (q.choices || []).forEach(function (choiceText, cIdx) {
       const choiceKey = String(cIdx + 1);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "choice-card" + (selectedVal === choiceKey ? " selected" : "");
+      btn.className = "choice-card" + (!checked && selectedVal === choiceKey ? " selected" : "");
+
+      let tagText = "";
+      if (checked) {
+        const isPicked = choiceKey === String(checked.studentAnswer || "");
+        const isRight = choiceKey === String(checked.correctAnswer || "");
+        btn.classList.add("is-locked");
+        btn.setAttribute("aria-disabled", "true");
+        if (isPicked) {
+          btn.classList.add(checked.isCorrect ? "is-checked-correct" : "is-checked-wrong");
+          tagText = checked.isCorrect ? "✓ คำตอบของคุณ (ถูกต้อง)" : "✗ คำตอบที่คุณเลือก";
+        } else if (solOpen && isRight) {
+          btn.classList.add("is-checked-correct");
+          tagText = "✓ คำตอบที่ถูกต้อง";
+        }
+      }
 
       const badge = document.createElement("span");
       badge.className = "choice-index";
@@ -2627,7 +2705,15 @@
       btn.appendChild(badge);
       btn.appendChild(content);
 
+      if (tagText) {
+        const tagSpan = document.createElement("span");
+        tagSpan.className = "choice-check-tag";
+        tagSpan.textContent = tagText;
+        btn.appendChild(tagSpan);
+      }
+
       btn.addEventListener("click", function () {
+        if (getCheckedQuestionResult(q.questionId)) return;
         state.exam.answers[q.questionId] = choiceKey;
         renderMcChoices(q);
         renderExamPalettes();
@@ -2637,6 +2723,417 @@
 
       mcContainer.appendChild(btn);
     });
+  }
+
+  function renderInstantReviewPanel(q) {
+    const actionBar = document.getElementById("q-instant-action-bar");
+    const feedbackCard = document.getElementById("q-instant-feedback");
+    const checkBtn = document.getElementById("btn-check-question");
+    const badgeEl = document.getElementById("q-instant-badge");
+    const scoreTextEl = document.getElementById("q-instant-score-text");
+    const toggleBtn = document.getElementById("btn-toggle-instant-solution");
+    const solWrap = document.getElementById("q-instant-solution-wrap");
+
+    if (!actionBar || !feedbackCard) return;
+
+    if (!isInstantReviewExam() || !q) {
+      actionBar.classList.add("hidden");
+      feedbackCard.classList.add("hidden");
+      if (solWrap) {
+        solWrap.innerHTML = "";
+        solWrap.classList.add("hidden");
+      }
+      return;
+    }
+
+    const checked = getCheckedQuestionResult(q.questionId);
+    if (!checked) {
+      actionBar.classList.remove("hidden");
+      feedbackCard.classList.add("hidden");
+      if (solWrap) {
+        solWrap.innerHTML = "";
+        solWrap.classList.add("hidden");
+      }
+      if (checkBtn) {
+        const isBusy = state.exam.checkingQuestionId === q.questionId;
+        checkBtn.disabled = isBusy;
+        checkBtn.textContent = isBusy ? "กำลังตรวจคำตอบ..." : "✓ ส่งคำตอบข้อนี้ (ตรวจทันที)";
+      }
+      return;
+    }
+
+    actionBar.classList.add("hidden");
+    feedbackCard.classList.remove("hidden");
+    feedbackCard.classList.toggle("is-correct", Boolean(checked.isCorrect));
+    feedbackCard.classList.toggle("is-wrong", !checked.isCorrect);
+
+    const pts = Number(checked.maxScore || q.points || (q.questionType === "NUM" ? 5 : 3));
+    const earned = Number(checked.scoreEarned || 0);
+    if (badgeEl) {
+      badgeEl.className = checked.isCorrect ? "review-badge-correct" : "review-badge-wrong";
+      badgeEl.textContent = checked.isCorrect ? "✓ ตอบถูก" : "✗ ตอบผิด";
+    }
+    if (scoreTextEl) {
+      scoreTextEl.textContent = checked.isCorrect
+        ? "ได้ +" + earned + " / " + pts + " คะแนน"
+        : "ได้ 0 / " + pts + " คะแนน (กด “ดูเฉลยข้อนี้” เพื่อตรวจคำตอบที่ถูกและวิธีทำ)";
+    }
+
+    const isSolOpen = Boolean(state.exam.solutionOpen && state.exam.solutionOpen[q.questionId]);
+    if (toggleBtn) {
+      toggleBtn.textContent = isSolOpen ? "▲ ซ่อนเฉลยข้อนี้" : "📖 ดูเฉลยข้อนี้";
+    }
+
+    if (!solWrap) return;
+    solWrap.innerHTML = "";
+    solWrap.classList.toggle("hidden", !isSolOpen);
+    if (!isSolOpen) return;
+
+    const keyBox = document.createElement("div");
+    keyBox.className = "instant-correct-key-box";
+
+    if (q.questionType === "MC") {
+      keyBox.innerHTML =
+        "<div>เฉลยที่ถูกต้อง: <strong style='color:var(--status-success);'>ตัวเลือกที่ " +
+        escapeHtml(String(checked.correctAnswer || "-")) +
+        "</strong> (คำตอบที่คุณเลือก: <strong>ตัวเลือกที่ " +
+        escapeHtml(String(checked.studentAnswer || "-")) +
+        "</strong>)</div>";
+      solWrap.appendChild(keyBox);
+    } else {
+      const revSpec = getNumericFormatSpec(state.exam.category);
+      const parsedCorr = parseClientNumericAnswerKey(checked.correctAnswer, { ...revSpec, allowMulti: true }, false);
+      const slotCount = Math.max(1, Number(checked.numSlotCount || q.numSlotCount || 0), parsedCorr.slots.length);
+      const slotLabels = Array.isArray(checked.numSlotLabels) && checked.numSlotLabels.length
+        ? checked.numSlotLabels
+        : Array.isArray(q.numSlotLabels)
+        ? q.numSlotLabels
+        : [];
+      const slotResults = Array.isArray(checked.numSlotResults) ? checked.numSlotResults : [];
+      const rawStuStr = String(checked.studentAnswer || "");
+      const stuParts = rawStuStr === "" ? [] : rawStuStr.split(";");
+
+      if (slotCount <= 1) {
+        const lbl = String(slotLabels[0] || "").trim();
+        if (lbl) {
+          const lblDiv = document.createElement("div");
+          lblDiv.style.cssText = "font-weight:700; color:var(--brand-navy); font-size:14px; margin-bottom:6px;";
+          setMathText(lblDiv, lbl);
+          keyBox.appendChild(lblDiv);
+        }
+        const stuVal = String(stuParts[0] || "").trim();
+        const stuDisplay = stuVal ? formatHumanNumeric(stuVal) + " (" + stuVal + ")" : "ไม่ได้ตอบ";
+        const accepted = parsedCorr.slots[0] || [];
+        const corrLabel = accepted.length > 1 ? "เฉลยที่ยอมรับ" : "เฉลยที่ถูกต้อง";
+        const corrDisplay =
+          accepted.length > 1
+            ? formatDisplayAlternatives(accepted)
+            : accepted[0]
+            ? formatHumanNumeric(accepted[0]) + " (" + accepted[0] + ")"
+            : String(checked.correctAnswer || "-");
+        const line = document.createElement("div");
+        line.style.cssText = "display:flex; gap:18px; flex-wrap:wrap;";
+        line.innerHTML =
+          "<span>คำตอบของคุณ: <strong style='font-family:var(--font-mono);'>" +
+          escapeHtml(stuDisplay) +
+          "</strong></span>" +
+          "<span>" +
+          corrLabel +
+          ": <strong style='font-family:var(--font-mono); color:var(--status-success);'>" +
+          escapeHtml(corrDisplay) +
+          "</strong></span>";
+        keyBox.appendChild(line);
+        solWrap.appendChild(keyBox);
+      } else {
+        const multiList = document.createElement("div");
+        multiList.className = "review-num-multi-list";
+        multiList.style.marginBottom = "12px";
+        let anyRight = false;
+
+        for (let si = 0; si < slotCount; si++) {
+          const accepted = parsedCorr.slots[si] || [];
+          const stuVal = String(stuParts[si] || "").trim();
+          const isSlotOk =
+            slotResults[si] !== undefined
+              ? Boolean(slotResults[si])
+              : Boolean(stuVal && accepted.some(function (c) { return Number(c) === Number(stuVal); }));
+          if (isSlotOk) anyRight = true;
+
+          const row = document.createElement("div");
+          row.className = "review-num-slot-row " + (isSlotOk ? "is-correct" : "is-wrong");
+
+          const infoCol = document.createElement("div");
+          infoCol.style.cssText = "display:flex; flex-direction:column; gap:4px; flex:1; min-width:200px;";
+
+          const titleLine = document.createElement("div");
+          titleLine.style.cssText = "font-weight:700; color:var(--brand-navy);";
+          const chTitle = document.createElement("span");
+          chTitle.textContent = "ช่องคำตอบที่ " + (si + 1);
+          titleLine.appendChild(chTitle);
+          const lbl = String(slotLabels[si] || "").trim();
+          if (lbl) {
+            titleLine.appendChild(document.createTextNode(" : "));
+            const lblSpan = document.createElement("span");
+            setMathText(lblSpan, lbl);
+            titleLine.appendChild(lblSpan);
+          }
+          infoCol.appendChild(titleLine);
+
+          const ansLine = document.createElement("div");
+          ansLine.style.cssText = "display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px;";
+          const stuDisplay = stuVal ? formatHumanNumeric(stuVal) + " (" + stuVal + ")" : "ไม่ได้ตอบ";
+          const corrDisplay = accepted.length ? formatDisplayAlternatives(accepted) : "-";
+          ansLine.innerHTML =
+            "<span>คำตอบของคุณ: <strong style='font-family:var(--font-mono);'>" +
+            escapeHtml(stuDisplay) +
+            "</strong></span>" +
+            "<span>เฉลยที่ยอมรับ: <strong style='font-family:var(--font-mono); color:var(--status-success);'>" +
+            escapeHtml(corrDisplay) +
+            "</strong></span>";
+          infoCol.appendChild(ansLine);
+
+          const badge = document.createElement("span");
+          badge.className = "review-num-slot-badge";
+          badge.textContent = isSlotOk ? "✓ ถูก" : "✗ ผิด";
+
+          row.appendChild(infoCol);
+          row.appendChild(badge);
+          multiList.appendChild(row);
+        }
+
+        if (!checked.isCorrect && anyRight) {
+          const noteEl = document.createElement("div");
+          noteEl.style.cssText = "font-size:12.5px; color:var(--status-danger); font-weight:600; padding:4px 2px;";
+          noteEl.textContent =
+            "※ ตอบถูกบางช่องยังไม่นับคะแนน (ต้องตอบถูกครบทั้ง " + slotCount + " ช่องจึงจะได้คะแนนข้อนี้)";
+          multiList.appendChild(noteEl);
+        }
+        solWrap.appendChild(multiList);
+      }
+    }
+
+    if (checked.hasSolutionImage || checked.solutionNote || checked.solutionVideoUrl) {
+      const solBox = document.createElement("div");
+      solBox.className = "solution-box";
+      solBox.style.marginTop = "0";
+
+      const solTitle = document.createElement("div");
+      solTitle.style.cssText = "font-weight:700; font-size:14.5px; margin-bottom:10px; color:var(--brand-navy);";
+      if (checked.hasSolutionImage) {
+        solTitle.textContent = "วิธีทำและเฉลยละเอียด (แตะที่รูปเพื่อขยายเต็มจอ)";
+      } else if (checked.solutionVideoUrl) {
+        solTitle.textContent = "วิธีทำและคลิปวิดีโอเฉลยละเอียด";
+      } else {
+        solTitle.textContent = "วิธีทำและเฉลยละเอียด";
+      }
+      solBox.appendChild(solTitle);
+
+      if (checked.solutionNote) {
+        const noteDiv = document.createElement("div");
+        noteDiv.className = "solution-note-alert";
+        setMathText(noteDiv, checked.solutionNote);
+        solBox.appendChild(noteDiv);
+      }
+
+      if (checked.hasSolutionImage) {
+        const imgWrap = document.createElement("div");
+        imgWrap.className = "solution-img-wrap";
+        imgWrap.id = "exam-sol-img-slot-" + q.questionId;
+
+        const hasCached = Boolean(
+          state.exam.solutionImages &&
+            Object.prototype.hasOwnProperty.call(state.exam.solutionImages, q.questionId)
+        );
+        if (hasCached) {
+          injectSolutionImageElement(imgWrap, state.exam.solutionImages[q.questionId], q.questionId);
+        } else {
+          imgWrap.innerHTML =
+            '<span style="font-size:13.5px; color:var(--ink-muted);">กำลังดึงภาพวิธีทำเฉลยลายมือจาก Google Drive...</span>';
+        }
+        solBox.appendChild(imgWrap);
+      }
+
+      if (checked.solutionVideoUrl) {
+        const ytPlayer = buildYoutubeSolutionPlayerEl(checked.solutionVideoUrl);
+        if (ytPlayer) solBox.appendChild(ytPlayer);
+      }
+
+      solWrap.appendChild(solBox);
+    } else {
+      const emptySol = document.createElement("div");
+      emptySol.style.cssText = "font-size:13px; color:var(--ink-muted); padding:2px 0;";
+      emptySol.textContent = "ข้อนี้ยังไม่มีภาพวิธีทำหรือคลิปเฉลยเพิ่มเติม";
+      solWrap.appendChild(emptySol);
+    }
+  }
+
+  async function checkCurrentReviewQuestion() {
+    if (!isInstantReviewExam() || state.exam.isSubmitting) return;
+    const qs = state.exam.questions;
+    const q = qs && qs[state.exam.currentIndex];
+    if (!q || getCheckedQuestionResult(q.questionId) || state.exam.checkingQuestionId) return;
+
+    if (q.questionType === "NUM") {
+      const slotCount = Math.max(1, Number(q.numSlotCount || 1));
+      if (slotCount > 1) {
+        const multiWrap = document.getElementById("q-num-multi-wrap");
+        if (multiWrap) {
+          multiWrap.querySelectorAll(".num-slot-quick-input").forEach(function (inp) {
+            if (String(inp.value || "").trim() !== "") {
+              syncMultiNumSlotFromInput(Number(inp.getAttribute("data-slot-idx") || 0), true);
+            }
+          });
+        }
+      } else {
+        const qInp = document.getElementById("input-num-quick");
+        if (qInp && String(qInp.value || "").trim() !== "") {
+          syncFromQuickNumberInput(true);
+        }
+      }
+    }
+
+    const ans = state.exam.answers[q.questionId] || "";
+    if (!isQuestionFullyAnswered(q, ans)) {
+      showToast("กรุณาเลือกคำตอบ (หรือกรอกตัวเลขให้ครบทุกช่อง) ก่อนกดส่งตรวจข้อนี้", "warn", 4000);
+      return;
+    }
+
+    const attId = state.exam.attemptId;
+    const qid = q.questionId;
+    state.exam.checkingQuestionId = qid;
+    renderInstantReviewPanel(q);
+
+    try {
+      const res = await callApi("checkReviewQuestion", {
+        sessionToken: state.sessionToken,
+        attemptId: attId,
+        questionId: qid,
+        answer: ans,
+      });
+      if (state.exam.attemptId !== attId) return;
+
+      if (!state.exam.checkedResults || typeof state.exam.checkedResults !== "object") {
+        state.exam.checkedResults = {};
+      }
+      if (!state.exam.solutionOpen || typeof state.exam.solutionOpen !== "object") {
+        state.exam.solutionOpen = {};
+      }
+
+      state.exam.checkedResults[qid] = res;
+      if (res.studentAnswer !== undefined && res.studentAnswer !== null) {
+        state.exam.answers[qid] = String(res.studentAnswer);
+      }
+      state.exam.solutionOpen[qid] = false;
+      state.exam.checkingQuestionId = "";
+
+      renderCurrentQuestion();
+      renderExamPalettes();
+      showToast(
+        res.isCorrect
+          ? "✓ ถูกต้อง! ได้ +" + res.scoreEarned + " คะแนน (กด “ดูเฉลยข้อนี้” ได้เลย)"
+          : "✗ ยังไม่ถูก (0 คะแนน) — กด “ดูเฉลยข้อนี้” เพื่อดูคำตอบและวิธีทำได้เลย",
+        res.isCorrect ? "ok" : "warn",
+        4000
+      );
+    } catch (err) {
+      if (state.exam.attemptId === attId) {
+        state.exam.checkingQuestionId = "";
+        renderInstantReviewPanel(q);
+      }
+      const msg = String((err && err.message) || err || "");
+      if (msg.indexOf("ไม่พบคำสั่ง API") !== -1) {
+        showToast(
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.12-instant-review และ Deploy เวอร์ชันใหม่",
+          "warn",
+          6500
+        );
+      } else {
+        showToast(msg || "ตรวจคำตอบข้อนี้ไม่สำเร็จ", "danger", 5000);
+      }
+    }
+  }
+
+  function toggleInstantQuestionSolution() {
+    if (!isInstantReviewExam()) return;
+    const qs = state.exam.questions;
+    const q = qs && qs[state.exam.currentIndex];
+    if (!q) return;
+    const checked = getCheckedQuestionResult(q.questionId);
+    if (!checked) return;
+
+    if (!state.exam.solutionOpen || typeof state.exam.solutionOpen !== "object") {
+      state.exam.solutionOpen = {};
+    }
+    const nextOpen = !state.exam.solutionOpen[q.questionId];
+    state.exam.solutionOpen[q.questionId] = nextOpen;
+
+    renderCurrentQuestion();
+
+    if (
+      nextOpen &&
+      checked.hasSolutionImage &&
+      !(
+        state.exam.solutionImages &&
+        Object.prototype.hasOwnProperty.call(state.exam.solutionImages, q.questionId)
+      )
+    ) {
+      fetchSingleExamSolutionImage(state.exam.attemptId, q.questionId);
+    }
+  }
+
+  async function fetchSingleExamSolutionImage(attemptId, questionId) {
+    if (!attemptId || !questionId || !state.sessionToken) return;
+    if (!state.exam.solutionLoading || typeof state.exam.solutionLoading !== "object") {
+      state.exam.solutionLoading = {};
+    }
+    if (state.exam.solutionLoading[questionId]) return;
+    state.exam.solutionLoading[questionId] = true;
+
+    const slot = document.getElementById("exam-sol-img-slot-" + questionId);
+    if (slot) {
+      slot.innerHTML =
+        '<span style="font-size:13.5px; color:var(--ink-muted);">กำลังดึงภาพวิธีทำเฉลยลายมือจาก Google Drive...</span>';
+    }
+
+    try {
+      const res = await callApi("getSolutionImages", {
+        sessionToken: state.sessionToken,
+        attemptId: attemptId,
+        questionIds: [questionId],
+      });
+      if (state.exam.attemptId !== attemptId) return;
+      const imgs = (res && res.images) || {};
+      const uri = Object.prototype.hasOwnProperty.call(imgs, questionId) ? imgs[questionId] : "";
+      if (!state.exam.solutionImages || typeof state.exam.solutionImages !== "object") {
+        state.exam.solutionImages = {};
+      }
+      state.exam.solutionImages[questionId] = uri;
+
+      const curSlot = document.getElementById("exam-sol-img-slot-" + questionId);
+      if (curSlot) injectSolutionImageElement(curSlot, uri, questionId);
+    } catch (err) {
+      if (state.exam.attemptId !== attemptId) return;
+      const curSlot = document.getElementById("exam-sol-img-slot-" + questionId);
+      if (curSlot) {
+        curSlot.innerHTML = "";
+        const errSpan = document.createElement("span");
+        errSpan.style.cssText = "font-size:13px; color:var(--status-danger); margin-right:10px;";
+        errSpan.textContent = "โหลดภาพเฉลยไม่สำเร็จ: " + ((err && err.message) || "เกิดข้อผิดพลาด");
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "btn-retry-img";
+        retryBtn.textContent = "↻ ลองโหลดภาพเฉลยอีกครั้ง";
+        retryBtn.addEventListener("click", function () {
+          fetchSingleExamSolutionImage(attemptId, questionId);
+        });
+        curSlot.appendChild(errSpan);
+        curSlot.appendChild(retryBtn);
+      }
+    } finally {
+      if (state.exam.solutionLoading) {
+        delete state.exam.solutionLoading[questionId];
+      }
+    }
   }
 
   /* ==========================================================================
@@ -2957,26 +3454,44 @@
   function updateMultiNumProgressUI(q, values) {
     const wrap = document.getElementById("q-num-multi-wrap");
     if (!wrap || !q) return;
+    const checked = getCheckedQuestionResult(q.questionId);
+    const slotResults = checked && Array.isArray(checked.numSlotResults) ? checked.numSlotResults : [];
     const slotCount = Math.max(1, Number(q.numSlotCount || 1));
     let filledCount = 0;
+    let rightSlots = 0;
     for (let i = 0; i < slotCount; i++) {
       const val = values[i] || "";
       if (val) filledCount++;
       const card = wrap.querySelector('.num-slot-card[data-slot-idx="' + i + '"]');
       const statusEl = card ? card.querySelector(".num-slot-status") : null;
-      if (statusEl) {
+      if (checked && slotResults[i] !== undefined) {
+        const ok = Boolean(slotResults[i]);
+        if (ok) rightSlots++;
+        if (statusEl) {
+          statusEl.classList.toggle("is-filled", ok);
+          statusEl.style.color = ok ? "var(--status-success)" : "var(--status-danger)";
+          statusEl.textContent = ok ? "✓ ถูก" : "✗ ผิด";
+        }
+      } else if (statusEl) {
+        statusEl.style.color = "";
         statusEl.classList.toggle("is-filled", Boolean(val));
         statusEl.textContent = val ? "✓ " + val : "ยังไม่ได้ตอบ";
       }
     }
     const progEl = wrap.querySelector(".num-multi-progress");
     if (progEl) {
-      progEl.classList.toggle("is-complete", filledCount === slotCount);
-      progEl.classList.toggle("is-partial", filledCount > 0 && filledCount < slotCount);
-      progEl.textContent =
-        filledCount === slotCount
-          ? "✓ กรอกครบทั้ง " + slotCount + " ช่องแล้ว"
-          : "กรอกแล้ว " + filledCount + " / " + slotCount + " ช่อง";
+      if (checked) {
+        progEl.classList.toggle("is-complete", rightSlots === slotCount);
+        progEl.classList.toggle("is-partial", rightSlots > 0 && rightSlots < slotCount);
+        progEl.textContent = "ตรวจแล้ว • ถูก " + rightSlots + " / " + slotCount + " ช่อง";
+      } else {
+        progEl.classList.toggle("is-complete", filledCount === slotCount);
+        progEl.classList.toggle("is-partial", filledCount > 0 && filledCount < slotCount);
+        progEl.textContent =
+          filledCount === slotCount
+            ? "✓ กรอกครบทั้ง " + slotCount + " ช่องแล้ว"
+            : "กรอกแล้ว " + filledCount + " / " + slotCount + " ช่อง";
+      }
     }
   }
 
@@ -2984,6 +3499,7 @@
     const wrap = document.getElementById("q-num-multi-wrap");
     if (!wrap || !q) return;
     const activeSpec = spec || getCurrentExamNumericSpec();
+    const checked = getCheckedQuestionResult(q.questionId);
     const slotCount = Math.max(2, Number(q.numSlotCount || 2));
     const labels = Array.isArray(q.numSlotLabels) ? q.numSlotLabels : [];
     const savedVals = getMultiNumSlotValues(q, activeSpec);
@@ -3040,12 +3556,14 @@
         : "พิมพ์ตัวเลขช่องที่ " + (si + 1) + " เช่น 25.5";
       quickInp.setAttribute("aria-label", "พิมพ์คำตอบช่องที่ " + (si + 1));
       quickInp.value = val ? formatHumanNumeric(val) : "";
+      quickInp.disabled = Boolean(checked);
 
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.className = "btn btn-secondary btn-sm btn-clear-num-slot";
       clearBtn.setAttribute("data-slot-idx", String(si));
       clearBtn.textContent = "ล้างช่องนี้";
+      clearBtn.disabled = Boolean(checked);
 
       quickRow.appendChild(quickInp);
       quickRow.appendChild(clearBtn);
@@ -3067,6 +3585,7 @@
         dInp.setAttribute("data-digit-idx", String(i));
         dInp.setAttribute("aria-label", "ช่องที่ " + (si + 1) + " " + (intLabels[i] || "หลักที่ " + (i + 1)));
         dInp.value = digitsOnly ? digitsOnly[i] || "" : "";
+        dInp.disabled = Boolean(checked);
         gridRow.appendChild(dInp);
       }
 
@@ -3087,6 +3606,7 @@
         dInp.setAttribute("data-digit-idx", String(idx));
         dInp.setAttribute("aria-label", "ช่องที่ " + (si + 1) + " ทศนิยมตำแหน่งที่ " + (d + 1));
         dInp.value = digitsOnly ? digitsOnly[idx] || "" : "";
+        dInp.disabled = Boolean(checked);
         gridRow.appendChild(dInp);
       }
 
@@ -3102,6 +3622,7 @@
     clearAllBtn.type = "button";
     clearAllBtn.className = "btn btn-ghost btn-sm btn-clear-all-num-slots";
     clearAllBtn.textContent = "ล้างคำตอบทุกช่อง";
+    clearAllBtn.disabled = Boolean(checked);
 
     footer.appendChild(progSpan);
     footer.appendChild(clearAllBtn);
@@ -3113,7 +3634,7 @@
 
   function syncMultiNumSlotFromDigits(slotIdx) {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
     const spec = getCurrentExamNumericSpec();
     const wrap = document.getElementById("q-num-multi-wrap");
     const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
@@ -3155,7 +3676,7 @@
 
   function syncMultiNumSlotFromInput(slotIdx, fillCellsImmediately) {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
     const spec = getCurrentExamNumericSpec();
     const wrap = document.getElementById("q-num-multi-wrap");
     const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
@@ -3195,7 +3716,7 @@
 
   function clearMultiNumSlot(slotIdx) {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
     const spec = getCurrentExamNumericSpec();
     const wrap = document.getElementById("q-num-multi-wrap");
     const card = wrap ? wrap.querySelector('.num-slot-card[data-slot-idx="' + slotIdx + '"]') : null;
@@ -3216,7 +3737,7 @@
 
   function clearAllMultiNumSlots() {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
     const spec = getCurrentExamNumericSpec();
     const wrap = document.getElementById("q-num-multi-wrap");
     if (wrap) {
@@ -3239,6 +3760,10 @@
 
   function renderNumAnswerBox(q) {
     const spec = getCurrentExamNumericSpec();
+    const checked = getCheckedQuestionResult(q && q.questionId);
+    const numContainer = document.getElementById("q-num-container");
+    if (numContainer) numContainer.classList.toggle("is-locked", Boolean(checked));
+
     const slotCount = Math.max(1, Number((q && q.numSlotCount) || 1));
     const labels = Array.isArray(q && q.numSlotLabels) ? q.numSlotLabels : [];
     const singleWrap = document.getElementById("q-num-single-wrap");
@@ -3272,6 +3797,7 @@
     ensureDigitGridForSpec(spec);
     const rawSaved = String(state.exam.answers[q.questionId] || "").split(";")[0].trim();
     const quickInput = document.getElementById("input-num-quick");
+    const clearNumBtn = document.getElementById("btn-clear-num");
     const codePreview = document.getElementById("num-formatted-code");
     const normalizedSaved =
       rawSaved && /^\d+(?:\.\d+)?$/.test(rawSaved)
@@ -3283,23 +3809,31 @@
       const digitsOnly = normalizedSaved.replace(".", "");
       for (let i = 0; i < spec.totalDigits; i++) {
         const cell = document.getElementById("digit-" + i);
-        if (cell) cell.value = digitsOnly[i] || "";
+        if (cell) {
+          cell.value = digitsOnly[i] || "";
+          cell.disabled = Boolean(checked);
+        }
       }
       quickInput.value = formatHumanNumeric(normalizedSaved);
       codePreview.textContent = normalizedSaved;
     } else {
       for (let i = 0; i < spec.totalDigits; i++) {
         const cell = document.getElementById("digit-" + i);
-        if (cell) cell.value = "";
+        if (cell) {
+          cell.value = "";
+          cell.disabled = Boolean(checked);
+        }
       }
       quickInput.value = "";
       codePreview.textContent = "ยังไม่ได้ระบุคำตอบ";
     }
+    quickInput.disabled = Boolean(checked);
+    if (clearNumBtn) clearNumBtn.disabled = Boolean(checked);
   }
 
   function syncFromDigitCells() {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
 
     const spec = getCurrentExamNumericSpec();
     ensureDigitGridForSpec(spec);
@@ -3341,7 +3875,7 @@
 
   function syncFromQuickNumberInput(fillCellsImmediately) {
     const q = state.exam.questions[state.exam.currentIndex];
-    if (!q || q.questionType !== "NUM") return;
+    if (!q || q.questionType !== "NUM" || isCurrentQuestionLocked()) return;
 
     const spec = getCurrentExamNumericSpec();
     ensureDigitGridForSpec(spec);
@@ -3540,20 +4074,37 @@
         }
       }
 
+      const isReviewMode = isInstantReviewExam();
       info.statuses.forEach(function (st) {
         const q = st.q;
+        const checked = isReviewMode ? getCheckedQuestionResult(q.questionId) : null;
         const btn = document.createElement("button");
         btn.type = "button";
 
+        let stateClass = "";
+        if (checked) {
+          stateClass = checked.isCorrect ? " checked-correct" : " checked-wrong";
+        } else if (st.isAns) {
+          stateClass = isReviewMode ? " pending-check" : " answered";
+        } else if (st.isSkipped) {
+          stateClass = " skipped";
+        }
+
         btn.className =
           "pal-btn" +
-          (st.isAns ? " answered" : st.isSkipped ? " skipped" : "") +
+          stateClass +
           (st.isCur ? " current" : "") +
           (st.isFlag ? " flagged" : "");
 
         let subLabel = "—";
-        if (st.isAns) {
-          subLabel = q.questionType === "MC" ? "ตอบ (" + st.ans + ")" : "✓ ตอบ";
+        if (checked) {
+          subLabel = checked.isCorrect ? "✓ ถูก" : "✗ ผิด";
+        } else if (st.isAns) {
+          subLabel = isReviewMode
+            ? "รอส่ง"
+            : q.questionType === "MC"
+            ? "ตอบ (" + st.ans + ")"
+            : "✓ ตอบ";
         } else if (st.isSkipped) {
           subLabel = "ข้าม";
         } else if (st.isCur) {
@@ -3589,7 +4140,33 @@
   function updateProgressCounter() {
     const info = computeQuestionStatuses();
     const total = (state.exam.questions || []).length;
+    const isReviewMode = isInstantReviewExam();
     let txt = "ตอบแล้ว " + info.answeredCount + "/" + total;
+    if (isReviewMode) {
+      let checkedCount = 0;
+      let earnedSum = 0;
+      let checkedMaxSum = 0;
+      (state.exam.questions || []).forEach(function (q) {
+        const chk = getCheckedQuestionResult(q.questionId);
+        if (chk) {
+          checkedCount++;
+          earnedSum += Number(chk.scoreEarned || 0);
+          checkedMaxSum += Number(chk.maxScore || 0);
+        }
+      });
+      if (checkedCount > 0) {
+        txt =
+          "ตรวจแล้ว " +
+          checkedCount +
+          "/" +
+          total +
+          " • ได้ " +
+          Math.round(earnedSum * 100) / 100 +
+          "/" +
+          Math.round(checkedMaxSum * 100) / 100 +
+          " คะแนน";
+      }
+    }
     if (info.skippedSeqs.length > 0) {
       txt += " • ข้าม " + info.skippedSeqs.length + " ข้อ";
     }
@@ -3615,17 +4192,28 @@
     }
 
     const qs = state.exam.questions || [];
+    const isReviewMode = isInstantReviewExam();
     let answered = 0;
     let flagged = 0;
+    let checkedCount = 0;
     const missingSeqs = [];
     qs.forEach(function (q) {
       if (state.exam.answers[q.questionId]) answered++;
       else missingSeqs.push(q.seqNo);
       if (state.exam.flags[q.questionId]) flagged++;
+      if (isReviewMode && getCheckedQuestionResult(q.questionId)) checkedCount++;
     });
     const unanswered = qs.length - answered;
 
     let msg = "คุณตอบข้อสอบไปแล้ว " + answered + " ข้อ จากทั้งหมด " + qs.length + " ข้อ";
+    if (isReviewMode && checkedCount > 0) {
+      msg +=
+        " (ตรวจรายข้อไปแล้ว " +
+        checkedCount +
+        " ข้อ" +
+        (qs.length - checkedCount > 0 ? " — ข้อที่เหลือจะถูกตรวจรวมให้อัตโนมัติตอนส่ง" : "") +
+        ")";
+    }
     if (unanswered > 0) {
       msg += " (ยังไม่ได้ตอบอีก " + unanswered + " ข้อ ได้แก่ ข้อ " + missingSeqs.join(", ") + ")";
     }
@@ -4532,11 +5120,20 @@
 
     document.getElementById("btn-clear-mc").addEventListener("click", function () {
       const q = state.exam.questions[state.exam.currentIndex];
-      if (!q) return;
+      if (!q || isCurrentQuestionLocked()) return;
       delete state.exam.answers[q.questionId];
       renderCurrentQuestion();
       renderExamPalettes();
     });
+
+    const checkQBtn = document.getElementById("btn-check-question");
+    if (checkQBtn) {
+      checkQBtn.addEventListener("click", checkCurrentReviewQuestion);
+    }
+    const toggleSolBtn = document.getElementById("btn-toggle-instant-solution");
+    if (toggleSolBtn) {
+      toggleSolBtn.addEventListener("click", toggleInstantQuestionSolution);
+    }
 
     document.getElementById("btn-prev-q").addEventListener("click", function () {
       if (state.exam.currentIndex > 0) {
@@ -4616,6 +5213,7 @@
       syncFromQuickNumberInput(true);
     });
     document.getElementById("btn-clear-num").addEventListener("click", function () {
+      if (isCurrentQuestionLocked()) return;
       quickInput.value = "";
       syncFromQuickNumberInput(true);
     });

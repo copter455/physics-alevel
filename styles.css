@@ -3750,3 +3750,193 @@ button, input, select, textarea {
   background: var(--brand-blue-soft);
   border-color: var(--brand-blue);
 }
+
+/* ==========================================================================
+   Instant Per-Question Review Mode (หมวดทบทวนบทเรียนเท่านั้น)
+   ========================================================================== */
+
+.instant-review-banner {
+  background: hsl(194, 78%, 95%);
+  border: 1px solid hsla(194, 78%, 34%, 0.28);
+  color: hsl(196, 62%, 22%);
+  border-radius: var(--radius-md);
+  padding: 11px 15px;
+  margin-bottom: 16px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.instant-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: var(--brand-blue-soft);
+  border: 1px solid hsla(214, 78%, 42%, 0.28);
+  border-radius: var(--radius-md);
+}
+
+.instant-check-btn {
+  flex-shrink: 0;
+}
+
+.instant-action-hint {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  flex: 1 1 240px;
+}
+
+.instant-feedback-card {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.instant-feedback-card.is-correct {
+  background: var(--status-success-bg);
+  border-color: hsla(152, 68%, 29%, 0.45);
+}
+
+.instant-feedback-card.is-wrong {
+  background: var(--status-danger-bg);
+  border-color: hsla(0, 72%, 44%, 0.45);
+}
+
+.instant-feedback-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.instant-feedback-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.instant-score-text {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.instant-solution-wrap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(15, 32, 64, 0.12);
+}
+
+.instant-correct-key-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 14.5px;
+  color: var(--ink-primary);
+  margin-bottom: 12px;
+}
+
+.choice-card.is-locked {
+  cursor: default;
+}
+
+.choice-card.is-locked:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.choice-card.is-checked-correct,
+.choice-card.is-checked-correct:hover {
+  border-color: var(--status-success);
+  background: var(--status-success-bg);
+  box-shadow: 0 0 0 1px var(--status-success);
+}
+
+.choice-card.is-checked-correct .choice-index {
+  background: var(--status-success);
+  border-color: var(--status-success);
+  color: #fff;
+}
+
+.choice-card.is-checked-wrong,
+.choice-card.is-checked-wrong:hover {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+  box-shadow: 0 0 0 1px var(--status-danger);
+}
+
+.choice-card.is-checked-wrong .choice-index {
+  background: var(--status-danger);
+  border-color: var(--status-danger);
+  color: #fff;
+}
+
+.choice-check-tag {
+  font-size: 12.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.choice-card.is-checked-correct .choice-check-tag {
+  color: var(--status-success);
+}
+
+.choice-card.is-checked-wrong .choice-check-tag {
+  color: var(--status-danger);
+}
+
+.numeric-answer-panel.is-locked {
+  background: var(--bg-subtle);
+  opacity: 0.94;
+}
+
+.numeric-answer-panel.is-locked .digit-cell,
+.numeric-answer-panel.is-locked .form-input {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-secondary);
+  cursor: not-allowed;
+}
+
+.pal-btn.checked-correct {
+  background: var(--status-success);
+  border-color: var(--status-success);
+  color: #fff;
+}
+
+.pal-btn.checked-wrong {
+  background: var(--status-danger);
+  border-color: var(--status-danger);
+  color: #fff;
+}
+
+.pal-btn.pending-check {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+  color: var(--brand-navy);
+}
+
+@media (max-width: 720px) {
+  .instant-check-btn {
+    width: 100%;
+  }
+  .choice-card {
+    flex-wrap: wrap;
+  }
+  .choice-check-tag {
+    margin-left: 46px;
+  }
+}
+

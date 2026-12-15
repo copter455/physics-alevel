@@ -21,7 +21,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.11.0" />
+  <link rel="stylesheet" href="styles.css?v=3.12.0" />
 </head>
 <body>
 
@@ -261,11 +261,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.11-sec-audit -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.12-instant-review -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.11-sec-audit</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.12-instant-review</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับการย้ายโจทย์ข้ามหัวข้อเมื่อแก้ไขบทเรียน, คำตอบอัตนัยหลายช่อง/หลายคำตอบ และ Google Sign-In กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับการส่งตรวจคำตอบและดูเฉลยรายข้อทันทีในหมวดทบทวนบทเรียน, การย้ายโจทย์ข้ามหัวข้อ และ Google Sign-In กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -358,6 +358,7 @@
                 <span class="pillar-preview-chip">20 บทเรียน สสวท.</span>
                 <span class="pillar-preview-chip">แบ่งตามเรื่อง</span>
                 <span class="pillar-preview-chip">ไม่จำกัดเวลา</span>
+                <span class="pillar-preview-chip">ตรวจและดูเฉลยรายข้อ</span>
               </div>
             </div>
             <div class="pillar-card-footer">
@@ -492,6 +493,10 @@
           </button>
         </div>
 
+        <div id="instant-review-banner" class="instant-review-banner hidden">
+          <strong>โหมดทบทวนบทเรียน:</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนทันทีและกดดูเฉลยละเอียดได้รายข้อ
+        </div>
+
         <div class="q-meta-bar">
           <div class="q-number-badge">
             <span id="q-current-pill" class="q-num-pill">ข้อที่ 1 / 30</span>
@@ -553,6 +558,27 @@
           <div id="q-num-multi-wrap" class="hidden"></div>
         </div>
 
+        <!-- แถบตรวจคำตอบและดูเฉลยรายข้อ (แสดงเฉพาะหมวดทบทวนบทเรียน) -->
+        <div id="q-instant-action-bar" class="instant-action-bar hidden">
+          <button id="btn-check-question" type="button" class="btn btn-primary instant-check-btn">
+            ✓ ส่งคำตอบข้อนี้ (ตรวจทันที)
+          </button>
+          <span class="instant-action-hint">กดส่งเพื่อรู้คะแนนและปลดล็อกเฉลยข้อนี้ทันที (ส่งแล้วจะไม่สามารถแก้คำตอบข้อนี้ได้)</span>
+        </div>
+
+        <div id="q-instant-feedback" class="instant-feedback-card hidden" aria-live="polite">
+          <div class="instant-feedback-head">
+            <div class="instant-feedback-status">
+              <span id="q-instant-badge" class="review-badge-correct">✓ ตอบถูก</span>
+              <span id="q-instant-score-text" class="instant-score-text"></span>
+            </div>
+            <button id="btn-toggle-instant-solution" type="button" class="btn btn-secondary btn-sm">
+              📖 ดูเฉลยข้อนี้
+            </button>
+          </div>
+          <div id="q-instant-solution-wrap" class="instant-solution-wrap hidden"></div>
+        </div>
+
         <div class="q-footer-nav">
           <button id="btn-prev-q" type="button" class="btn btn-secondary">
             ← ข้อก่อนหน้า
@@ -599,11 +625,18 @@
         <p id="side-label-num" class="palette-section-label">ตอนที่ 2 : เติมคำตอบตัวเลข</p>
         <div id="palette-grid-num" class="palette-grid"></div>
 
-        <div class="palette-legend">
+        <div id="side-palette-legend-std" class="palette-legend">
           <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
           <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
           <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
           <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
+        </div>
+
+        <div id="side-palette-legend-review" class="palette-legend hidden">
+          <span><i class="legend-dot" style="background: var(--status-success);"></i>ตรวจแล้ว (ถูก)</span>
+          <span><i class="legend-dot" style="background: var(--status-danger);"></i>ตรวจแล้ว (ผิด)</span>
+          <span><i class="legend-dot" style="background: var(--brand-blue-soft); border: 1.5px solid var(--brand-blue);"></i>เลือกแล้ว (รอส่ง)</span>
+          <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
         </div>
       </aside>
     </div>
@@ -721,11 +754,18 @@
       <p id="mob-label-num" class="palette-section-label">ตอนที่ 2 : เติมคำตอบตัวเลข</p>
       <div id="mobile-palette-num" class="palette-grid"></div>
 
-      <div class="palette-legend">
+      <div id="mob-palette-legend-std" class="palette-legend">
         <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
         <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
         <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
         <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
+      </div>
+
+      <div id="mob-palette-legend-review" class="palette-legend hidden">
+        <span><i class="legend-dot" style="background: var(--status-success);"></i>ตรวจแล้ว (ถูก)</span>
+        <span><i class="legend-dot" style="background: var(--status-danger);"></i>ตรวจแล้ว (ผิด)</span>
+        <span><i class="legend-dot" style="background: var(--brand-blue-soft); border: 1.5px solid var(--brand-blue);"></i>เลือกแล้ว (รอส่ง)</span>
+        <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
       </div>
     </aside>
   </div>
@@ -796,7 +836,7 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.11.0"></script>
-  <script src="app.js?v=3.11.0"></script>
+  <script src="config.js?v=3.12.0"></script>
+  <script src="app.js?v=3.12.0"></script>
 </body>
 </html>
