@@ -21,7 +21,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3.11.0" />
 </head>
 <body>
 
@@ -45,7 +45,7 @@
         <button id="btn-nav-student" type="button" class="btn btn-secondary btn-sm hidden">
           โหมดสอบ (นักเรียน)
         </button>
-        <button id="btn-open-setup" type="button" class="btn btn-ghost btn-sm" title="ตั้งค่าเชื่อมต่อหลังบ้านสำหรับครู">
+        <button id="btn-open-setup" type="button" class="btn btn-ghost btn-sm hidden" title="ตั้งค่าเชื่อมต่อหลังบ้านสำหรับครู">
           ตั้งค่าระบบ (ครู)
         </button>
         <button id="btn-edit-profile" type="button" class="btn btn-secondary btn-sm hidden">
@@ -58,10 +58,11 @@
     </div>
   </header>
 
+  <main id="app-main">
   <!-- ====================================================================
        VIEW 1: AUTH / LANDING SCREEN
        ==================================================================== -->
-  <main id="view-auth" class="container">
+  <section id="view-auth" class="container">
     <div class="auth-layout">
       <section class="hero-panel" aria-labelledby="landing-main-heading">
         <span class="hero-kicker">คลังข้อสอบฟิสิกส์ 3 หมวดหลักสำหรับนักเรียน ม.4–ม.6</span>
@@ -121,36 +122,15 @@
           <div id="google-signin-button"></div>
         </div>
 
-        <!-- โหมดเข้าสู่ระบบด้วย Gmail สำหรับทดสอบ (แสดงเฉพาะเมื่อยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID แต่ต่อ GAS แล้ว) -->
-        <div id="preview-email-login-box" class="hidden">
-          <div class="divider-text">เข้าสู่ระบบด้วยบัญชี Gmail</div>
-          <form id="form-preview-login" style="display: flex; flex-direction: column; gap: 12px;">
-            <div class="form-group">
-              <label for="input-preview-email" class="form-label">อีเมล Gmail ของผู้เข้าสอบ</label>
-              <input
-                id="input-preview-email"
-                type="email"
-                class="form-input"
-                placeholder="student@gmail.com"
-                required
-                autocomplete="email"
-              />
-            </div>
-            <button id="btn-preview-login-submit" type="submit" class="btn btn-primary btn-lg">
-              เข้าสู่ระบบด้วย Gmail
-            </button>
-          </form>
-        </div>
-
         <p id="auth-status-msg" style="margin-top: 14px; margin-bottom: 0; font-size: 13.5px; color: var(--ink-muted);"></p>
       </aside>
     </div>
-  </main>
+  </section>
 
   <!-- ====================================================================
-       VIEW 1.5: STUDENT PERSONAL PROFILE PAGE (7 FIELDS: REQUIRED 1-4, OPTIONAL 5-7)
+       VIEW 1.5: STUDENT PERSONAL PROFILE PAGE (ALL 7 FIELDS REQUIRED)
        ==================================================================== -->
-  <main id="view-profile" class="container hidden" aria-label="ข้อมูลส่วนตัวนักเรียน">
+  <section id="view-profile" class="container hidden" aria-label="ข้อมูลส่วนตัวนักเรียน">
     <div class="profile-page-wrap">
       <section class="card profile-card">
         <div class="profile-card-head">
@@ -195,27 +175,27 @@
 
           <div class="profile-section">
             <div class="profile-section-head">
-              <h2 class="profile-section-title">ข้อมูลเพิ่มเติม</h2>
-              <span class="profile-badge-optional">ไม่บังคับกรอก (ข้อ 5–7)</span>
+              <h2 class="profile-section-title">ข้อมูลนักเรียนและชั้นเรียน</h2>
+              <span class="profile-badge-required">บังคับกรอก (ข้อ 5–7)</span>
             </div>
             <div class="profile-form-grid">
               <div class="form-group profile-field-full">
-                <label for="prof-student-id" class="form-label">5. รหัสนักเรียน <span class="opt-mark">(ไม่บังคับ)</span></label>
-                <input id="prof-student-id" type="text" class="form-input" placeholder="เช่น 65123 (เว้นว่างได้)" />
+                <label for="prof-student-id" class="form-label">5. รหัสนักเรียน <span class="req-mark">*</span></label>
+                <input id="prof-student-id" type="text" class="form-input" required placeholder="เช่น 65123" />
               </div>
               <div class="form-group">
-                <label for="prof-grade" class="form-label">6. ระดับชั้น <span class="opt-mark">(ไม่บังคับ)</span></label>
-                <select id="prof-grade" class="form-select">
-                  <option value="">— ไม่ระบุ —</option>
+                <label for="prof-grade" class="form-label">6. ระดับชั้น <span class="req-mark">*</span></label>
+                <select id="prof-grade" class="form-select" required>
+                  <option value="">— กรุณาเลือกระดับชั้น —</option>
                   <option value="ม.4">ม.4</option>
                   <option value="ม.5">ม.5</option>
                   <option value="ม.6">ม.6</option>
                 </select>
               </div>
               <div class="form-group">
-                <label for="prof-room" class="form-label">7. ห้อง <span class="opt-mark">(ไม่บังคับ)</span></label>
-                <select id="prof-room" class="form-select">
-                  <option value="">— ไม่ระบุ —</option>
+                <label for="prof-room" class="form-label">7. ห้อง <span class="req-mark">*</span></label>
+                <select id="prof-room" class="form-select" required>
+                  <option value="">— กรุณาเลือกห้อง —</option>
                   <option value="1">ห้อง 1</option>
                   <option value="2">ห้อง 2</option>
                   <option value="3">ห้อง 3</option>
@@ -250,12 +230,12 @@
         </form>
       </section>
     </div>
-  </main>
+  </section>
 
   <!-- ====================================================================
        VIEW 2: STUDENT PORTAL DASHBOARD & EXAM SET CATALOG
        ==================================================================== -->
-  <main id="view-portal" class="container hidden">
+  <section id="view-portal" class="container hidden">
     <section class="portal-top-bar" aria-label="ข้อมูลผู้เข้าสอบ">
       <div class="student-meta">
         <h1 id="portal-student-name">สวัสดีผู้เข้าสอบ</h1>
@@ -281,9 +261,9 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.10-moveq -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.11-sec-audit -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.10-moveq</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.11-sec-audit</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
         เพื่อรองรับการย้ายโจทย์ข้ามหัวข้อเมื่อแก้ไขบทเรียน, คำตอบอัตนัยหลายช่อง/หลายคำตอบ และ Google Sign-In กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
@@ -469,7 +449,7 @@
         </div>
       </section>
     </div>
-  </main>
+  </section>
 
   <!-- ====================================================================
        VIEW 3: FULL-SCREEN EXAM INTERFACE (ไร้ Header ปกติ เพื่อพื้นที่เต็มจอ Safari)
@@ -525,7 +505,7 @@
         <div id="q-stem-text" class="q-stem"></div>
 
         <figure id="q-figure-box" class="q-figure hidden">
-          <img id="q-figure-img" src="" alt="ภาพประกอบโจทย์ฟิสิกส์" />
+          <img id="q-figure-img" alt="ภาพประกอบโจทย์ฟิสิกส์" decoding="async" />
           <figcaption class="q-figure-hint">แตะที่ภาพเพื่อขยายดูรายละเอียดเต็มจอ</figcaption>
         </figure>
 
@@ -638,7 +618,7 @@
   <!-- ====================================================================
        VIEW 4: SCORE SUMMARY & HANDWRITTEN SOLUTION REVIEW
        ==================================================================== -->
-  <main id="view-review" class="container hidden">
+  <section id="view-review" class="container hidden">
     <div style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
       <button id="btn-back-to-portal" type="button" class="btn btn-secondary btn-sm">
         ← กลับหน้าแดชบอร์ดนักเรียน
@@ -681,365 +661,10 @@
     </div>
 
     <div id="review-items-container"></div>
-  </main>
+  </section>
 
-  <!-- ====================================================================
-       VIEW 5: ADMIN PANEL & STUDENT ANALYTICS DASHBOARD
-       ==================================================================== -->
-  <main id="view-admin" class="container hidden" aria-label="แผงควบคุมผู้ดูแลระบบและวิเคราะห์ผลสอบ">
-    <!-- แจ้งเตือนหากหลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม -->
-    <section id="admin-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.10-moveq</code>:</strong>
-      <p style="margin: 6px 0 0 0; font-size: 14px; line-height: 1.65;">
-        1. คัดลอกโค้ดล่าสุดจากไฟล์ <strong><code>Code_AppsScript_Backend.txt</code></strong> (หรือ Google Doc <code>Code_AppsScript_Backend</code>) ในโฟลเดอร์ Google Drive ของระบบ (รองรับการย้ายโจทย์ข้ามหัวข้อเมื่อแก้ไขบทเรียน, คำตอบอัตนัยหลายช่อง/หลายคำตอบ และ Google Sign-In)<br />
-        2. ใน Google Sheets กดเมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong> แล้ววางโค้ดทับทั้งหมดและกด <strong>บันทึก (Save)</strong><br />
-        3. หากยังไม่เคยกดอนุญาต Drive ให้เลือกฟังก์ชัน <strong><code>authorizeDriveUpload</code></strong> ด้านบนแล้วกด <strong>Run (เรียกใช้)</strong> 1 ครั้ง จากนั้นกด <strong>Deploy &gt; Manage deployments &gt; ไอคอนรูปดินสอ (Edit)</strong> &gt; เลือก Version เป็น <strong>New version</strong> แล้วกด <strong>Deploy</strong> (ใช้ลิงก์ <code>/exec</code> เดิมได้เลย) แล้วกด <strong>รีเฟรชข้อมูล</strong> ด้านล่าง
-      </p>
-    </section>
-
-    <!-- แถบหัวหน้าจอ Admin พร้อมปุ่มเปิด-ปิดระบบสอบ -->
-    <section class="admin-hero">
-      <div style="min-width: 0;">
-        <span class="hero-kicker" style="margin-bottom: 8px;">โหมดผู้ดูแลระบบสำหรับคุณครู</span>
-        <h1 style="margin: 0 0 6px 0; font-size: 22px;">แผงผู้ดูแลระบบ &amp; แดชบอร์ดวิเคราะห์ผลนักเรียน</h1>
-        <p id="admin-subtitle" style="margin: 0; font-size: 14px; color: var(--ink-secondary);">กำลังเชื่อมต่อข้อมูล...</p>
-      </div>
-
-      <div class="system-power-box">
-        <div id="admin-system-status-pill" class="status-pill-open">🟢 เปิดระบบให้นักเรียนสอบอยู่</div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button id="btn-admin-toggle-system" type="button" class="btn btn-danger btn-sm">
-            ปิดระบบชั่วคราว
-          </button>
-          <button id="btn-admin-refresh" type="button" class="btn btn-secondary btn-sm">
-            ↻ รีเฟรชข้อมูล
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- แถบตัวกรองข้อมูลสำหรับการวิเคราะห์ผล -->
-    <section class="admin-filter-bar" aria-label="ตัวกรองข้อมูลวิเคราะห์ผล">
-      <div class="admin-filter-controls">
-        <div class="admin-filter-field">
-          <label for="admin-filter-category">หมวดหมู่ข้อสอบ</label>
-          <select id="admin-filter-category" class="form-select">
-            <option value="ALL">ทุกหมวดหมู่</option>
-            <optgroup label="1. ซ่อมสอบ">
-              <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-            </optgroup>
-            <optgroup label="2. ทบทวนบทเรียน">
-              <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
-              <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
-              <option value="LESSON">แบบฝึกหัดทบทวนรายบท (LESSON)</option>
-            </optgroup>
-            <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
-              <option value="ALEVEL">ข้อสอบ A-Level (2564–2569)</option>
-              <option value="SAMAN">วิชาสามัญ (2556–2563)</option>
-              <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
-            </optgroup>
-            <option value="LEGACY_RANDOM">ประวัติระบบเดิม (ถ้ามี)</option>
-          </select>
-        </div>
-
-        <div class="admin-filter-field">
-          <label for="admin-filter-set">ชุดข้อสอบ</label>
-          <select id="admin-filter-set" class="form-select">
-            <option value="ALL">ทุกชุดข้อสอบ</option>
-          </select>
-        </div>
-
-        <div class="admin-filter-field">
-          <label for="admin-filter-grade">ระดับชั้นนักเรียน</label>
-          <select id="admin-filter-grade" class="form-select">
-            <option value="ALL">ทุกระดับชั้น</option>
-          </select>
-        </div>
-
-        <div class="admin-filter-field">
-          <label for="admin-filter-room">ห้อง</label>
-          <select id="admin-filter-room" class="form-select">
-            <option value="ALL">ทุกห้อง</option>
-          </select>
-        </div>
-
-        <label class="admin-checkbox-pill">
-          <input id="admin-filter-exclude-admin" type="checkbox" />
-          <span>ซ่อนผลการทดสอบของแอดมิน</span>
-        </label>
-      </div>
-
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <span id="admin-filter-note" style="font-size: 13px; color: var(--ink-muted);"></span>
-        <button id="btn-admin-export-csv" type="button" class="btn btn-secondary btn-sm">
-          ⬇ ส่งออกรายงาน CSV
-        </button>
-      </div>
-    </section>
-
-    <!-- แถบแท็บหลักของหน้า Admin -->
-    <div class="tab-bar admin-tab-bar" role="tablist">
-      <button id="admin-tab-btn-overview" type="button" class="tab-btn active" role="tab" data-admin-tab="overview">
-        ภาพรวมและกราฟ
-      </button>
-      <button id="admin-tab-btn-chapters" type="button" class="tab-btn" role="tab" data-admin-tab="chapters">
-        วิเคราะห์ 20 บท &amp; ข้อที่ผิดบ่อย
-      </button>
-      <button id="admin-tab-btn-attempts" type="button" class="tab-btn" role="tab" data-admin-tab="attempts">
-        จัดการการตอบกลับ <span id="admin-attempts-count-badge" class="tab-badge">0</span>
-      </button>
-      <button id="admin-tab-btn-students" type="button" class="tab-btn" role="tab" data-admin-tab="students">
-        นักเรียนรายบุคคล <span id="admin-students-count-badge" class="tab-badge">0</span>
-      </button>
-      <button id="admin-tab-btn-sets" type="button" class="tab-btn" role="tab" data-admin-tab="sets">
-        จัดการชุดข้อสอบ <span id="admin-sets-count-badge" class="tab-badge">0</span>
-      </button>
-      <button id="admin-tab-btn-settings" type="button" class="tab-btn" role="tab" data-admin-tab="settings">
-        ตั้งค่าระบบ &amp; แอดมิน
-      </button>
-    </div>
-
-    <!-- TAB 1: ภาพรวมและกราฟ -->
-    <section id="admin-tab-overview" class="admin-tab-panel" role="tabpanel">
-      <div id="admin-kpi-grid" class="admin-kpi-grid"></div>
-
-      <div class="admin-chart-grid">
-        <div class="card">
-          <h2 class="card-title">การกระจายตัวของคะแนนสอบ (Score Distribution 0–100%)</h2>
-          <p class="card-subtitle">จำนวนครั้งที่ส่งข้อสอบแยกตามช่วงเปอร์เซ็นต์คะแนน (เปรียบเทียบได้ทุกชุด)</p>
-          <div id="admin-score-dist-chart"></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title">ความแม่นยำแยกตาม 5 กลุ่มสาระหลัก</h2>
-          <p class="card-subtitle">เปรียบเทียบเปอร์เซ็นต์ความถูกต้องสะสมในแต่ละกลุ่มบทเรียน</p>
-          <div id="admin-group-bars-chart"></div>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom: 22px;">
-        <h2 class="card-title">แนวโน้มคะแนนสอบตามลำดับเวลา (% คะแนน)</h2>
-        <p class="card-subtitle">ติดตามพัฒนาการคะแนนสอบย้อนหลังสูงสุด 40 ครั้งล่าสุดตามตัวกรองที่เลือก</p>
-        <div id="admin-score-trend-chart"></div>
-      </div>
-
-      <div class="admin-insights-grid">
-        <div class="card">
-          <h2 class="card-title" style="color: var(--status-danger);">5 บทที่ควรเร่งติวเสริม (แม่นยำต่ำสุด)</h2>
-          <p class="card-subtitle">เรียงลำดับจากเปอร์เซ็นต์ความถูกต้องน้อยที่สุด</p>
-          <div id="admin-weakest-chapters"></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title" style="color: var(--status-success);">5 บทที่นักเรียนทำได้ดีที่สุด</h2>
-          <p class="card-subtitle">เรียงลำดับจากเปอร์เซ็นต์ความถูกต้องมากที่สุด</p>
-          <div id="admin-strongest-chapters"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: วิเคราะห์ 20 บท & ข้อที่ผิดบ่อย -->
-    <section id="admin-tab-chapters" class="admin-tab-panel hidden" role="tabpanel">
-      <div class="card" style="margin-bottom: 22px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
-          <div>
-            <h2 class="card-title" style="margin-bottom: 2px;">ความแม่นยำรายบทเรียนทั้งหมด (บทที่ 1–20 และหัวข้อเสริม)</h2>
-            <p class="card-subtitle" style="margin: 0;">คำนวณเฉพาะชุดข้อสอบที่ส่งตรวจแล้วตามตัวกรองด้านบน</p>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label for="admin-chapter-sort" style="font-size: 13.5px; font-weight: 600; color: var(--ink-secondary);">เรียงตาม:</label>
-            <select id="admin-chapter-sort" class="form-select" style="width: auto; min-height: 38px; padding: 6px 12px;">
-              <option value="chapterNo">บทที่ 1 → 21</option>
-              <option value="accAsc">แม่นยำน้อย → มาก (หาจุดอ่อน)</option>
-              <option value="accDesc">แม่นยำมาก → น้อย</option>
-            </select>
-          </div>
-        </div>
-        <div id="admin-chapters-table-wrap" class="admin-table-wrap"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">15 อันดับข้อสอบที่นักเรียนตอบผิดบ่อยที่สุด (Item Analysis &amp; ช้อยส์ลวงยอดนิยม)</h2>
-        <p class="card-subtitle">ช่วยให้คุณครูเห็นว่าโจทย์ข้อใดมีอัตราตอบถูกต่ำ และนักเรียนมักหลงไปเลือกตัวเลือกใด</p>
-        <div id="admin-hardest-questions-wrap" class="admin-table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- TAB 3: จัดการการตอบกลับ (ลบรายครั้ง / ลบหลายรายการ) -->
-    <section id="admin-tab-attempts" class="admin-tab-panel hidden" role="tabpanel">
-      <div class="card">
-        <div class="admin-toolbar">
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 240px;">
-            <input
-              id="admin-attempts-search"
-              type="search"
-              class="form-input"
-              placeholder="ค้นหาชื่อนักเรียน, Gmail, ชื่อชุดข้อสอบ หรือรหัส (ATT-...)"
-              style="flex: 1; min-width: 220px; min-height: 40px;"
-            />
-            <select id="admin-attempts-status" class="form-select" style="width: auto; min-height: 40px;">
-              <option value="ALL">ทุกสถานะ</option>
-              <option value="SUBMITTED_ALL">ส่งตรวจแล้วทั้งหมด</option>
-              <option value="IN_PROGRESS">กำลังทำอยู่ (IN_PROGRESS)</option>
-              <option value="ABANDONED">ยกเลิกกลางคัน (ABANDONED)</option>
-            </select>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer;">
-              <input id="admin-select-all-attempts" type="checkbox" />
-              <span>เลือกทั้งหมดในตาราง</span>
-            </label>
-            <button id="btn-admin-bulk-delete" type="button" class="btn btn-danger btn-sm" disabled>
-              ลบรายการที่เลือก (0)
-            </button>
-          </div>
-        </div>
-
-        <div id="admin-attempts-table-wrap" class="admin-table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: นักเรียนรายบุคคล -->
-    <section id="admin-tab-students" class="admin-tab-panel hidden" role="tabpanel">
-      <div class="card">
-        <div class="admin-toolbar">
-          <input
-            id="admin-students-search"
-            type="search"
-            class="form-input"
-            placeholder="ค้นหาชื่อ, นามสกุล, รหัสนักเรียน, เบอร์โทร, Line ID หรือ Gmail..."
-            style="flex: 1; min-width: 240px; min-height: 40px;"
-          />
-          <select id="admin-students-sort" class="form-select" style="width: auto; min-height: 40px;">
-            <option value="avgDesc">คะแนนเฉลี่ย สูง → ต่ำ</option>
-            <option value="avgAsc">คะแนนเฉลี่ย ต่ำ → สูง</option>
-            <option value="attemptsDesc">จำนวนครั้งที่สอบ มาก → น้อย</option>
-            <option value="recentDesc">อัปเดตล่าสุด</option>
-          </select>
-        </div>
-
-        <div id="admin-students-table-wrap" class="admin-table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- TAB 6: จัดการชุดข้อสอบ & เพิ่มโจทย์กลางภาค / ปลายภาค -->
-    <section id="admin-tab-sets" class="admin-tab-panel hidden" role="tabpanel">
-      <div class="card">
-        <div class="admin-toolbar">
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <select id="admin-sets-cat-filter" class="form-select" style="width: auto; min-height: 40px;">
-              <option value="ALL">ทุกหมวดหมู่ชุดข้อสอบ</option>
-              <optgroup label="1. ซ่อมสอบ">
-                <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-              </optgroup>
-              <optgroup label="2. ทบทวนบทเรียน">
-                <option value="LESSON">ทบทวนบทเรียน — แบ่งตามเรื่อง (LESSON)</option>
-                <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
-                <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
-              </optgroup>
-              <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
-                <option value="ALEVEL">ข้อสอบ A-Level (2564–2569)</option>
-                <option value="SAMAN">วิชาสามัญ (2556–2563)</option>
-                <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
-              </optgroup>
-            </select>
-            <button id="btn-admin-new-set" type="button" class="btn btn-primary btn-sm">
-              + สร้างชุดข้อสอบใหม่
-            </button>
-          </div>
-
-          <button id="btn-toggle-sheets-guide" type="button" class="btn btn-secondary btn-sm">
-            วิธีเพิ่มโจทย์จำนวนมากผ่าน Google Sheets
-          </button>
-        </div>
-
-        <div id="admin-sheets-guide-box" class="sets-guide-box hidden">
-          <h3 style="margin: 0 0 8px 0; font-size: 15.5px; color: var(--brand-navy);">
-            คู่มือเพิ่มชุดโจทย์ซ่อมสอบ / ทบทวนบทเรียน / กลางภาค–ปลายภาคจำนวนมากผ่าน Google Sheets
-          </h3>
-          <p style="margin: 0 0 10px 0; font-size: 13.5px; line-height: 1.65;">
-            คุณครูสามารถเตรียมโจทย์ล่วงหน้าหรือวางทีละหลายข้อลงในแท็บ <strong><code>Questions_Bank</code></strong> ของ Google Sheets ได้โดยตรง (และหากเพิ่มจากหน้าเว็บหรือ Sheets แล้ว กดปุ่ม <strong>“ล้างแคชคลังข้อสอบบน Server”</strong> ในแท็บตั้งค่า หรือรีเฟรชหน้า Admin เพื่อให้เห็นโจทย์ทันที):
-          </p>
-          <ul style="margin: 0 0 10px 18px; padding: 0; font-size: 13.5px; line-height: 1.7;">
-            <li><strong>คอลัมน์ A (<code>Question_ID</code>):</strong> รหัสข้อที่ไม่ซ้ำกัน เช่น <code>RETAKE_M4_T1_01</code>, <code>MID_M4_T1_01</code>, <code>LESSON_M4_01</code></li>
-            <li><strong>คอลัมน์ E (<code>Question_Type</code>):</strong> <code>MC</code> (ปรนัย 4 หรือ 5 ตัวเลือก) หรือ <code>NUM</code> (เติมคำตอบตัวเลข)</li>
-            <li><strong>คอลัมน์ K–O (<code>Choice_1..5</code>):</strong> หากเป็นปรนัย 4 ตัวเลือก ให้เว้นช่อง <code>Choice_5</code> ว่างไว้ (ระบบจะซ่อนตัวเลือกที่ 5 ให้อัตโนมัติ)</li>
-            <li><strong>คอลัมน์ P (<code>Correct_Answer</code>) สำหรับอัตนัย:</strong> หมวดซ่อมสอบ/ทบทวน (สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) รองรับหลายค่าที่ถูกในช่องเดียวโดยคั่นด้วย <code>|</code> (เช่น <code>9.8 | 10</code>) และหลายช่องย่อยโดยคั่นด้วย <code>;</code> (เช่น <code>10; 2.5</code> หรือ <code>9.8|10; 2.45|2.5</code>)</li>
-            <li><strong>คอลัมน์ S (<code>Set_ID</code>):</strong> ใส่รหัสชุดให้ตรงกับแท็บ <code>Exam_Sets</code> เช่น <code>RETAKE_M4_T1</code>, <code>MID_M4_T1</code>, <code>LESSON_M4</code></li>
-            <li><strong>คอลัมน์ T (<code>Question_Order</code>):</strong> ลำดับข้อ <code>1, 2, 3...</code> (ใช้สำหรับชุดเรียงตามลำดับที่ตั้ง <code>Sample_Count = 0</code>)</li>
-            <li><strong>คอลัมน์ U (<code>Points</code>):</strong> คะแนนเฉพาะข้อ (ถ้าเว้นว่าง ระบบจะใช้คะแนนมาตรฐาน <code>MC_Points</code>/<code>NUM_Points</code> ของชุดนั้น)</li>
-            <li><strong>คอลัมน์ V–Z (<code>Choice_1_Image..Choice_5_Image</code>):</strong> ลิงก์รูปภาพของแต่ละตัวเลือก (ถ้าโจทย์หรือตัวเลือกเป็นรูปภาพ รองรับลิงก์ https:// หรือลิงก์ Google Drive)</li>
-            <li><strong>คอลัมน์ AA (<code>Solution_Video_URL</code>):</strong> ลิงก์คลิปวิดีโอเฉลยจาก YouTube (ไม่บังคับ รองรับลิงก์ <code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, <code>shorts/...</code> หรือระบุเวลาเริ่ม เช่น <code>?t=1m30s</code>)</li>
-            <li><strong>คอลัมน์ AB (<code>Answer_Labels</code>):</strong> ป้ายกำกับชื่อช่องคำตอบย่อยของอัตนัย (คั่นด้วย <code>;</code> เช่น <code>ก) ความเร็ว (m/s); ข) ความเร่ง (m/s^2)</code> — ไม่บังคับ)</li>
-            <li><strong>ตั้งค่าซ่อมสอบสุ่มโจทย์ใน <code>Exam_Sets</code>:</strong> คอลัมน์ O (<code>Sample_Count</code>) ใส่จำนวนข้อที่สุ่มต่อครั้ง (เช่น <code>10</code> หรือ <code>0</code> ถ้าไม่สุ่ม), คอลัมน์ P (<code>Pass_Score_Percent</code>) ใส่เกณฑ์ผ่าน % (เช่น <code>60</code>), และ <code>Duration_Minutes</code> ใส่ <code>0</code> เพื่อให้ทำได้ไม่จำกัดเวลา</li>
-            <li><strong>แยกชีตข้อสอบเฉพาะเรื่อง (<code>Source_Sheet</code> คอลัมน์ Q):</strong> หากสร้างแท็บใหม่ในรูปแบบ 11 คอลัมน์ (<code>โจทย์, รูปโจทย์, ตัวเลือก 1, รูปตัวเลือก 1, ..., ตัวเลือก 4, รูปตัวเลือก 4, เฉลย</code> เช่น <code>ซ่อมสอบ_คลื่น</code>) สามารถใส่ชื่อแท็บในคอลัมน์ Q หรือเลือกจากช่อง <strong>ชีตแหล่งข้อมูลโจทย์</strong> ในหน้าต่างสร้าง/แก้ไขชุดข้อสอบได้ทันที โดยไม่ต้องคัดลอกมาไว้ใน <code>Questions_Bank</code></li>
-          </ul>
-          <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">
-            เมื่อเพิ่มโจทย์ครบแล้ว เปลี่ยนสถานะ (<code>Status</code>) ของชุดนั้นเป็น <strong><code>OPEN</code></strong> ได้จากตารางด้านล่างทันทีครับ
-          </p>
-        </div>
-
-        <div id="admin-sets-table-wrap" class="admin-table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- TAB 5: ตั้งค่าระบบ & แอดมิน -->
-    <section id="admin-tab-settings" class="admin-tab-panel hidden" role="tabpanel">
-      <div id="admin-security-tip" class="setup-notice hidden" style="margin-bottom: 18px;">
-        <strong>🔒 คำแนะนำความปลอดภัย:</strong> ขณะนี้ระบบใช้โหมดล็อกอินด้วยอีเมล (ยังไม่ได้ตั้งค่า Google OAuth Client ID) เพื่อป้องกันไม่ให้นักเรียนทดลองพิมพ์อีเมลของคุณครูเข้าหน้าแอดมิน แนะนำให้ตั้ง <strong>รหัส PIN แอดมินเสริม</strong> ด้านล่างไว้ด้วยครับ
-      </div>
-
-      <div class="admin-chart-grid">
-        <div class="card">
-          <h2 class="card-title">ตั้งค่าสิทธิ์ Admin และข้อความแจ้งปิดระบบ</h2>
-          <p class="card-subtitle">บันทึกลงแท็บ <code>System_Settings</code> ใน Google Sheets ทันที</p>
-
-          <form id="form-admin-settings" style="display: flex; flex-direction: column; gap: 14px;">
-            <div class="form-group">
-              <label for="setting-closed-message" class="form-label">ข้อความแจ้งเตือนนักเรียนเมื่อปิดระบบชั่วคราว</label>
-              <textarea id="setting-closed-message" class="form-input" rows="3" style="min-height: 84px; resize: vertical;"></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="setting-admin-emails" class="form-label">รายชื่ออีเมล Admin (คั่นด้วยเครื่องหมายจุลภาค <code>,</code>)</label>
-              <input id="setting-admin-emails" type="text" class="form-input" placeholder="chawanon4555@gmail.com" />
-              <span style="font-size: 12.5px; color: var(--ink-muted);">ระบบจะรักษาอีเมลแอดมินที่กำลังใช้งานไว้เสมอ เพื่อป้องกันการล็อกตัวเองโดยไม่ได้ตั้งใจ</span>
-            </div>
-
-            <div class="form-group">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-                <label for="setting-admin-pin" class="form-label" style="margin: 0;">รหัส PIN แอดมินเสริม (ไม่บังคับ)</label>
-                <span id="setting-pin-status" style="font-size: 12.5px; font-weight: 600;"></span>
-              </div>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <input id="setting-admin-pin" type="password" class="form-input" style="flex: 1; min-width: 180px;" placeholder="พิมพ์รหัส PIN ใหม่ (เว้นว่างถ้าไม่เปลี่ยน)" autocomplete="new-password" />
-                <button id="btn-clear-admin-pin" type="button" class="btn btn-secondary btn-sm">
-                  ลบรหัส PIN ออก
-                </button>
-              </div>
-            </div>
-
-            <button id="btn-save-admin-settings" type="submit" class="btn btn-primary btn-lg">
-              บันทึกการตั้งค่าระบบ
-            </button>
-          </form>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title">เครื่องมือดูแลรักษาคลังข้อสอบ</h2>
-          <p class="card-subtitle">ใช้เมื่อคุณครูมีการแก้ไขโจทย์ ชุดข้อสอบ ตัวเลือก หรือเฉลยในแท็บ <code>Questions_Bank</code> / <code>Exam_Sets</code> บน Google Sheets ด้วยตนเอง</p>
-
-          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px; font-size: 14px; color: var(--ink-secondary); margin-bottom: 16px; line-height: 1.65;">
-            โดยปกติระบบจะจำข้อมูลคลังข้อสอบไว้ในหน่วยความจำชั่วคราว (Cache) นาน 5 นาทีเพื่อให้โหลดข้อสอบได้ไวที่สุด หากต้องการให้ระบบดึงข้อสอบที่เพิ่งแก้ใน Google Sheets ไปใช้ทันที ให้กดปุ่มด้านล่างครับ
-          </div>
-
-          <button id="btn-admin-clear-cache" type="button" class="btn btn-secondary">
-            ↻ ล้างแคชคลังข้อสอบบน Server ทันที
-          </button>
-        </div>
-      </div>
-    </section>
+  <!-- Admin View Lazy-Load Mount -->
+  <div id="admin-view-mount"></div>
   </main>
 
   <!-- ====================================================================
@@ -1139,7 +764,7 @@
           <input id="setup-gas-url" type="url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <div class="form-group">
-          <label for="setup-client-id" class="form-label">Google OAuth Client ID (ไม่บังคับในช่วงทดสอบแรก)</label>
+          <label for="setup-client-id" class="form-label">Google OAuth Client ID (บังคับสำหรับ Sign in with Google)</label>
           <input id="setup-client-id" type="text" class="form-input" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" />
         </div>
         <div id="setup-ping-result" style="font-size: 13.5px; color: var(--ink-secondary);"></div>
@@ -1154,458 +779,13 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 6: ยืนยันรหัส PIN แอดมิน (แสดงเฉพาะเมื่อตั้ง ADMIN_PASSCODE ไว้)
-       ==================================================================== -->
-  <div id="modal-admin-pin" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-admin-pin-title">
-    <div class="modal-panel" style="max-width: 440px;">
-      <div class="modal-header">
-        <h3 id="modal-admin-pin-title">ยืนยันรหัส PIN ผู้ดูแลระบบ</h3>
-      </div>
-      <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 16px 0;">
-        บัญชีนี้มีสิทธิ์ผู้ดูแลระบบ (Admin) กรุณากรอกรหัส PIN แอดมินเพื่อปลดล็อกแดชบอร์ดครูและเครื่องมือจัดการข้อมูล
-      </p>
-      <form id="form-admin-pin" style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="form-group">
-          <label for="input-admin-pin" class="form-label">รหัส PIN แอดมิน</label>
-          <input id="input-admin-pin" type="password" class="form-input" required placeholder="กรอกรหัส PIN" autocomplete="current-password" />
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button id="btn-cancel-admin-pin" type="button" class="btn btn-secondary">ข้ามไปโหมดสอบนักเรียน</button>
-          <button id="btn-submit-admin-pin" type="submit" class="btn btn-primary">ปลดล็อกแดชบอร์ดครู</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       MODAL 6B: ดูโจทย์ทั้งหมด สลับลำดับ และแก้ไขเฉลยรายข้อ (Admin Question Manager)
-       ==================================================================== -->
-  <div id="modal-admin-set-questions" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adm-qm-title">
-    <div class="modal-panel modal-xl">
-      <div class="modal-header">
-        <div style="min-width: 0;">
-          <h3 id="adm-qm-title" style="margin: 0;">จัดการโจทย์และเฉลยในชุดข้อสอบ</h3>
-          <p id="adm-qm-subtitle" style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--brand-blue); font-weight: 600;"></p>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button id="btn-adm-qm-add-q" type="button" class="btn btn-primary btn-sm">+ เพิ่มโจทย์ใหม่</button>
-          <button id="btn-close-adm-qm" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
-        </div>
-      </div>
-
-      <div id="adm-qm-reorder-bar" class="adm-q-reorder-bar hidden" role="status">
-        <span id="adm-qm-reorder-msg" style="font-weight: 700; font-size: 13.5px;">มีการสลับลำดับข้อสอบที่ยังไม่บันทึก</span>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button id="btn-adm-qm-reset-order" type="button" class="btn btn-secondary btn-sm">คืนค่าลำดับเดิม</button>
-          <button id="btn-adm-qm-save-order" type="button" class="btn btn-primary btn-sm">💾 บันทึกลำดับโจทย์ใหม่</button>
-        </div>
-      </div>
-
-      <div id="adm-qm-hint" style="font-size: 13px; color: var(--ink-muted); margin-bottom: 12px;">
-        ลากการ์ดโจทย์ หรือกดปุ่ม ▲ / ▼ เพื่อสลับลำดับข้อ แล้วกด <strong>บันทึกลำดับโจทย์ใหม่</strong> • สามารถแก้เฉลยด่วน หรือกด <strong>แก้ไขโจทย์/เฉลย</strong> เพื่อปรับข้อความและรูปภาพได้ทันที
-      </div>
-
-      <div id="adm-qm-list" class="adm-q-list"></div>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       MODAL 7: ยืนยันการลบข้อมูล / ปิดระบบ (Admin Confirm Dialog)
-       ==================================================================== -->
-  <div id="modal-admin-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
-    <div class="modal-panel" style="max-width: 500px;">
-      <div class="modal-header">
-        <h3 id="admin-confirm-title">ยืนยันการดำเนินการ</h3>
-      </div>
-      <div id="admin-confirm-desc" style="font-size: 14.5px; color: var(--ink-secondary); margin: 0 0 22px 0; line-height: 1.65;"></div>
-      <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button id="btn-admin-confirm-cancel" type="button" class="btn btn-secondary">ยกเลิก</button>
-        <button id="btn-admin-confirm-ok" type="button" class="btn btn-danger">ยืนยัน</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       MODAL 8: วิเคราะห์ผลนักเรียนรายบุคคล (Drill-Down Modal)
-       ==================================================================== -->
-  <div id="modal-admin-student-detail" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="student-detail-title">
-    <div class="modal-panel modal-lg">
-      <div class="modal-header">
-        <h3 id="student-detail-title">ข้อมูลและผลวิเคราะห์รายบุคคล</h3>
-        <button id="btn-close-student-detail" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
-      </div>
-      <div id="student-detail-body"></div>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       MODAL 9: สร้าง / แก้ไขชุดข้อสอบ (Admin Set Editor)
-       ==================================================================== -->
-  <div id="modal-admin-set-editor" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-set-editor-title">
-    <div class="modal-panel modal-lg">
-      <div class="modal-header">
-        <h3 id="admin-set-editor-title">สร้าง / แก้ไขชุดข้อสอบ</h3>
-        <button id="btn-close-set-editor" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
-      </div>
-      <form id="form-admin-set-editor" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
-        <div class="form-group">
-          <label for="seted-id" class="form-label">รหัสชุดข้อสอบ (Set_ID) *</label>
-          <input id="seted-id" type="text" class="form-input" required placeholder="เช่น RETAKE_LIGHT หรือ REVIEW_WAVE" pattern="[A-Za-z0-9_-]{2,40}" />
-          <span style="font-size: 12px; color: var(--ink-muted);">ใช้อักษรอังกฤษ ตัวเลข _ หรือ - (ห้ามเว้นวรรค)</span>
-        </div>
-        <div class="form-group">
-          <label for="seted-category" class="form-label">หมวดหมู่ *</label>
-          <select id="seted-category" class="form-select" required>
-            <optgroup label="1. ซ่อมสอบ">
-              <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-            </optgroup>
-            <optgroup label="2. ทบทวนบทเรียน">
-              <option value="LESSON">ทบทวนบทเรียน — แบ่งตามเรื่อง (LESSON)</option>
-              <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
-              <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
-            </optgroup>
-            <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
-              <option value="ALEVEL">ข้อสอบ A-Level (ALEVEL)</option>
-              <option value="SAMAN">ข้อสอบวิชาสามัญ (SAMAN)</option>
-              <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
-            </optgroup>
-          </select>
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="seted-title" class="form-label">ชื่อเรื่อง / ชุดข้อสอบ *</label>
-          <input id="seted-title" type="text" class="form-input" required placeholder="เช่น ซ่อมสอบ : เรื่องแสง หรือ ทบทวน : เรื่องไฟฟ้ากระแสตรง" />
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="seted-subtitle" class="form-label">คำอธิบายสั้น (Subtitle)</label>
-          <input id="seted-subtitle" type="text" class="form-input" placeholder="เช่น แนวข้อสอบเรื่องการเคลื่อนที่และกฎนิวตัน 20 ข้อ" />
-        </div>
-
-        <div class="form-group">
-          <label for="seted-grade" class="form-label">ระดับชั้น (ไม่บังคับ)</label>
-          <input id="seted-grade" type="text" class="form-input" placeholder="เว้นว่างได้ (ใช้สำหรับข้อสอบแข่งขันหรือบันทึกช่วยจำ)" />
-        </div>
-        <div class="form-group">
-          <label for="seted-term" class="form-label">เทอม / ภาคเรียน (ไม่บังคับ)</label>
-          <input id="seted-term" type="text" class="form-input" placeholder="เว้นว่างหรือใส่ -" />
-        </div>
-
-        <div class="form-group">
-          <label for="seted-year" class="form-label">ปี พ.ศ. (ถ้ามี)</label>
-          <input id="seted-year" type="number" class="form-input" placeholder="เช่น 2569 (เว้นว่างได้)" />
-        </div>
-        <div class="form-group">
-          <label for="seted-duration" class="form-label">เวลาสอบ (นาที — ใส่ 0 = ไม่จับเวลา)</label>
-          <input id="seted-duration" type="number" min="0" max="600" class="form-input" required value="60" />
-        </div>
-
-        <div class="form-group">
-          <label for="seted-mc-pts" class="form-label">คะแนนข้อปรนัยเริ่มต้น (ต่อข้อ)</label>
-          <input id="seted-mc-pts" type="number" min="0" step="0.5" class="form-input" required value="1" />
-        </div>
-        <div class="form-group">
-          <label for="seted-num-pts" class="form-label">คะแนนข้อเติมคำเริ่มต้น (ต่อข้อ)</label>
-          <input id="seted-num-pts" type="number" min="0" step="0.5" class="form-input" required value="2" />
-        </div>
-
-        <div class="form-group">
-          <label for="seted-status" class="form-label">การแสดงผลให้นักเรียน (เปิด-ปิด)</label>
-          <select id="seted-status" class="form-select">
-            <option value="OPEN">👁️ เปิดแสดงให้นักเรียนเห็นและเข้าทำได้ (OPEN)</option>
-            <option value="HIDDEN">🙈 ซ่อนไม่ให้นักเรียนเห็น (HIDDEN)</option>
-            <option value="COMING_SOON">🔜 แสดงชื่อเรื่องแต่ยังไม่เปิดให้ทำ (COMING_SOON)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="seted-sort" class="form-label">ลำดับการแสดงผล (Sort_Order)</label>
-          <input id="seted-sort" type="number" class="form-input" value="350" />
-        </div>
-
-        <div class="form-group">
-          <label for="seted-sample-count" class="form-label">จำนวนข้อที่สุ่มต่อครั้ง (0 = ทำทุกข้อเรียงตามลำดับ)</label>
-          <input id="seted-sample-count" type="number" min="0" max="300" class="form-input" value="0" />
-          <span style="font-size: 12px; color: var(--ink-muted);">สำหรับซ่อมสอบนิยมใส่ 10 เพื่อสุ่มจากคลังทุกครั้งที่กดทำ</span>
-        </div>
-        <div class="form-group">
-          <label for="seted-pass-percent" class="form-label">เกณฑ์ผ่าน % (0 = ไม่กำหนดเกณฑ์)</label>
-          <input id="seted-pass-percent" type="number" min="0" max="100" class="form-input" value="0" />
-          <span style="font-size: 12px; color: var(--ink-muted);">เช่น 60 หรือ 80 (นักเรียนทำซ้ำได้จนกว่าจะผ่าน)</span>
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="seted-source-sheet" class="form-label">ชีตแหล่งข้อมูลโจทย์ (Source_Sheet)</label>
-          <select id="seted-source-sheet" class="form-select">
-            <option value="">Questions_Bank (คลังข้อสอบรวมมาตรฐาน)</option>
-          </select>
-          <span style="font-size: 12px; color: var(--ink-muted);">หากสร้างแท็บใหม่แยกตามเรื่อง (รูปแบบ 11 คอลัมน์: โจทย์, รูป, ตัวเลือก 1–4, รูปตัวเลือก, เฉลย เช่น <code>ซ่อมสอบ_คลื่น</code>, <code>ซ่อมสอบ_แสง</code>) สามารถเลือกชื่อชีตที่นี่เพื่อดึงโจทย์มาสุ่มหรือทำสอบได้ทันที</span>
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="seted-notes" class="form-label">หมายเหตุสำหรับครู / ขอบเขตเนื้อหา</label>
-          <input id="seted-notes" type="text" class="form-input" placeholder="บันทึกช่วยจำหรือขอบเขตเนื้อหาของชุดข้อสอบนี้" />
-        </div>
-
-        <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px;">
-          <button id="btn-cancel-set-editor" type="button" class="btn btn-secondary">ยกเลิก</button>
-          <button id="btn-save-set-editor" type="submit" class="btn btn-primary">บันทึกข้อมูลชุดข้อสอบ</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       MODAL 10: เพิ่มข้อสอบรายข้อลงชุดข้อสอบ (Admin Add Question)
-       ==================================================================== -->
-  <div id="modal-admin-add-question" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addq-modal-title">
-    <div class="modal-panel modal-lg">
-      <div class="modal-header">
-        <div>
-          <h3 id="addq-modal-title" style="margin: 0;">เพิ่มข้อสอบใหม่ลงในชุด</h3>
-          <p id="addq-set-title" style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--brand-blue); font-weight: 600;"></p>
-        </div>
-        <button id="btn-close-add-question" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
-      </div>
-
-      <form id="form-admin-add-question" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
-        <div id="addq-target-set-group" class="form-group hidden" style="grid-column: 1 / -1;">
-          <label for="addq-target-set" class="form-label">หัวข้อ / ชุดข้อสอบที่เก็บโจทย์ข้อนี้ (สามารถย้ายไปหัวข้ออื่นได้)</label>
-          <select id="addq-target-set" class="form-select"></select>
-          <div id="addq-target-set-hint" class="hidden" style="margin-top: 4px; font-size: 12.5px; color: var(--brand-blue); font-weight: 600;"></div>
-        </div>
-        <div class="form-group">
-          <label for="addq-type" class="form-label">รูปแบบคำถาม *</label>
-          <select id="addq-type" class="form-select">
-            <option value="MC">ปรนัย (4 หรือ 5 ตัวเลือก)</option>
-            <option id="addq-type-num-opt" value="NUM">อัตนัยเติมคำตอบตัวเลข (_ _ _ _ . _ _)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="addq-chapter" class="form-label">บทเรียน *</label>
-          <select id="addq-chapter" class="form-select"></select>
-        </div>
-
-        <div class="form-group">
-          <label for="addq-order" class="form-label">ลำดับข้อ (เว้นว่าง = ต่อท้ายอัตโนมัติ)</label>
-          <input id="addq-order" type="number" min="1" class="form-input" placeholder="อัตโนมัติ (ถัดจากข้อสุดท้าย)" />
-        </div>
-        <div class="form-group">
-          <label for="addq-points" class="form-label">คะแนนเฉพาะข้อ (เว้นว่าง = ใช้ค่าเริ่มต้นของชุด)</label>
-          <input id="addq-points" type="number" min="0" step="0.5" class="form-input" placeholder="ใช้ค่ามาตรฐานของชุดข้อสอบ" />
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="addq-text" class="form-label">ข้อความโจทย์ (หรือเว้นว่างหากใช้รูปภาพโจทย์ • รองรับ LaTeX เช่น <code>$v = u + at$</code>)</label>
-          <textarea id="addq-text" class="form-input" rows="4" style="min-height: 96px; resize: vertical;" placeholder="พิมพ์โจทย์ฟิสิกส์ที่นี่ หรือใส่ลิงก์รูปภาพประกอบโจทย์ด้านล่าง"></textarea>
-        </div>
-
-        <div style="grid-column: 1 / -1;">
-          <span style="font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); display: block; margin-bottom: 6px;">ตัวอย่างการแสดงผลสมการ (Live Preview):</span>
-          <div id="addq-preview" class="katex-preview-box">พิมพ์โจทย์ด้านบนเพื่อดูตัวอย่างการแสดงผล...</div>
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="addq-image-url" class="form-label">รูปภาพประกอบโจทย์ (ถ้ามี — ลากวาง วางภาพ Ctrl+V หรือวางลิงก์รูปเอง)</label>
-          <div class="img-dropzone" data-img-dropzone data-upload-slot="question" data-purpose="question" data-target-input="addq-image-url" tabindex="0">
-            <div class="img-dropzone-head">
-              <span class="img-dropzone-hint">ลากไฟล์รูปโจทย์มาวางที่นี่ คลิกเลือกไฟล์ หรือกด Ctrl+V / Cmd+V (อัปโหลดขึ้น Google Drive ให้อัตโนมัติ)</span>
-              <div class="img-dropzone-actions">
-                <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกไฟล์ภาพ</button>
-              </div>
-              <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-            </div>
-            <input id="addq-image-url" type="text" class="form-input" placeholder="ระบบจะเติมลิงก์ให้อัตโนมัติหลังอัปโหลด หรือวางลิงก์ https:// / Google Drive เอง" />
-            <div class="img-dropzone-preview hidden">
-              <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปภาพโจทย์" />
-              <span class="img-dropzone-status"></span>
-              <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ช่องตัวเลือกสำหรับ MC -->
-        <div id="addq-choices-box" style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr; gap: 10px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px;">
-          <div style="font-weight: 700; font-size: 14px; color: var(--brand-navy);">ตัวเลือกปรนัย (รองรับข้อความและ/หรือรูปภาพ • เว้นตัวเลือกที่ 5 ว่างหากใช้ 4 ตัวเลือก)</div>
-          <div class="form-group">
-            <label for="addq-choice-1" class="form-label">ตัวเลือก 1</label>
-            <input id="addq-choice-1" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 1" />
-            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c1" data-purpose="choice" data-target-input="addq-choice-img-1" tabindex="0">
-              <div class="img-dropzone-head">
-                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 1 / คลิกเลือก / Ctrl+V</span>
-                <div class="img-dropzone-actions">
-                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
-                </div>
-                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-              </div>
-              <input id="addq-choice-img-1" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 1 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
-              <div class="img-dropzone-preview hidden">
-                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 1" />
-                <span class="img-dropzone-status"></span>
-                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="addq-choice-2" class="form-label">ตัวเลือก 2</label>
-            <input id="addq-choice-2" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 2" />
-            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c2" data-purpose="choice" data-target-input="addq-choice-img-2" tabindex="0">
-              <div class="img-dropzone-head">
-                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 2 / คลิกเลือก / Ctrl+V</span>
-                <div class="img-dropzone-actions">
-                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
-                </div>
-                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-              </div>
-              <input id="addq-choice-img-2" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 2 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
-              <div class="img-dropzone-preview hidden">
-                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 2" />
-                <span class="img-dropzone-status"></span>
-                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="addq-choice-3" class="form-label">ตัวเลือก 3</label>
-            <input id="addq-choice-3" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 3" />
-            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c3" data-purpose="choice" data-target-input="addq-choice-img-3" tabindex="0">
-              <div class="img-dropzone-head">
-                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 3 / คลิกเลือก / Ctrl+V</span>
-                <div class="img-dropzone-actions">
-                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
-                </div>
-                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-              </div>
-              <input id="addq-choice-img-3" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 3 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
-              <div class="img-dropzone-preview hidden">
-                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 3" />
-                <span class="img-dropzone-status"></span>
-                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="addq-choice-4" class="form-label">ตัวเลือก 4</label>
-            <input id="addq-choice-4" type="text" class="form-input" placeholder="ข้อความหรือสมการ $...$ ของตัวเลือกที่ 4" />
-            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c4" data-purpose="choice" data-target-input="addq-choice-img-4" tabindex="0">
-              <div class="img-dropzone-head">
-                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 4 / คลิกเลือก / Ctrl+V</span>
-                <div class="img-dropzone-actions">
-                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
-                </div>
-                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-              </div>
-              <input id="addq-choice-img-4" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 4 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
-              <div class="img-dropzone-preview hidden">
-                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 4" />
-                <span class="img-dropzone-status"></span>
-                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="addq-choice-5" class="form-label">ตัวเลือก 5 (ไม่บังคับ)</label>
-            <input id="addq-choice-5" type="text" class="form-input" placeholder="เว้นว่างได้หากเป็นข้อสอบ 4 ตัวเลือก" />
-            <div class="img-dropzone compact" data-img-dropzone data-upload-slot="c5" data-purpose="choice" data-target-input="addq-choice-img-5" tabindex="0">
-              <div class="img-dropzone-head">
-                <span class="img-dropzone-hint">ลากวางรูปตัวเลือก 5 / คลิกเลือก / Ctrl+V</span>
-                <div class="img-dropzone-actions">
-                  <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกรูป</button>
-                </div>
-                <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-              </div>
-              <input id="addq-choice-img-5" type="text" class="form-input" style="min-height: 38px; font-size: 13.5px;" placeholder="ลิงก์รูปภาพตัวเลือก 5 (อัปโหลดอัตโนมัติ หรือวางลิงก์เอง)" />
-              <div class="img-dropzone-preview hidden">
-                <img class="img-dropzone-thumb hidden" alt="ตัวอย่างรูปตัวเลือก 5" />
-                <span class="img-dropzone-status"></span>
-                <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="addq-answer-mc" class="form-label">เฉลยที่ถูกต้อง *</label>
-            <select id="addq-answer-mc" class="form-select">
-              <option value="1">ตัวเลือกที่ 1</option>
-              <option value="2">ตัวเลือกที่ 2</option>
-              <option value="3">ตัวเลือกที่ 3</option>
-              <option value="4">ตัวเลือกที่ 4</option>
-              <option value="5">ตัวเลือกที่ 5</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- ช่องคำตอบสำหรับ NUM -->
-        <div id="addq-num-box" class="hidden" style="grid-column: 1 / -1; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px;">
-          <div id="addq-num-single-section">
-            <div class="form-group">
-              <label id="addq-answer-num-label" for="addq-answer-num" class="form-label">เฉลยคำตอบตัวเลข (0 ถึง 9999.99) *</label>
-              <input id="addq-answer-num" type="number" step="0.01" min="0" max="9999.99" class="form-input" placeholder="เช่น 25.5 หรือ 120" />
-            </div>
-          </div>
-          <div id="addq-num-multi-section" class="hidden">
-            <div style="margin-bottom: 10px;">
-              <div class="form-label" style="margin-bottom: 4px;">เฉลยคำตอบอัตนัย (รองรับหลายคำตอบและหลายช่องย่อย • สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) *</div>
-              <p style="margin: 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.55;">
-                • หาก 1 ช่องตอบได้หลายค่า ให้คั่นด้วยเครื่องหมาย <code>|</code> หรือ <code>หรือ</code> เช่น <code>9.8 | 10</code> (สูงสุด 8 ค่า/ช่อง)<br />
-                • หากโจทย์ 1 ข้อถามหลายค่า ให้กด <strong>+ เพิ่มช่องคำตอบย่อย</strong> (สูงสุด 6 ช่อง)
-              </p>
-            </div>
-            <div id="addq-num-slots-list" class="addq-num-slots-list"></div>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-              <button id="btn-add-num-slot" type="button" class="btn btn-secondary btn-sm">+ เพิ่มช่องคำตอบย่อย</button>
-              <span style="font-size: 12.5px; color: var(--ink-muted);">เกณฑ์ให้คะแนน: นักเรียนต้องตอบถูกครบทุกช่องจึงจะได้คะแนนข้อนี้</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="addq-sol-drive-id" class="form-label">รูปภาพเฉลยละเอียด (ถ้ามี — ลากวาง หรือวางภาพ Ctrl+V ได้เลย)</label>
-          <div class="img-dropzone" data-img-dropzone data-upload-slot="sol" data-purpose="solution" data-target-input="addq-sol-drive-id" tabindex="0">
-            <div class="img-dropzone-head">
-              <span class="img-dropzone-hint">ลากไฟล์ภาพเฉลยมาวาง คลิกเลือกไฟล์ หรือ Ctrl+V (เก็บส่วนตัวบน Drive)</span>
-              <div class="img-dropzone-actions">
-                <button type="button" class="btn btn-secondary btn-xs img-dropzone-btn btn-pick-dropzone">เลือกไฟล์ภาพ</button>
-              </div>
-              <input type="file" accept="image/*" class="img-dropzone-file hidden" />
-            </div>
-            <input id="addq-sol-drive-id" type="text" class="form-input" placeholder="ระบบจะเติม Drive File ID ให้อัตโนมัติ หรือพิมพ์ ID เอง เช่น 1abc..." />
-            <div class="img-dropzone-preview hidden">
-              <img class="img-dropzone-thumb hidden" alt="ตัวอย่างภาพเฉลย" />
-              <span class="img-dropzone-status"></span>
-              <button type="button" class="btn btn-secondary btn-xs btn-clear-dropzone">ล้างรูป</button>
-            </div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="addq-sol-note" class="form-label">คำอธิบายวิธีทำ / เฉลยสรุป (รองรับ LaTeX)</label>
-          <input id="addq-sol-note" type="text" class="form-input" placeholder="เช่น ใช้สมการ $v = u + at$" />
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1;">
-          <label for="addq-sol-video-url" class="form-label">ลิงก์คลิปวิดีโอเฉลย YouTube (ไม่บังคับ)</label>
-          <input
-            id="addq-sol-video-url"
-            type="text"
-            inputmode="url"
-            class="form-input"
-            placeholder="https://www.youtube.com/watch?v=... หรือ https://youtu.be/... (รองรับ ?t=1m30s)"
-          />
-          <div id="addq-sol-video-preview" class="addq-yt-preview hidden"></div>
-        </div>
-
-        <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px;">
-          <button id="btn-cancel-add-question" type="button" class="btn btn-secondary">ยกเลิก</button>
-          <button id="btn-save-add-question" type="submit" class="btn btn-primary">บันทึกข้อสอบลงคลัง</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <div id="admin-modals-mount"></div>
 
   <!-- ====================================================================
        LIGHTBOX ซูมดูภาพโจทย์และภาพวิธีทำเฉลยลายมือคมชัดเต็มจอ
        ==================================================================== -->
   <div id="lightbox-overlay" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="ขยายภาพเต็มจอ">
-    <img id="lightbox-img" src="" alt="ภาพขยายเต็มจอ" />
+    <img id="lightbox-img" alt="ภาพขยายเต็มจอ" decoding="async" />
     <div style="margin-top: 14px;">
       <button id="btn-close-lightbox" type="button" class="btn btn-secondary btn-sm">
         ปิดภาพขยาย (แตะพื้นหลังเพื่อปิด)
@@ -1616,7 +796,7 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=3.11.0"></script>
+  <script src="app.js?v=3.11.0"></script>
 </body>
 </html>
