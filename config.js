@@ -3,7 +3,7 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.12.0",
+  ASSET_VERSION: "3.13.0",
 
   // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
@@ -37,8 +37,8 @@ window.APP_CONFIG = {
       orderLabel: "03",
       kicker: "หมวดที่ 3 / 3 • ทดลองทำข้อสอบแข่งขัน",
       title: "ทดลองทำข้อสอบแข่งขัน",
-      subtitle: "ฝึกทำข้อสอบจริง A-Level (2564–2569) และวิชาสามัญ (2556–2563) เรียงข้อตามฉบับจริง",
-      categories: ["ALEVEL", "SAMAN", "COMPETITION"],
+      subtitle: "เลือกทำแบบแบ่งเป็นเรื่อง ๆ ตามหลักสูตร (เรียงตามปี ใหม่↔เก่า) หรือแบ่งเป็นปี ๆ A-Level / วิชาสามัญ พร้อมดูเฉลยรายข้อ",
+      categories: ["ALEVEL", "SAMAN", "COMPETITION", "COMP_TOPIC"],
       defaultSub: "ALEVEL"
     }
   },
@@ -92,6 +92,13 @@ window.APP_CONFIG = {
       label: "ข้อสอบแข่งขันอื่น ๆ",
       shortLabel: "ข้อสอบแข่งขัน",
       badgeClass: "cat-competition"
+    },
+    COMP_TOPIC: {
+      id: "COMP_TOPIC",
+      pillar: "COMPETITION",
+      label: "ข้อสอบแข่งขัน (แยกตามเรื่อง)",
+      shortLabel: "แข่งขันรายบท",
+      badgeClass: "cat-comp-topic"
     }
   },
 

@@ -21,7 +21,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.12.0" />
+  <link rel="stylesheet" href="styles.css?v=3.13.0" />
 </head>
 <body>
 
@@ -261,11 +261,11 @@
       </div>
     </section>
 
-    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.12-instant-review -->
+    <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.13-comp-topics -->
     <section id="portal-backend-upgrade-banner" class="setup-notice hidden" style="margin-bottom: 20px;">
-      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.12-instant-review</code>:</strong>
+      <strong>⚠️ กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน <code>3.13-comp-topics</code>:</strong>
       <p style="margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.65;">
-        เพื่อรองรับการส่งตรวจคำตอบและดูเฉลยรายข้อทันทีในหมวดทบทวนบทเรียน, การย้ายโจทย์ข้ามหัวข้อ และ Google Sign-In กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
+        เพื่อรองรับข้อสอบแข่งขันแยกตามเรื่องเรียงปี, การส่งตรวจคำตอบและดูเฉลยรายข้อทันทีในหมวดทบทวนบทเรียนและข้อสอบแข่งขัน, และการย้ายโจทย์ข้ามหัวข้อ กรุณานำโค้ดจาก <code>Code_AppsScript_Backend</code> ไปอัปเดตใน <strong>Extensions &gt; Apps Script &gt; Save &gt; Deploy &gt; Manage deployments &gt; Edit &gt; New version &gt; Deploy</strong>
       </p>
     </section>
 
@@ -384,10 +384,12 @@
                 </span>
               </div>
               <h3 class="pillar-title" style="margin-top: 14px;">ทดลองทำข้อสอบแข่งขัน</h3>
-              <p class="pillar-desc">ฝึกทำข้อสอบจริง A-Level (2564–2569) และวิชาสามัญ (2556–2563) เรียงข้อตามฉบับจริง</p>
+              <p class="pillar-desc">เลือกทำแยกเป็นเรื่อง ๆ ตามหลักสูตร (เรียงปี) หรือทำตามฉบับจริงรายปี พร้อมตรวจและดูเฉลยได้รายข้อ</p>
               <div class="pillar-preview-tags">
+                <span class="pillar-preview-chip">แบ่งตามเรื่องเรียงปี</span>
                 <span class="pillar-preview-chip">A-Level (2564–2569)</span>
                 <span class="pillar-preview-chip">วิชาสามัญ (2556–2563)</span>
+                <span class="pillar-preview-chip">ตรวจและดูเฉลยรายข้อ</span>
               </div>
             </div>
             <div class="pillar-card-footer">
@@ -416,6 +418,40 @@
             <div id="portal-detail-kicker" class="portal-detail-kicker"></div>
             <h2 id="portal-detail-title" class="card-title" style="margin-bottom: 4px;">ชุดข้อสอบ</h2>
             <p id="portal-detail-subtitle" class="card-subtitle" style="margin: 0;"></p>
+          </div>
+
+          <div id="portal-comp-chooser" class="comp-mode-chooser-grid hidden" role="group" aria-label="เลือกรูปแบบการฝึกทำข้อสอบแข่งขัน">
+            <button type="button" class="comp-mode-choice-card" data-comp-mode="BY_TOPIC">
+              <div class="comp-mode-choice-top">
+                <span class="comp-mode-kicker">แนะนำ • แยกตามเรื่อง</span>
+                <span id="comp-chooser-topic-meta" class="comp-mode-count-pill">กำลังโหลด...</span>
+              </div>
+              <h3 class="comp-mode-choice-title">แบ่งเป็นเรื่อง ๆ ตามหลักสูตร</h3>
+              <p class="comp-mode-choice-desc">รวมโจทย์ข้อสอบแข่งขันทุก พ.ศ. แยกตามบทเรียน สสวท. เรียงตามปี พ.ศ. สลับเรียงปีใหม่สุด/เก่าสุดได้ พร้อมตรวจคำตอบและดูเฉลยละเอียดรายข้อ</p>
+              <span class="comp-mode-choice-cta">เลือกบทเรียนและเรียงปี →</span>
+            </button>
+            <button type="button" class="comp-mode-choice-card" data-comp-mode="BY_YEAR">
+              <div class="comp-mode-choice-top">
+                <span class="comp-mode-kicker">ฉบับจริง • แบ่งตามปี</span>
+                <span id="comp-chooser-year-meta" class="comp-mode-count-pill">กำลังโหลด...</span>
+              </div>
+              <h3 class="comp-mode-choice-title">แบ่งเป็นปี ๆ (ตามชุดข้อสอบจริง)</h3>
+              <p class="comp-mode-choice-desc">ฝึกทำข้อสอบจริง A-Level (2564–2569), วิชาสามัญ (2556–2563) และข้อสอบแข่งขันอื่น ๆ เรียงข้อและจับเวลาเหมือนสนามสอบ พร้อมตรวจและดูเฉลยได้รายข้อ</p>
+              <span class="comp-mode-choice-cta">เลือกปี พ.ศ. →</span>
+            </button>
+          </div>
+
+          <div id="portal-comp-mode-switch" class="comp-mode-switch-bar hidden" role="tablist" aria-label="รูปแบบข้อสอบแข่งขัน">
+            <button type="button" class="comp-mode-switch-btn" data-comp-mode="BY_TOPIC">📚 แบ่งเป็นเรื่อง ๆ ตามหลักสูตร</button>
+            <button type="button" class="comp-mode-switch-btn" data-comp-mode="BY_YEAR">📅 แบ่งเป็นปี ๆ ตามฉบับจริง</button>
+          </div>
+
+          <div id="portal-comp-sort-bar" class="comp-sort-bar hidden" role="group" aria-label="เรียงลำดับปีของโจทย์ในแต่ละเรื่อง">
+            <span class="comp-sort-label">ลำดับปีข้อสอบเมื่อกดเริ่มทำ:</span>
+            <div class="comp-sort-pills">
+              <button type="button" class="comp-sort-btn active" data-comp-sort="NEWEST_FIRST">↓ ปีใหม่สุด → เก่าสุด</button>
+              <button type="button" class="comp-sort-btn" data-comp-sort="OLDEST_FIRST">↑ ปีเก่าสุด → ใหม่สุด</button>
+            </div>
           </div>
 
           <div id="portal-sub-tabs" class="catalog-category-tabs" role="tablist" aria-label="หัวข้อย่อยในหมวด"></div>
@@ -494,13 +530,19 @@
         </div>
 
         <div id="instant-review-banner" class="instant-review-banner hidden">
-          <strong>โหมดทบทวนบทเรียน:</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนทันทีและกดดูเฉลยละเอียดได้รายข้อ
+          <span id="instant-review-banner-text"><strong>โหมดทบทวนบทเรียน:</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนทันทีและกดดูเฉลยละเอียดได้รายข้อ</span>
+          <div id="exam-topic-sort-controls" class="exam-sort-toggle hidden" role="group" aria-label="ลำดับปีข้อสอบ">
+            <button type="button" class="exam-sort-btn active" data-exam-sort="NEWEST_FIRST">↓ ปีใหม่ → เก่า</button>
+            <button type="button" class="exam-sort-btn" data-exam-sort="OLDEST_FIRST">↑ ปีเก่า → ใหม่</button>
+          </div>
         </div>
 
         <div class="q-meta-bar">
           <div class="q-number-badge">
             <span id="q-current-pill" class="q-num-pill">ข้อที่ 1 / 30</span>
             <span id="q-part-label" class="q-part-tag">ปรนัย (3 คะแนน)</span>
+            <span id="q-source-pill" class="q-source-tag hidden"></span>
+            <span id="q-outscope-pill" class="q-outscope-tag hidden">นอกหลักสูตร 2560</span>
           </div>
           <button id="btn-toggle-flag" type="button" class="flag-btn">
             ติดธงทบทวน
@@ -836,7 +878,7 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.12.0"></script>
-  <script src="app.js?v=3.12.0"></script>
+  <script src="config.js?v=3.13.0"></script>
+  <script src="app.js?v=3.13.0"></script>
 </body>
 </html>

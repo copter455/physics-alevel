@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.12.0";
+  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.13.0";
 
   const STORAGE_KEYS = {
     SESSION_TOKEN: "phys_alevel_session_token_v1",
@@ -38,7 +38,10 @@
     activeAttemptsBySet: {},
     chapterStats: [],
     examSets: [],
+    competitionTopicSets: [],
     portalPillar: null,
+    portalCompMode: "CHOOSE",
+    portalCompSort: "NEWEST_FIRST",
     portalCategory: "ALEVEL",
     portalTopicSearch: "",
     portalGroupFilter: "ALL",
@@ -58,6 +61,7 @@
       setId: "",
       setTitle: "",
       category: "ALEVEL",
+      sortOrder: "",
       sampleCount: 0,
       passScorePercent: 0,
       questions: [],
@@ -432,14 +436,19 @@
   function getExamSetObj(setId) {
     const key = String(setId || "").trim();
     if (!key) return null;
+    const compMatch = key.match(/^COMP_CH(\d{1,2})$/i);
+    const canonicalKey = compMatch
+      ? "COMP_CH" + String(Number(compMatch[1])).padStart(2, "0")
+      : key;
     const sources = [
       (state.admin && state.admin.data && state.admin.data.examSets) || [],
       state.examSets || [],
+      state.competitionTopicSets || [],
     ];
     for (let sIdx = 0; sIdx < sources.length; sIdx++) {
       const list = sources[sIdx];
       for (let i = 0; i < list.length; i++) {
-        if (list[i].setId === key) return list[i];
+        if (list[i].setId === key || list[i].setId === canonicalKey) return list[i];
       }
     }
     return null;
@@ -459,6 +468,16 @@
     const key = String(setIdOrLegacy || "").trim();
     const found = getExamSetObj(key);
     if (found && found.title) return found.title;
+    const compMatch = key.match(/^COMP_CH(\d{1,2})$/i);
+    if (compMatch) {
+      const chNo = Number(compMatch[1]);
+      if (chNo === 21) return "บทที่ 21 : หัวข้อเสริมหลักสูตรเก่า (นอกหลักสูตร 2560)";
+      const chList = (window.APP_CONFIG && window.APP_CONFIG.CHAPTERS) || [];
+      const chObj = chList.find(function (c) {
+        return Number(c.no) === chNo;
+      });
+      if (chObj && chObj.name) return "บทที่ " + chNo + " : " + chObj.name;
+    }
     if (key === "NEW_ONLY") return "ประวัติเดิม: หลักสูตรใหม่ (2564–2569)";
     if (key === "MIXED_IN_2560") return "ประวัติเดิม: ผสมใหม่+เก่า (ในหลักสูตร 2560)";
     if (key === "MIXED_ALL") return "ประวัติเดิม: ผสมใหม่+เก่า (รวมนอกหลักสูตร 2560)";
@@ -894,6 +913,9 @@
 
     state.chapterStats = (data.chapterStats && data.chapterStats.chapters) || [];
     state.examSets = Array.isArray(data.examSets) ? data.examSets : [];
+    state.competitionTopicSets = Array.isArray(data.competitionTopicSets)
+      ? data.competitionTopicSets
+      : [];
     state.bankSummary = data.bankSummary || {
       totalQuestions: 0,
       totalSets: state.examSets.length,
@@ -905,7 +927,7 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasLatestApi = String(state.apiVersion || "").startsWith("3.12");
+      const hasLatestApi = String(state.apiVersion || "").startsWith("3.13");
       const needsUpgrade = Boolean(state.isAdmin && !hasLatestApi);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
@@ -1023,7 +1045,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.12-instant-review แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.13-comp-topics แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -1053,12 +1075,16 @@
     state.activeAttempts = [];
     state.activeAttemptsBySet = {};
     state.examSets = [];
+    state.competitionTopicSets = [];
     state.portalPillar = null;
+    state.portalCompMode = "CHOOSE";
+    state.portalCompSort = "NEWEST_FIRST";
     state.portalTopicSearch = "";
     state.portalGroupFilter = "ALL";
     state.portalAdminVisFilter = "VISIBLE";
     state.pendingStartSetId = "";
     state.exam.attemptId = "";
+    state.exam.sortOrder = "";
     state.exam.draftDirty = false;
     state.exam.checkedResults = {};
     state.exam.solutionOpen = {};
@@ -1314,6 +1340,7 @@
     } else if (pillarId === "REVIEW") {
       state.portalCategory = "ALL";
     } else {
+      state.portalCompMode = "CHOOSE";
       state.portalCategory = "ALEVEL";
     }
 
@@ -1331,6 +1358,7 @@
 
   function closePortalPillar() {
     state.portalPillar = null;
+    state.portalCompMode = "CHOOSE";
     state.portalTopicSearch = "";
     state.portalGroupFilter = "ALL";
     renderExamSetsCatalog();
@@ -1448,16 +1476,26 @@
     if (titleEl) titleEl.textContent = pMeta.title || "ชุดข้อสอบ";
     if (subEl) subEl.textContent = pMeta.subtitle || "";
 
+    const compChooserEl = document.getElementById("portal-comp-chooser");
+    const compSwitchEl = document.getElementById("portal-comp-mode-switch");
+    const compSortBarEl = document.getElementById("portal-comp-sort-bar");
     const subTabsEl = document.getElementById("portal-sub-tabs");
     const searchWrap = document.getElementById("portal-topic-search-wrap");
     const searchInput = document.getElementById("portal-topic-search");
     const groupChipsEl = document.getElementById("portal-group-chips");
+    const grid = document.getElementById("exam-sets-grid");
     const groupFilter = state.portalGroupFilter || "ALL";
     const cat = state.portalCategory || "ALEVEL";
     const qStr = String(state.portalTopicSearch || "").trim().toLowerCase();
+    const hasV313 = String(state.apiVersion || "").startsWith("3.13");
     let filtered = [];
+    let compTopicSourceEmpty = false;
 
     if (pillarId === "RETAKE" || pillarId === "REVIEW") {
+      if (compChooserEl) compChooserEl.classList.add("hidden");
+      if (compSwitchEl) compSwitchEl.classList.add("hidden");
+      if (compSortBarEl) compSortBarEl.classList.add("hidden");
+      if (grid) grid.classList.remove("hidden");
       const pillarCats = pillarId === "RETAKE" ? ["RETAKE"] : ["LESSON", "MIDTERM", "FINAL"];
       const poolSets = sets.filter(function (s) {
         return pillarCats.indexOf(s.category) !== -1 && (state.isAdmin || s.status !== "HIDDEN");
@@ -1584,58 +1622,213 @@
           })
         : visFiltered;
     } else {
-      const compExtraCount = sets.filter(function (s) {
-        return s.category === "COMPETITION" && (state.isAdmin || s.status !== "HIDDEN");
-      }).length;
-      const compCats = [
-        { val: "ALEVEL", label: "ข้อสอบ A-Level (2564–2569)" },
-        { val: "SAMAN", label: "ข้อสอบวิชาสามัญ (2556–2563)" },
-      ];
-      if (compExtraCount > 0 || cat === "COMPETITION") {
-        compCats.push({ val: "COMPETITION", label: "ข้อสอบแข่งขันอื่น ๆ" });
-      }
-      if (["ALEVEL", "SAMAN", "COMPETITION"].indexOf(cat) === -1) {
-        state.portalCategory = "ALEVEL";
-      }
-      const activeCompCat = state.portalCategory;
-      if (subTabsEl) {
-        subTabsEl.classList.remove("hidden");
-        subTabsEl.innerHTML = compCats
-          .map(function (t) {
-            const cnt = sets.filter(function (s) {
-              return s.category === t.val && (state.isAdmin || s.status !== "HIDDEN");
-            }).length;
-            const active = activeCompCat === t.val;
-            return (
-              '<button type="button" class="catalog-cat-btn' +
-              (active ? " active" : "") +
-              '" role="tab" data-sub-mode="cat" data-sub-val="' +
-              escapeHtml(t.val) +
-              '" aria-selected="' +
-              (active ? "true" : "false") +
-              '"><span>' +
-              escapeHtml(t.label) +
-              '</span><span class="tab-badge">' +
-              cnt +
-              "</span></button>"
-            );
-          })
-          .join("");
-      }
-      if (groupChipsEl) {
-        groupChipsEl.classList.add("hidden");
-        groupChipsEl.innerHTML = "";
-      }
-      if (searchWrap) {
-        searchWrap.classList.add("hidden");
-      }
-      filtered = sets.filter(function (s) {
-        return s.category === activeCompCat && (state.isAdmin || s.status !== "HIDDEN");
+      const compTopicSets = Array.isArray(state.competitionTopicSets) ? state.competitionTopicSets : [];
+      const compYearSets = sets.filter(function (s) {
+        return (
+          (s.category === "ALEVEL" || s.category === "SAMAN" || s.category === "COMPETITION") &&
+          (state.isAdmin || s.status !== "HIDDEN")
+        );
       });
+      const compMode =
+        state.portalCompMode === "BY_TOPIC" || state.portalCompMode === "BY_YEAR"
+          ? state.portalCompMode
+          : "CHOOSE";
+
+      if (compMode === "CHOOSE") {
+        const topicQCount = compTopicSets.reduce(function (acc, s) {
+          return acc + Number(s.questionCount || 0);
+        }, 0);
+        const yearReadySets = compYearSets.filter(function (s) {
+          return s.status === "OPEN" && Number(s.questionCount || 0) > 0;
+        });
+        const yearQCount = yearReadySets.reduce(function (acc, s) {
+          return acc + Number(s.questionCount || 0);
+        }, 0);
+        const topicMetaEl = document.getElementById("comp-chooser-topic-meta");
+        const yearMetaEl = document.getElementById("comp-chooser-year-meta");
+        if (topicMetaEl) {
+          topicMetaEl.textContent =
+            compTopicSets.length > 0
+              ? compTopicSets.length + " เรื่อง • " + topicQCount + " ข้อ"
+              : !hasV313 && state.apiVersion
+              ? "รออัปเดตหลังบ้าน v3.13"
+              : "20 บท + นอกหลักสูตร";
+        }
+        if (yearMetaEl) {
+          yearMetaEl.textContent =
+            yearReadySets.length > 0
+              ? yearReadySets.length + " ชุด • " + yearQCount + " ข้อ"
+              : compYearSets.length + " ชุด";
+        }
+        if (compChooserEl) compChooserEl.classList.remove("hidden");
+        if (compSwitchEl) compSwitchEl.classList.add("hidden");
+        if (compSortBarEl) compSortBarEl.classList.add("hidden");
+        if (subTabsEl) {
+          subTabsEl.classList.add("hidden");
+          subTabsEl.innerHTML = "";
+        }
+        if (searchWrap) searchWrap.classList.add("hidden");
+        if (groupChipsEl) {
+          groupChipsEl.classList.add("hidden");
+          groupChipsEl.innerHTML = "";
+        }
+        if (grid) {
+          grid.classList.add("hidden");
+          grid.innerHTML = "";
+        }
+        return;
+      }
+
+      if (compChooserEl) compChooserEl.classList.add("hidden");
+      if (compSwitchEl) {
+        compSwitchEl.classList.remove("hidden");
+        compSwitchEl.querySelectorAll("[data-comp-mode]").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-comp-mode") === compMode);
+        });
+      }
+      if (grid) grid.classList.remove("hidden");
+
+      if (compMode === "BY_TOPIC") {
+        const curTopicSort = normalizeTopicSortOrder(state.portalCompSort);
+        if (compSortBarEl) {
+          compSortBarEl.classList.remove("hidden");
+          compSortBarEl.querySelectorAll("[data-comp-sort]").forEach(function (btn) {
+            btn.classList.toggle("active", btn.getAttribute("data-comp-sort") === curTopicSort);
+          });
+        }
+        if (subTabsEl) {
+          subTabsEl.classList.add("hidden");
+          subTabsEl.innerHTML = "";
+        }
+        let topicFiltered = compTopicSets.slice();
+        compTopicSourceEmpty = compTopicSets.length === 0;
+
+        const gCounts = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0 };
+        compTopicSets.forEach(function (s) {
+          const g = Number(s.groupNo || 0);
+          if (g >= 1 && g <= 6) gCounts[String(g)]++;
+        });
+        if (groupChipsEl) {
+          const showGroups = compTopicSets.length >= 4 || groupFilter !== "ALL";
+          groupChipsEl.classList.toggle("hidden", !showGroups);
+          if (showGroups) {
+            const groupDefs = [
+              { val: "ALL", label: "ทุกเรื่อง (" + compTopicSets.length + ")" },
+              { val: "1", label: "1. กลศาสตร์ (" + gCounts["1"] + ")" },
+              { val: "2", label: "2. คลื่นและแสง (" + gCounts["2"] + ")" },
+              { val: "3", label: "3. ไฟฟ้าและแม่เหล็ก (" + gCounts["3"] + ")" },
+              { val: "4", label: "4. ความร้อนและสสาร (" + gCounts["4"] + ")" },
+              { val: "5", label: "5. ฟิสิกส์แผนใหม่ (" + gCounts["5"] + ")" },
+              { val: "6", label: "6. เสริมหลักสูตรเก่า (" + gCounts["6"] + ")" },
+            ].filter(function (g) {
+              return g.val === "ALL" || gCounts[g.val] > 0 || groupFilter === g.val;
+            });
+            groupChipsEl.innerHTML = groupDefs
+              .map(function (g) {
+                const active = groupFilter === g.val;
+                return (
+                  '<button type="button" class="grade-chip' +
+                  (active ? " active" : "") +
+                  '" data-group-filter="' +
+                  escapeHtml(g.val) +
+                  '">' +
+                  escapeHtml(g.label) +
+                  "</button>"
+                );
+              })
+              .join("");
+          } else {
+            groupChipsEl.innerHTML = "";
+          }
+        }
+        if (groupFilter !== "ALL") {
+          topicFiltered = topicFiltered.filter(function (s) {
+            return String(Number(s.groupNo || 0)) === groupFilter;
+          });
+        }
+        if (searchWrap) {
+          const showSearch = compTopicSets.length >= 4 || Boolean(qStr);
+          searchWrap.classList.toggle("hidden", !showSearch);
+        }
+        if (searchInput && searchInput.value !== (state.portalTopicSearch || "")) {
+          searchInput.value = state.portalTopicSearch || "";
+        }
+        filtered = qStr
+          ? topicFiltered.filter(function (s) {
+              const hay = (
+                String(s.title || "") +
+                " " +
+                String(s.subtitle || "") +
+                " " +
+                String(s.groupName || "")
+              ).toLowerCase();
+              return hay.indexOf(qStr) !== -1;
+            })
+          : topicFiltered;
+      } else {
+        if (compSortBarEl) compSortBarEl.classList.add("hidden");
+        const compExtraCount = sets.filter(function (s) {
+          return s.category === "COMPETITION" && (state.isAdmin || s.status !== "HIDDEN");
+        }).length;
+        const compCats = [
+          { val: "ALEVEL", label: "ข้อสอบ A-Level (2564–2569)" },
+          { val: "SAMAN", label: "ข้อสอบวิชาสามัญ (2556–2563)" },
+        ];
+        if (compExtraCount > 0 || cat === "COMPETITION") {
+          compCats.push({ val: "COMPETITION", label: "ข้อสอบแข่งขันอื่น ๆ" });
+        }
+        if (["ALEVEL", "SAMAN", "COMPETITION"].indexOf(cat) === -1) {
+          state.portalCategory = "ALEVEL";
+        }
+        const activeCompCat = state.portalCategory;
+        if (subTabsEl) {
+          subTabsEl.classList.remove("hidden");
+          subTabsEl.innerHTML = compCats
+            .map(function (t) {
+              const cnt = sets.filter(function (s) {
+                return s.category === t.val && (state.isAdmin || s.status !== "HIDDEN");
+              }).length;
+              const active = activeCompCat === t.val;
+              return (
+                '<button type="button" class="catalog-cat-btn' +
+                (active ? " active" : "") +
+                '" role="tab" data-sub-mode="cat" data-sub-val="' +
+                escapeHtml(t.val) +
+                '" aria-selected="' +
+                (active ? "true" : "false") +
+                '"><span>' +
+                escapeHtml(t.label) +
+                '</span><span class="tab-badge">' +
+                cnt +
+                "</span></button>"
+              );
+            })
+            .join("");
+        }
+        if (groupChipsEl) {
+          groupChipsEl.classList.add("hidden");
+          groupChipsEl.innerHTML = "";
+        }
+        if (searchWrap) {
+          searchWrap.classList.add("hidden");
+        }
+        filtered = sets.filter(function (s) {
+          return s.category === activeCompCat && (state.isAdmin || s.status !== "HIDDEN");
+        });
+      }
     }
 
-    const grid = document.getElementById("exam-sets-grid");
     if (!grid) return;
+
+    if (compTopicSourceEmpty) {
+      grid.innerHTML =
+        '<div style="grid-column:1/-1; text-align:center; padding:32px 16px; color:var(--ink-muted); background:var(--bg-elevated); border-radius:12px;">' +
+        (!hasV313 && state.apiVersion
+          ? "กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.13-comp-topics และ Deploy เวอร์ชันใหม่ เพื่อเปิดใช้งานหมวดข้อสอบแข่งขันแยกตามเรื่องเรียงปี"
+          : "ยังไม่พบข้อสอบแข่งขันที่มีการจัดบทเรียนในชุดข้อสอบที่เปิดอยู่") +
+        "</div>";
+      return;
+    }
 
     if (sets.length === 0) {
       grid.innerHTML =
@@ -1649,7 +1842,11 @@
 
     if (filtered.length === 0) {
       const emptyMsg =
-        pillarId === "RETAKE" || pillarId === "REVIEW"
+        pillarId === "COMPETITION" && state.portalCompMode === "BY_TOPIC"
+          ? qStr
+            ? 'ไม่พบบทเรียนที่ตรงกับคำค้น "' + escapeHtml(state.portalTopicSearch.trim()) + '"'
+            : "ไม่พบบทเรียนในกลุ่มสาระที่เลือก"
+          : pillarId === "RETAKE" || pillarId === "REVIEW"
           ? qStr
             ? 'ไม่พบเรื่องที่ตรงกับคำค้น "' + escapeHtml(state.portalTopicSearch.trim()) + '"'
             : state.isAdmin
@@ -1791,7 +1988,15 @@
             " ข้อ</div>";
         }
 
-        let btnLabel = isDone ? "ทำซ้ำอีกครั้ง" : "เริ่มทำข้อสอบ";
+        const isCompTopicCard = s.category === "COMP_TOPIC";
+        const activeTopicSort = normalizeTopicSortOrder(state.portalCompSort);
+        const sortModeChip = isCompTopicCard
+          ? '<span class="set-meta-chip">' +
+            (activeTopicSort === "OLDEST_FIRST" ? "↑ เรียงปีเก่า → ใหม่" : "↓ เรียงปีใหม่ → เก่า") +
+            "</span>"
+          : "";
+
+        let btnLabel = isDone ? "ทำซ้ำอีกครั้ง" : isCompTopicCard ? "เริ่มฝึกทำบทนี้" : "เริ่มทำข้อสอบ";
         let btnClass = isDone ? "btn btn-secondary" : "btn btn-primary";
         let disabledAttr = "";
 
@@ -1863,6 +2068,7 @@
           '<span class="set-meta-chip">' +
           escapeHtml(timeChip) +
           "</span>" +
+          sortModeChip +
           "</div>" +
           "</div>" +
           '<div class="set-card-footer">' +
@@ -1876,7 +2082,7 @@
           ">" +
           escapeHtml(btnLabel) +
           "</button>" +
-          (state.isAdmin
+          (state.isAdmin && !s.isVirtualTopic && !isCompTopicCard
             ? '<button type="button" class="admin-vis-toggle-btn ' +
               (s.status === "OPEN"
                 ? "is-visible"
@@ -2082,11 +2288,14 @@
       clickedBtn.textContent = "กำลังโหลดชุดข้อสอบ...";
     }
 
+    const isCompTopic = /^COMP_CH\d{1,2}$/i.test(String(targetSetId || "").trim());
+
     try {
       const res = await callApi("startExam", {
         sessionToken: state.sessionToken,
         setId: targetSetId,
         forceNew: Boolean(forceNew),
+        sortOrder: isCompTopic ? normalizeTopicSortOrder(state.portalCompSort) : "",
       });
       state.admin.loaded = false;
       launchExamSession({
@@ -2095,6 +2304,8 @@
         setId: res.setId || targetSetId,
         setTitle: res.setTitle || getExamSetLabel(targetSetId),
         category: res.category || "ALEVEL",
+        sortOrder:
+          res.sortOrder || (isCompTopic ? normalizeTopicSortOrder(state.portalCompSort) : ""),
         sampleCount: Number(res.sampleCount || 0),
         passScorePercent: Number(res.passScorePercent || 0),
         draftState: res.draftState || null,
@@ -2200,6 +2411,9 @@
     state.exam.setId = opts.setId || "";
     state.exam.setTitle = opts.setTitle || getExamSetLabel(opts.setId);
     state.exam.category = opts.category || "ALEVEL";
+    state.exam.sortOrder = isCompetitionTopicExam()
+      ? normalizeTopicSortOrder(opts.sortOrder || state.portalCompSort)
+      : "";
     state.exam.sampleCount = Number(opts.sampleCount || 0);
     state.exam.passScorePercent = Number(opts.passScorePercent || 0);
     state.exam.draftDirty = false;
@@ -2240,6 +2454,12 @@
         serverDraft && (!localParsed || serverTs > localTs) ? serverDraft : localParsed;
       if (parsed) {
         if (parsed && typeof parsed === "object") {
+          if (isCompetitionTopicExam() && parsed.sortOrder) {
+            const parsedSort = normalizeTopicSortOrder(parsed.sortOrder);
+            if (parsedSort !== state.exam.sortOrder) {
+              sortExamQuestionsByYearInPlace(parsedSort);
+            }
+          }
           state.exam.answers = parsed.answers || {};
           state.exam.flags = parsed.flags || {};
           state.exam.visited = parsed.visited || {};
@@ -2281,8 +2501,7 @@
     if (exitMenuBtn) exitMenuBtn.classList.toggle("hidden", state.exam.isDemo);
 
     const isRev = isInstantReviewExam();
-    const revBanner = document.getElementById("instant-review-banner");
-    if (revBanner) revBanner.classList.toggle("hidden", !isRev);
+    syncInstantReviewBannerUi();
     ["side", "mob"].forEach(function (prefix) {
       const stdLeg = document.getElementById(prefix + "-palette-legend-std");
       const revLeg = document.getElementById(prefix + "-palette-legend-review");
@@ -2311,6 +2530,7 @@
           flags: state.exam.flags,
           visited: state.exam.visited || {},
           currentIndex: state.exam.currentIndex,
+          sortOrder: state.exam.sortOrder || "",
           savedAt: Date.now(),
         })
       );
@@ -2345,6 +2565,7 @@
       flags: state.exam.flags || {},
       visited: state.exam.visited || {},
       currentIndex: Number(state.exam.currentIndex || 0),
+      sortOrder: state.exam.sortOrder || "",
     };
     try {
       const res = await callApi("saveExamDraft", payload);
@@ -2400,6 +2621,7 @@
           flags: Object.assign({}, state.exam.flags || {}),
           visited: Object.assign({}, state.exam.visited || {}),
           currentIndex: Number(state.exam.currentIndex || 0),
+          sortOrder: state.exam.sortOrder || "",
           savedAt: Date.now(),
         };
         const prevAtt =
@@ -2413,6 +2635,7 @@
           setId: setId,
           setTitle: state.exam.setTitle || prevAtt.setTitle || getExamSetLabel(setId),
           category: state.exam.category || prevAtt.category || "ALEVEL",
+          sortOrder: state.exam.sortOrder || prevAtt.sortOrder || "",
           isUntimed: Boolean(state.exam.isUntimed),
           remainingSeconds: remSec,
           totalQuestions: totalQuestions,
@@ -2516,13 +2739,115 @@
     }
   }
 
+  function normalizeTopicSortOrder(val) {
+    return String(val || "").trim().toUpperCase() === "OLDEST_FIRST"
+      ? "OLDEST_FIRST"
+      : "NEWEST_FIRST";
+  }
+
   function isInstantReviewCategory(category) {
     const cat = String(category || "").trim().toUpperCase();
-    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL";
+    return (
+      cat === "LESSON" ||
+      cat === "MIDTERM" ||
+      cat === "FINAL" ||
+      cat === "ALEVEL" ||
+      cat === "SAMAN" ||
+      cat === "COMPETITION" ||
+      cat === "COMP_TOPIC"
+    );
   }
 
   function isInstantReviewExam() {
     return Boolean(!state.exam.isDemo && isInstantReviewCategory(state.exam.category));
+  }
+
+  function isCompetitionTopicExam() {
+    return Boolean(
+      !state.exam.isDemo &&
+        String(state.exam.category || "").trim().toUpperCase() === "COMP_TOPIC"
+    );
+  }
+
+  function sortExamQuestionsByYearInPlace(sortOrder) {
+    const normSort = normalizeTopicSortOrder(sortOrder);
+    const dir = normSort === "OLDEST_FIRST" ? 1 : -1;
+    const list = Array.isArray(state.exam.questions) ? state.exam.questions.slice() : [];
+    list.sort(function (a, b) {
+      const ya = Number((a && a.yearBE) || 0);
+      const yb = Number((b && b.yearBE) || 0);
+      if (ya !== yb) return (ya - yb) * dir;
+      const oa = Number((a && a.questionOrder) || 0);
+      const ob = Number((b && b.questionOrder) || 0);
+      if (oa !== ob) return oa - ob;
+      return String((a && a.questionId) || "").localeCompare(String((b && b.questionId) || ""));
+    });
+    for (let i = 0; i < list.length; i++) {
+      list[i].seqNo = i + 1;
+    }
+    state.exam.questions = list;
+    state.exam.sortOrder = normSort;
+  }
+
+  function syncExamSortControlsUi() {
+    const ctrl = document.getElementById("exam-topic-sort-controls");
+    if (!ctrl) return;
+    const isTopic = isCompetitionTopicExam();
+    ctrl.classList.toggle("hidden", !isTopic);
+    if (!isTopic) return;
+    const curSort = normalizeTopicSortOrder(state.exam.sortOrder || state.portalCompSort);
+    ctrl.querySelectorAll("[data-exam-sort]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-exam-sort") === curSort);
+    });
+  }
+
+  function syncInstantReviewBannerUi() {
+    const isRev = isInstantReviewExam();
+    const revBanner = document.getElementById("instant-review-banner");
+    if (revBanner) revBanner.classList.toggle("hidden", !isRev);
+    const bannerTextEl = document.getElementById("instant-review-banner-text");
+    if (bannerTextEl && isRev) {
+      if (isCompetitionTopicExam()) {
+        bannerTextEl.innerHTML =
+          "<strong>ข้อสอบแข่งขันแยกตามเรื่อง (เรียงตามปี):</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนและดูเฉลยละเอียดได้ทันที • สลับลำดับปีได้ตลอดโดยคำตอบยังอยู่ครบ";
+      } else {
+        const catUpper = String(state.exam.category || "").trim().toUpperCase();
+        if (catUpper === "ALEVEL" || catUpper === "SAMAN" || catUpper === "COMPETITION") {
+          bannerTextEl.innerHTML =
+            "<strong>โหมดฝึกทำข้อสอบแข่งขัน:</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนทันทีและกดดูเฉลยละเอียดได้รายข้อ";
+        } else {
+          bannerTextEl.innerHTML =
+            "<strong>โหมดทบทวนบทเรียน:</strong> เลือกคำตอบแล้วกด <strong>ส่งคำตอบข้อนี้</strong> เพื่อรู้คะแนนทันทีและกดดูเฉลยละเอียดได้รายข้อ";
+        }
+      }
+    }
+    syncExamSortControlsUi();
+  }
+
+  function switchLiveExamTopicSortOrder(nextOrder) {
+    if (!isCompetitionTopicExam() || state.exam.isSubmitting) return;
+    const normSort = normalizeTopicSortOrder(nextOrder);
+    const curSort = normalizeTopicSortOrder(state.exam.sortOrder);
+    if (normSort === curSort) return;
+    sortExamQuestionsByYearInPlace(normSort);
+    state.portalCompSort = normSort;
+    state.exam.currentIndex = 0;
+    if (state.exam.questions[0]) {
+      if (!state.exam.visited) state.exam.visited = {};
+      state.exam.visited[state.exam.questions[0].questionId] = true;
+    }
+    syncExamSortControlsUi();
+    renderCurrentQuestion();
+    renderExamPalettes();
+    persistLocalExamProgress();
+    flushExamDraftToServer(true);
+    showToast(
+      normSort === "OLDEST_FIRST"
+        ? "สลับเรียงเป็น ↑ ปีเก่าสุด → ใหม่สุด แล้ว (คำตอบที่ทำไว้ยังอยู่ครบ)"
+        : "สลับเรียงเป็น ↓ ปีใหม่สุด → เก่าสุด แล้ว (คำตอบที่ทำไว้ยังอยู่ครบ)",
+      "ok",
+      3200
+    );
   }
 
   function getCheckedQuestionResult(questionId) {
@@ -2556,6 +2881,27 @@
         : numSlotCount > 1
         ? "อัตนัยเติมคำตอบตัวเลข " + numSlotCount + " ช่อง (" + pts + " คะแนน)"
         : "อัตนัยเติมคำตอบตัวเลข (" + pts + " คะแนน)";
+
+    const sourcePill = document.getElementById("q-source-pill");
+    if (sourcePill) {
+      if (isCompetitionTopicExam()) {
+        const srcName = q.sourceTitle || (q.yearBE ? "ข้อสอบปี " + q.yearBE : "");
+        const origOrder = Number(q.questionOrder || 0);
+        const srcTxt = srcName + (origOrder > 0 ? (srcName ? " • ข้อ " : "ข้อ ") + origOrder : "");
+        sourcePill.textContent = srcTxt;
+        sourcePill.classList.toggle("hidden", !srcTxt);
+      } else {
+        sourcePill.textContent = "";
+        sourcePill.classList.add("hidden");
+      }
+    }
+    const outScopePill = document.getElementById("q-outscope-pill");
+    if (outScopePill) {
+      const catUp = String(state.exam.category || "").trim().toUpperCase();
+      const showOutScope = q.in2560Scope === false && (isCompetitionTopicExam() || catUp === "SAMAN");
+      outScopePill.classList.toggle("hidden", !showOutScope);
+    }
+    syncExamSortControlsUi();
 
     const numHelp = document.getElementById("q-num-help");
     if (numHelp) {
@@ -3043,7 +3389,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ไม่พบคำสั่ง API") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.12-instant-review และ Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.13-comp-topics และ Deploy เวอร์ชันใหม่",
           "warn",
           6500
         );
@@ -4043,34 +4389,52 @@
       mobTitleEl.textContent = "สถานะกระดาษคำตอบ (" + info.statuses.length + " ข้อ)";
     }
 
+    const isTopicChrono = isCompetitionTopicExam();
     containers.forEach(function (pair) {
       if (!pair.mc || !pair.num) return;
       pair.mc.innerHTML = "";
       pair.num.innerHTML = "";
 
-      pair.mc.classList.toggle("hidden", mcStatuses.length === 0);
-      if (pair.mcLbl) {
-        pair.mcLbl.classList.toggle("hidden", mcStatuses.length === 0);
-        if (mcStatuses.length > 0) {
-          const firstMc = mcStatuses[0].q.seqNo;
-          const lastMc = mcStatuses[mcStatuses.length - 1].q.seqNo;
-          pair.mcLbl.textContent =
-            numStatuses.length > 0
-              ? "ตอนที่ 1 : ปรนัย (ข้อ " + firstMc + "–" + lastMc + ")"
-              : "ข้อสอบปรนัย (ข้อ " + firstMc + "–" + lastMc + ")";
+      if (isTopicChrono) {
+        pair.mc.classList.toggle("hidden", info.statuses.length === 0);
+        if (pair.mcLbl) {
+          pair.mcLbl.classList.toggle("hidden", info.statuses.length === 0);
+          if (info.statuses.length > 0) {
+            const sortTag =
+              state.exam.sortOrder === "OLDEST_FIRST"
+                ? "เรียงปีเก่า → ใหม่"
+                : "เรียงปีใหม่ → เก่า";
+            pair.mcLbl.textContent =
+              "เรียงตามปี พ.ศ. (" + sortTag + " • " + info.statuses.length + " ข้อ)";
+          }
         }
-      }
+        pair.num.classList.add("hidden");
+        if (pair.numLbl) pair.numLbl.classList.add("hidden");
+      } else {
+        pair.mc.classList.toggle("hidden", mcStatuses.length === 0);
+        if (pair.mcLbl) {
+          pair.mcLbl.classList.toggle("hidden", mcStatuses.length === 0);
+          if (mcStatuses.length > 0) {
+            const firstMc = mcStatuses[0].q.seqNo;
+            const lastMc = mcStatuses[mcStatuses.length - 1].q.seqNo;
+            pair.mcLbl.textContent =
+              numStatuses.length > 0
+                ? "ตอนที่ 1 : ปรนัย (ข้อ " + firstMc + "–" + lastMc + ")"
+                : "ข้อสอบปรนัย (ข้อ " + firstMc + "–" + lastMc + ")";
+          }
+        }
 
-      pair.num.classList.toggle("hidden", numStatuses.length === 0);
-      if (pair.numLbl) {
-        pair.numLbl.classList.toggle("hidden", numStatuses.length === 0);
-        if (numStatuses.length > 0) {
-          const firstNum = numStatuses[0].q.seqNo;
-          const lastNum = numStatuses[numStatuses.length - 1].q.seqNo;
-          pair.numLbl.textContent =
-            mcStatuses.length > 0
-              ? "ตอนที่ 2 : เติมคำตอบตัวเลข (ข้อ " + firstNum + "–" + lastNum + ")"
-              : "เติมคำตอบตัวเลข (ข้อ " + firstNum + "–" + lastNum + ")";
+        pair.num.classList.toggle("hidden", numStatuses.length === 0);
+        if (pair.numLbl) {
+          pair.numLbl.classList.toggle("hidden", numStatuses.length === 0);
+          if (numStatuses.length > 0) {
+            const firstNum = numStatuses[0].q.seqNo;
+            const lastNum = numStatuses[numStatuses.length - 1].q.seqNo;
+            pair.numLbl.textContent =
+              mcStatuses.length > 0
+                ? "ตอนที่ 2 : เติมคำตอบตัวเลข (ข้อ " + firstNum + "–" + lastNum + ")"
+                : "เติมคำตอบตัวเลข (ข้อ " + firstNum + "–" + lastNum + ")";
+          }
         }
       }
 
@@ -4097,18 +4461,34 @@
           (st.isFlag ? " flagged" : "");
 
         let subLabel = "—";
-        if (checked) {
-          subLabel = checked.isCorrect ? "✓ ถูก" : "✗ ผิด";
-        } else if (st.isAns) {
-          subLabel = isReviewMode
-            ? "รอส่ง"
-            : q.questionType === "MC"
-            ? "ตอบ (" + st.ans + ")"
-            : "✓ ตอบ";
-        } else if (st.isSkipped) {
-          subLabel = "ข้าม";
-        } else if (st.isCur) {
-          subLabel = "ทำอยู่";
+        if (isTopicChrono) {
+          const yrRaw = String(q.yearBE || "").trim();
+          const yrShort = yrRaw.length >= 2 ? yrRaw.slice(-2) : yrRaw;
+          if (checked) {
+            subLabel = (checked.isCorrect ? "✓ " : "✗ ") + (yrShort || (checked.isCorrect ? "ถูก" : "ผิด"));
+          } else if (st.isAns) {
+            subLabel = yrShort ? "รอ " + yrShort : "รอส่ง";
+          } else if (st.isSkipped) {
+            subLabel = yrShort ? "ข้าม " + yrShort : "ข้าม";
+          } else if (st.isCur) {
+            subLabel = yrShort ? "ปี " + yrShort : "ทำอยู่";
+          } else {
+            subLabel = yrShort ? "ปี " + yrShort : "—";
+          }
+        } else {
+          if (checked) {
+            subLabel = checked.isCorrect ? "✓ ถูก" : "✗ ผิด";
+          } else if (st.isAns) {
+            subLabel = isReviewMode
+              ? "รอส่ง"
+              : q.questionType === "MC"
+              ? "ตอบ (" + st.ans + ")"
+              : "✓ ตอบ";
+          } else if (st.isSkipped) {
+            subLabel = "ข้าม";
+          } else if (st.isCur) {
+            subLabel = "ทำอยู่";
+          }
         }
 
         btn.innerHTML =
@@ -4129,7 +4509,7 @@
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
 
-        if (q.questionType === "MC") pair.mc.appendChild(btn);
+        if (isTopicChrono || q.questionType === "MC") pair.mc.appendChild(btn);
         else pair.num.appendChild(btn);
       });
     });
@@ -4242,6 +4622,7 @@
         attemptId: state.exam.attemptId,
         answers: state.exam.answers,
         isTimeout: Boolean(isTimeout),
+        sortOrder: isCompetitionTopicExam() ? (state.exam.sortOrder || "NEWEST_FIRST") : "",
       });
 
       // ลบ cache ชั่วคราวหลังส่งสำเร็จ
@@ -5072,6 +5453,44 @@
       renderExamSetsCatalog();
     });
 
+    function switchPortalCompMode(modeVal) {
+      const nextMode = modeVal === "BY_YEAR" ? "BY_YEAR" : "BY_TOPIC";
+      state.portalCompMode = nextMode;
+      state.portalTopicSearch = "";
+      state.portalGroupFilter = "ALL";
+      const sInp = document.getElementById("portal-topic-search");
+      if (sInp) sInp.value = "";
+      renderExamSetsCatalog();
+    }
+
+    const compChooserEl = document.getElementById("portal-comp-chooser");
+    if (compChooserEl) {
+      compChooserEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("[data-comp-mode]");
+        if (!btn) return;
+        switchPortalCompMode(btn.getAttribute("data-comp-mode"));
+      });
+    }
+
+    const compSwitchEl = document.getElementById("portal-comp-mode-switch");
+    if (compSwitchEl) {
+      compSwitchEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("[data-comp-mode]");
+        if (!btn) return;
+        switchPortalCompMode(btn.getAttribute("data-comp-mode"));
+      });
+    }
+
+    const compSortBarEl = document.getElementById("portal-comp-sort-bar");
+    if (compSortBarEl) {
+      compSortBarEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("[data-comp-sort]");
+        if (!btn) return;
+        state.portalCompSort = normalizeTopicSortOrder(btn.getAttribute("data-comp-sort"));
+        renderExamSetsCatalog();
+      });
+    }
+
     document.getElementById("tab-btn-chapters").addEventListener("click", function () {
       document.getElementById("tab-btn-chapters").classList.add("active");
       document.getElementById("tab-btn-history").classList.remove("active");
@@ -5133,6 +5552,14 @@
     const toggleSolBtn = document.getElementById("btn-toggle-instant-solution");
     if (toggleSolBtn) {
       toggleSolBtn.addEventListener("click", toggleInstantQuestionSolution);
+    }
+    const examSortControls = document.getElementById("exam-topic-sort-controls");
+    if (examSortControls) {
+      examSortControls.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("[data-exam-sort]");
+        if (!btn) return;
+        switchLiveExamTopicSortOrder(btn.getAttribute("data-exam-sort") || "NEWEST_FIRST");
+      });
     }
 
     document.getElementById("btn-prev-q").addEventListener("click", function () {
