@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.13.0";
+  const ASSET_VERSION = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.14.0";
 
   const STORAGE_KEYS = {
     SESSION_TOKEN: "phys_alevel_session_token_v1",
@@ -822,8 +822,31 @@
     return wrap;
   }
 
+  function isApiVersionAtLeast(verStr, reqMajor, reqMinor) {
+    const m = String(verStr || "")
+      .trim()
+      .match(/^(\d+)\.(\d+)/);
+    if (!m) return false;
+    const maj = Number(m[1]);
+    const min = Number(m[2]);
+    if (maj !== reqMajor) return maj > reqMajor;
+    return min >= reqMinor;
+  }
+
   function getAttemptDraftSummary(att) {
-    if (!att) return { answeredCount: 0, totalQuestions: 0 };
+    if (!att) {
+      return {
+        answeredCount: 0,
+        totalQuestions: 0,
+        checkedCount: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        totalScore: 0,
+        checkedMaxScore: 0,
+        scorePercent: 0,
+        hasPartialProgress: false,
+      };
+    }
     const totalQuestions = Number(att.totalQuestions || 0);
     let bestAnswers =
       att.draftState && att.draftState.answers && typeof att.draftState.answers === "object"
@@ -857,9 +880,63 @@
       answeredCount = cnt;
     }
 
+    let checkedCount = att.checkedCount !== undefined ? Number(att.checkedCount) : 0;
+    let correctCount = att.correctCount !== undefined ? Number(att.correctCount) : 0;
+    let wrongCount = att.wrongCount !== undefined ? Number(att.wrongCount) : Math.max(0, checkedCount - correctCount);
+    let totalScore = att.totalScore !== undefined ? Number(att.totalScore) : 0;
+    let checkedMaxScore =
+      att.maxScore !== undefined && att.maxScore !== null && att.maxScore !== "" ? Number(att.maxScore) : 0;
+    let scorePercent =
+      att.scorePercent !== undefined && att.scorePercent !== null && att.scorePercent !== ""
+        ? Number(att.scorePercent)
+        : 0;
+
+    if (
+      att.checkedCount === undefined &&
+      att.draftState &&
+      att.draftState.checkedQuestions &&
+      typeof att.draftState.checkedQuestions === "object"
+    ) {
+      const cqMap = att.draftState.checkedQuestions;
+      let cCnt = 0;
+      let okCnt = 0;
+      let sSum = 0;
+      let mSum = 0;
+      Object.keys(cqMap).forEach(function (qid) {
+        const entry = cqMap[qid];
+        if (!entry || typeof entry !== "object") return;
+        cCnt++;
+        if (entry.isCorrect) okCnt++;
+        sSum += Number(entry.scoreEarned || 0);
+        mSum += Number(entry.maxScore || 0);
+      });
+      checkedCount = cCnt;
+      correctCount = okCnt;
+      wrongCount = Math.max(0, cCnt - okCnt);
+      totalScore = sSum;
+      checkedMaxScore = mSum;
+    }
+
+    totalScore = Math.round(totalScore * 100) / 100;
+    checkedMaxScore = Math.round(checkedMaxScore * 100) / 100;
+    if (
+      (att.scorePercent === undefined || att.scorePercent === null || att.scorePercent === "") &&
+      checkedMaxScore > 0
+    ) {
+      scorePercent = Math.round((totalScore * 1000) / checkedMaxScore) / 10;
+    }
+    answeredCount = Math.max(answeredCount, checkedCount);
+
     return {
       answeredCount: answeredCount,
       totalQuestions: totalQuestions,
+      checkedCount: checkedCount,
+      correctCount: correctCount,
+      wrongCount: wrongCount,
+      totalScore: totalScore,
+      checkedMaxScore: checkedMaxScore,
+      scorePercent: scorePercent,
+      hasPartialProgress: Boolean(att.hasPartialProgress || checkedCount > 0),
     };
   }
 
@@ -927,7 +1004,7 @@
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
-      const hasLatestApi = String(state.apiVersion || "").startsWith("3.13");
+      const hasLatestApi = isApiVersionAtLeast(state.apiVersion, 3, 14);
       const needsUpgrade = Boolean(state.isAdmin && !hasLatestApi);
       upBanner.classList.toggle("hidden", !needsUpgrade);
     }
@@ -1045,7 +1122,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ทั้ง 6 ช่อง") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.13-comp-topics แล้ว Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาให้ครูผู้สอนอัปเดตโค้ดเป็นเวอร์ชัน 3.14-live-progress แล้ว Deploy เวอร์ชันใหม่",
           "danger",
           7000
         );
@@ -1223,7 +1300,24 @@
               : "เหลือเวลาอีกประมาณ " + Math.ceil(Number(att.remainingSeconds || 0) / 60) + " นาที";
             const totalQ = d.totalQuestions > 0 ? d.totalQuestions : Number(att.totalQuestions || 0);
             const progNote =
-              totalQ > 0 ? "ตอบแล้ว " + d.answeredCount + "/" + totalQ + " ข้อ" : "ตอบแล้ว " + d.answeredCount + " ข้อ";
+              d.checkedCount > 0
+                ? "ตรวจแล้ว " +
+                  d.checkedCount +
+                  (totalQ > 0 ? "/" + totalQ : "") +
+                  " ข้อ • ถูก " +
+                  d.correctCount +
+                  "/" +
+                  d.checkedCount +
+                  " ข้อ (" +
+                  d.totalScore +
+                  "/" +
+                  d.checkedMaxScore +
+                  " คะแนน • " +
+                  Number(d.scorePercent || 0).toFixed(1) +
+                  "%)"
+                : totalQ > 0
+                ? "ตอบแล้ว " + d.answeredCount + "/" + totalQ + " ข้อ"
+                : "ตอบแล้ว " + d.answeredCount + " ข้อ";
             return (
               '<div class="active-attempt-row">' +
               '<div class="active-attempt-info">' +
@@ -1238,6 +1332,11 @@
               '<button type="button" class="btn btn-primary btn-sm" data-resume-set-id="' +
               escapeHtml(att.setId || "") +
               '">ทำต่อ</button>' +
+              (d.checkedCount > 0 && att.attemptId
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-review-att-id="' +
+                  escapeHtml(att.attemptId) +
+                  '">ดูผลที่ทำแล้ว</button>'
+                : "") +
               '<button type="button" class="btn btn-secondary btn-sm" data-abandon-att-id="' +
               escapeHtml(att.attemptId || "") +
               '" data-abandon-set-id="' +
@@ -1487,7 +1586,7 @@
     const groupFilter = state.portalGroupFilter || "ALL";
     const cat = state.portalCategory || "ALEVEL";
     const qStr = String(state.portalTopicSearch || "").trim().toLowerCase();
-    const hasV313 = String(state.apiVersion || "").startsWith("3.13");
+    const hasCompTopicApi = isApiVersionAtLeast(state.apiVersion, 3, 13);
     let filtered = [];
     let compTopicSourceEmpty = false;
 
@@ -1650,8 +1749,8 @@
           topicMetaEl.textContent =
             compTopicSets.length > 0
               ? compTopicSets.length + " เรื่อง • " + topicQCount + " ข้อ"
-              : !hasV313 && state.apiVersion
-              ? "รออัปเดตหลังบ้าน v3.13"
+              : !hasCompTopicApi && state.apiVersion
+              ? "รออัปเดตหลังบ้าน v3.14"
               : "20 บท + นอกหลักสูตร";
         }
         if (yearMetaEl) {
@@ -1823,8 +1922,8 @@
     if (compTopicSourceEmpty) {
       grid.innerHTML =
         '<div style="grid-column:1/-1; text-align:center; padding:32px 16px; color:var(--ink-muted); background:var(--bg-elevated); border-radius:12px;">' +
-        (!hasV313 && state.apiVersion
-          ? "กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.13-comp-topics และ Deploy เวอร์ชันใหม่ เพื่อเปิดใช้งานหมวดข้อสอบแข่งขันแยกตามเรื่องเรียงปี"
+        (!hasCompTopicApi && state.apiVersion
+          ? "กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.14-live-progress และ Deploy เวอร์ชันใหม่ เพื่อเปิดใช้งานหมวดข้อสอบแข่งขันแยกตามเรื่องเรียงปี"
           : "ยังไม่พบข้อสอบแข่งขันที่มีการจัดบทเรียนในชุดข้อสอบที่เปิดอยู่") +
         "</div>";
       return;
@@ -1890,7 +1989,16 @@
 
         let statusPill = "";
         if (isActiveHere) {
-          statusPill = '<span class="set-status-pill active">⏳ กำลังทำค้างอยู่</span>';
+          const pillTot = draftSummary && draftSummary.totalQuestions > 0 ? draftSummary.totalQuestions : drawnCount;
+          if (draftSummary && draftSummary.checkedCount > 0) {
+            statusPill =
+              '<span class="set-status-pill active">⏳ ทำแล้ว ' +
+              draftSummary.checkedCount +
+              (pillTot > 0 ? "/" + pillTot : "") +
+              " ข้อ</span>";
+          } else {
+            statusPill = '<span class="set-status-pill active">⏳ กำลังทำค้างอยู่</span>';
+          }
         } else if (passThreshold > 0 && isDone) {
           if (hasPassed) {
             statusPill = '<span class="set-status-pill passed">✓ ผ่านเกณฑ์แล้ว (' + s.myAttemptsCount + " ครั้ง)</span>";
@@ -1941,6 +2049,13 @@
             : "";
 
         let scoreHtml = "";
+        const bestMaxSc = s.myBestMaxScore !== undefined && s.myBestMaxScore !== null ? s.myBestMaxScore : s.maxScore;
+        const bestPartialMeta =
+          Number(s.myBestAttemptedCount || 0) > 0 &&
+          Number(s.myBestTotalQuestions || 0) > 0 &&
+          Number(s.myBestAttemptedCount) < Number(s.myBestTotalQuestions)
+            ? " • ทำ " + s.myBestAttemptedCount + "/" + s.myBestTotalQuestions + " ข้อ"
+            : "";
         if (isDone) {
           if (passThreshold > 0 && hasPassed) {
             scoreHtml =
@@ -1949,30 +2064,36 @@
               "% • คะแนนสูงสุด: " +
               s.myBestScore +
               "/" +
-              (s.myBestMaxScore || s.maxScore) +
+              bestMaxSc +
               " (" +
               Number(s.myBestPercent || 0).toFixed(1) +
-              "%)</div>";
+              "%)" +
+              escapeHtml(bestPartialMeta) +
+              "</div>";
           } else if (passThreshold > 0) {
             scoreHtml =
               '<div class="set-my-score" style="color: hsl(32, 86%, 30%);">↻ คะแนนสูงสุด: ' +
               s.myBestScore +
               "/" +
-              (s.myBestMaxScore || s.maxScore) +
+              bestMaxSc +
               " (" +
               Number(s.myBestPercent || 0).toFixed(1) +
               "%) • เกณฑ์ผ่าน " +
               passThreshold +
-              "%</div>";
+              "%" +
+              escapeHtml(bestPartialMeta) +
+              "</div>";
           } else {
             scoreHtml =
               '<div class="set-my-score">คะแนนสูงสุดของคุณ: ' +
               s.myBestScore +
               "/" +
-              (s.myBestMaxScore || s.maxScore) +
+              bestMaxSc +
               " (" +
               Number(s.myBestPercent || 0).toFixed(1) +
-              "%)</div>";
+              "%)" +
+              escapeHtml(bestPartialMeta) +
+              "</div>";
           }
         } else if (isComing && s.notes) {
           scoreHtml =
@@ -1981,11 +2102,26 @@
 
         if (isActiveHere && draftSummary) {
           const draftTot = draftSummary.totalQuestions > 0 ? draftSummary.totalQuestions : drawnCount;
-          scoreHtml +=
-            '<div style="font-size:12px; color:var(--brand-navy); font-weight:600;">💾 บันทึกร่างค้างไว้: ตอบแล้ว ' +
-            draftSummary.answeredCount +
-            (draftTot > 0 ? "/" + draftTot : "") +
-            " ข้อ</div>";
+          if (draftSummary.checkedCount > 0) {
+            scoreHtml +=
+              '<div class="set-live-progress-box">📊 ผลที่ตรวจแล้ว: ถูก ' +
+              draftSummary.correctCount +
+              "/" +
+              draftSummary.checkedCount +
+              " ข้อ • " +
+              draftSummary.totalScore +
+              "/" +
+              draftSummary.checkedMaxScore +
+              " คะแนน (" +
+              Number(draftSummary.scorePercent || 0).toFixed(1) +
+              "%)</div>";
+          } else {
+            scoreHtml +=
+              '<div style="font-size:12px; color:var(--brand-navy); font-weight:600;">💾 บันทึกร่างค้างไว้: ตอบแล้ว ' +
+              draftSummary.answeredCount +
+              (draftTot > 0 ? "/" + draftTot : "") +
+              " ข้อ</div>";
+          }
         }
 
         const isCompTopicCard = s.category === "COMP_TOPIC";
@@ -2015,11 +2151,19 @@
 
         if (isActiveHere) {
           const dAns = draftSummary ? draftSummary.answeredCount : 0;
+          const dChk = draftSummary ? draftSummary.checkedCount : 0;
           const dTot = draftSummary && draftSummary.totalQuestions > 0 ? draftSummary.totalQuestions : drawnCount;
-          btnLabel =
-            dTot > 0
-              ? "ทำต่อทันที (ตอบแล้ว " + dAns + "/" + dTot + " ข้อ)"
-              : "ทำต่อทันที (ตอบแล้ว " + dAns + " ข้อ)";
+          if (dChk > 0) {
+            btnLabel =
+              dTot > 0
+                ? "ทำต่อทันที (ตรวจแล้ว " + dChk + "/" + dTot + " ข้อ)"
+                : "ทำต่อทันที (ตรวจแล้ว " + dChk + " ข้อ)";
+          } else {
+            btnLabel =
+              dTot > 0
+                ? "ทำต่อทันที (ตอบแล้ว " + dAns + "/" + dTot + " ข้อ)"
+                : "ทำต่อทันที (ตอบแล้ว " + dAns + " ข้อ)";
+          }
           btnClass = "btn btn-accent";
         } else if (!isSystemOpen && !state.isAdmin) {
           btnLabel = "ปิดระบบสอบชั่วคราว";
@@ -2082,6 +2226,13 @@
           ">" +
           escapeHtml(btnLabel) +
           "</button>" +
+          (isActiveHere && activeForSet && activeForSet.attemptId && draftSummary && draftSummary.checkedCount > 0
+            ? '<button type="button" class="btn btn-secondary btn-sm btn-review-partial-set" style="width:100%;" data-review-att-id="' +
+              escapeHtml(activeForSet.attemptId) +
+              '">ดูผล &amp; เฉลยที่ทำแล้ว (' +
+              draftSummary.checkedCount +
+              " ข้อ)</button>"
+            : "") +
           (state.isAdmin && !s.isVirtualTopic && !isCompTopicCard
             ? '<button type="button" class="admin-vis-toggle-btn ' +
               (s.status === "OPEN"
@@ -2110,6 +2261,13 @@
     grid.querySelectorAll(".btn-start-set").forEach(function (btn) {
       btn.addEventListener("click", function () {
         requestStartExamSet(btn.getAttribute("data-set-id"));
+      });
+    });
+
+    grid.querySelectorAll(".btn-review-partial-set").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.review.returnView = "view-portal";
+        loadPastAttemptReview(btn.getAttribute("data-review-att-id") || "");
       });
     });
 
@@ -2195,21 +2353,56 @@
     state.attempts.forEach(function (att) {
       const cMeta = getCategoryMeta(att.category);
       const setLabel = getExamSetLabel(att.setId || att.examMode, att.setTitle);
-      const statusBadge =
-        att.status === "TIMEOUT_SUBMITTED"
-          ? '<span style="font-size:12px; color: var(--status-warn); font-weight:600;">(ครบเวลา)</span>'
-          : "";
-      const maxSc = Number(att.maxScore || 100);
+      const isInProgress = att.status === "IN_PROGRESS";
+      const isPartialAttempt = Boolean(att.isPartialAttempt);
+      const attemptedCnt = Number(att.attemptedCount !== undefined ? att.attemptedCount : att.checkedCount || 0);
+      const totalQ = Number(att.totalQuestions || 0);
+      const correctCnt = Number(att.correctCount || 0);
+
+      let statusBadge = "";
+      if (isInProgress) {
+        statusBadge =
+          '<span class="status-badge inprogress-scored" style="font-size:11.5px;">⏳ กำลังทำ (' +
+          attemptedCnt +
+          (totalQ > 0 ? "/" + totalQ : "") +
+          " ข้อ)</span>";
+      } else if (att.status === "TIMEOUT_SUBMITTED") {
+        statusBadge = '<span style="font-size:12px; color: var(--status-warn); font-weight:600;">(ครบเวลา)</span>';
+      } else if (isPartialAttempt && totalQ > 0) {
+        statusBadge =
+          '<span style="font-size:12px; color: var(--brand-blue); font-weight:600;">(ทำ ' +
+          attemptedCnt +
+          "/" +
+          totalQ +
+          " ข้อ)</span>";
+      }
+
+      const maxSc = att.maxScore !== undefined && att.maxScore !== null ? Number(att.maxScore) : 100;
       const pct = Number(att.scorePercent !== undefined ? att.scorePercent : (maxSc > 0 ? (att.totalScore * 100) / maxSc : 0));
 
       const partDetails = [];
       if (Number(att.mcMaxScore || 0) > 0 || Number(att.numMaxScore || 0) === 0) {
-        partDetails.push("ปรนัย " + att.mcScore + "/" + (att.mcMaxScore || maxSc));
+        partDetails.push("ปรนัย " + att.mcScore + "/" + (att.mcMaxScore !== undefined ? att.mcMaxScore : maxSc));
       }
       if (Number(att.numMaxScore || 0) > 0) {
         partDetails.push("เติมคำ " + att.numScore + "/" + att.numMaxScore);
       }
       partDetails.push("คิดเป็น " + pct.toFixed(1) + "%");
+
+      const metaLine = isInProgress
+        ? "ตรวจล่าสุด " +
+          (att.lastCheckedAt || att.submittedAt || "—") +
+          " • ถูก " +
+          correctCnt +
+          "/" +
+          attemptedCnt +
+          " ข้อ" +
+          (totalQ > 0 ? " (จากทั้งหมด " + totalQ + " ข้อ)" : "")
+        : "ส่งเมื่อ " +
+          att.submittedAt +
+          " • เวลาที่ใช้ " +
+          att.durationDisplay +
+          (isPartialAttempt && totalQ > 0 ? " • ทำ " + attemptedCnt + "/" + totalQ + " ข้อ (ถูก " + correctCnt + " ข้อ)" : "");
 
       html +=
         '<div class="attempt-item">' +
@@ -2225,28 +2418,39 @@
         "</span> " +
         statusBadge +
         "</div>" +
-        '<div style="font-size:13px; color: var(--ink-secondary); margin-top:4px;">ส่งเมื่อ ' +
-        escapeHtml(att.submittedAt) +
-        " • เวลาที่ใช้ " +
-        escapeHtml(att.durationDisplay) +
+        '<div style="font-size:13px; color: var(--ink-secondary); margin-top:4px;">' +
+        escapeHtml(metaLine) +
         "</div>" +
         '<div style="font-size:12.5px; color: var(--ink-muted); margin-top:4px;">' +
         escapeHtml(partDetails.join(" • ")) +
         "</div>" +
         "</div>" +
-        '<div style="display:flex; align-items:center; gap:14px;">' +
+        '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">' +
         '<div class="attempt-score-badge">' +
         att.totalScore +
         '<span style="font-size:13px; font-weight:500; color:var(--ink-muted);">/' +
         maxSc +
         "</span></div>" +
+        (isInProgress && att.isResumable
+          ? '<button type="button" class="btn btn-primary btn-sm btn-resume-history" data-resume-set-id="' +
+            escapeHtml(att.setId || "") +
+            '">ทำต่อ</button>'
+          : "") +
         '<button type="button" class="btn btn-secondary btn-sm btn-open-review" data-attempt-id="' +
         escapeHtml(att.attemptId) +
-        '">ดูใบตรวจ &amp; ภาพเฉลย</button>' +
+        '">' +
+        (isInProgress ? "ดูผลที่ทำแล้ว" : "ดูใบตรวจ &amp; ภาพเฉลย") +
+        "</button>" +
         "</div>" +
         "</div>";
     });
     container.innerHTML = html;
+
+    container.querySelectorAll(".btn-resume-history").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        startOrResumeExam(btn.getAttribute("data-resume-set-id") || "", false);
+      });
+    });
 
     container.querySelectorAll(".btn-open-review").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -2550,7 +2754,7 @@
     }, 15000);
   }
 
-  async function flushExamDraftToServer(force) {
+  async function flushExamDraftToServer(force, includePortalUpdate) {
     if (state.exam.isDemo || !state.exam.attemptId || !state.sessionToken || state.exam.isSubmitting) {
       return { ok: true, skipped: true };
     }
@@ -2566,6 +2770,7 @@
       visited: state.exam.visited || {},
       currentIndex: Number(state.exam.currentIndex || 0),
       sortOrder: state.exam.sortOrder || "",
+      includePortalUpdate: Boolean(includePortalUpdate),
     };
     try {
       const res = await callApi("saveExamDraft", payload);
@@ -2600,63 +2805,134 @@
     }
 
     let answeredCount = 0;
+    let checkedCount = 0;
+    let correctCount = 0;
     const totalQuestions = (state.exam.questions || []).length;
 
     try {
       if (!state.exam.isDemo && state.exam.attemptId) {
         persistLocalExamProgress();
-        await flushExamDraftToServer(true);
+        const saveRes = await flushExamDraftToServer(true, true);
 
         const answersObj = state.exam.answers || {};
         Object.keys(answersObj).forEach(function (k) {
-          if (String(answersObj[k] || "").trim() !== "") answeredCount++;
+          if (hasAnyQuestionAnswer(answersObj[k])) answeredCount++;
         });
 
-        const setId = state.exam.setId || "";
-        const remSec = state.exam.isUntimed
-          ? 0
-          : Math.max(0, Math.ceil((state.exam.deadlineMs - Date.now()) / 1000));
-        const draftSnapshot = {
-          answers: Object.assign({}, state.exam.answers || {}),
-          flags: Object.assign({}, state.exam.flags || {}),
-          visited: Object.assign({}, state.exam.visited || {}),
-          currentIndex: Number(state.exam.currentIndex || 0),
-          sortOrder: state.exam.sortOrder || "",
-          savedAt: Date.now(),
-        };
-        const prevAtt =
-          (setId && state.activeAttemptsBySet && state.activeAttemptsBySet[setId]) ||
-          (state.activeAttempts || []).find(function (a) {
-            return a.attemptId === state.exam.attemptId;
-          }) ||
-          {};
-        const updatedAtt = Object.assign({}, prevAtt, {
-          attemptId: state.exam.attemptId,
-          setId: setId,
-          setTitle: state.exam.setTitle || prevAtt.setTitle || getExamSetLabel(setId),
-          category: state.exam.category || prevAtt.category || "ALEVEL",
-          sortOrder: state.exam.sortOrder || prevAtt.sortOrder || "",
-          isUntimed: Boolean(state.exam.isUntimed),
-          remainingSeconds: remSec,
-          totalQuestions: totalQuestions,
-          answeredCount: answeredCount,
-          draftState: draftSnapshot,
-        });
-        if (!state.activeAttemptsBySet || typeof state.activeAttemptsBySet !== "object") {
-          state.activeAttemptsBySet = {};
+        const isRev = isInstantReviewExam();
+        let wrongCount = 0;
+        let mcScore = 0;
+        let numScore = 0;
+        let mcMaxScore = 0;
+        let numMaxScore = 0;
+        let totalScore = 0;
+        let checkedMaxScore = 0;
+        const checkedQuestionsMap = {};
+        if (isRev) {
+          (state.exam.questions || []).forEach(function (q) {
+            const chk = getCheckedQuestionResult(q.questionId);
+            if (chk) {
+              checkedCount++;
+              const scEarned = Number(chk.scoreEarned || 0);
+              const qMax = Number(chk.maxScore || 0);
+              if (chk.isCorrect) correctCount++;
+              else wrongCount++;
+              if (q.questionType === "NUM") {
+                numScore += scEarned;
+                numMaxScore += qMax;
+              } else {
+                mcScore += scEarned;
+                mcMaxScore += qMax;
+              }
+              totalScore += scEarned;
+              checkedMaxScore += qMax;
+              checkedQuestionsMap[q.questionId] = {
+                answer: chk.studentAnswer !== undefined ? String(chk.studentAnswer) : String(answersObj[q.questionId] || ""),
+                isCorrect: Boolean(chk.isCorrect),
+                scoreEarned: scEarned,
+                maxScore: qMax,
+                questionType: q.questionType || "MC",
+              };
+            }
+          });
         }
-        if (setId) {
-          state.activeAttemptsBySet[setId] = updatedAtt;
+        mcScore = Math.round(mcScore * 100) / 100;
+        numScore = Math.round(numScore * 100) / 100;
+        mcMaxScore = Math.round(mcMaxScore * 100) / 100;
+        numMaxScore = Math.round(numMaxScore * 100) / 100;
+        totalScore = Math.round(totalScore * 100) / 100;
+        checkedMaxScore = Math.round(checkedMaxScore * 100) / 100;
+        const livePct = checkedMaxScore > 0 ? Math.round((totalScore * 1000) / checkedMaxScore) / 10 : 0;
+
+        if (saveRes && saveRes.portalUpdate) {
+          applyPortalPayload(saveRes.portalUpdate);
+        } else {
+          const setId = state.exam.setId || "";
+          const remSec = state.exam.isUntimed
+            ? 0
+            : Math.max(0, Math.ceil((state.exam.deadlineMs - Date.now()) / 1000));
+          const prevAtt =
+            (setId && state.activeAttemptsBySet && state.activeAttemptsBySet[setId]) ||
+            (state.activeAttempts || []).find(function (a) {
+              return a.attemptId === state.exam.attemptId;
+            }) ||
+            {};
+          const prevCheckedMap =
+            prevAtt.draftState && prevAtt.draftState.checkedQuestions && typeof prevAtt.draftState.checkedQuestions === "object"
+              ? prevAtt.draftState.checkedQuestions
+              : undefined;
+          const draftSnapshot = {
+            answers: Object.assign({}, state.exam.answers || {}),
+            flags: Object.assign({}, state.exam.flags || {}),
+            visited: Object.assign({}, state.exam.visited || {}),
+            currentIndex: Number(state.exam.currentIndex || 0),
+            sortOrder: state.exam.sortOrder || "",
+            savedAt: Date.now(),
+          };
+          if (Object.keys(checkedQuestionsMap).length > 0) {
+            draftSnapshot.checkedQuestions = checkedQuestionsMap;
+          } else if (prevCheckedMap) {
+            draftSnapshot.checkedQuestions = prevCheckedMap;
+          }
+          const updatedAtt = Object.assign({}, prevAtt, {
+            attemptId: state.exam.attemptId,
+            setId: setId,
+            setTitle: state.exam.setTitle || prevAtt.setTitle || getExamSetLabel(setId),
+            category: state.exam.category || prevAtt.category || "ALEVEL",
+            sortOrder: state.exam.sortOrder || prevAtt.sortOrder || "",
+            isUntimed: Boolean(state.exam.isUntimed),
+            remainingSeconds: remSec,
+            totalQuestions: totalQuestions,
+            answeredCount: Math.max(answeredCount, checkedCount),
+            hasPartialProgress: checkedCount > 0 || Boolean(prevAtt.hasPartialProgress),
+            checkedCount: checkedCount > 0 ? checkedCount : Number(prevAtt.checkedCount || 0),
+            correctCount: checkedCount > 0 ? correctCount : Number(prevAtt.correctCount || 0),
+            wrongCount: checkedCount > 0 ? wrongCount : Number(prevAtt.wrongCount || 0),
+            mcScore: checkedCount > 0 ? mcScore : Number(prevAtt.mcScore || 0),
+            numScore: checkedCount > 0 ? numScore : Number(prevAtt.numScore || 0),
+            mcMaxScore: checkedCount > 0 ? mcMaxScore : Number(prevAtt.mcMaxScore || 0),
+            numMaxScore: checkedCount > 0 ? numMaxScore : Number(prevAtt.numMaxScore || 0),
+            totalScore: checkedCount > 0 ? totalScore : Number(prevAtt.totalScore || 0),
+            maxScore: checkedCount > 0 ? checkedMaxScore : Number(prevAtt.maxScore || 0),
+            scorePercent: checkedCount > 0 ? livePct : Number(prevAtt.scorePercent || 0),
+            draftState: draftSnapshot,
+          });
+          if (!state.activeAttemptsBySet || typeof state.activeAttemptsBySet !== "object") {
+            state.activeAttemptsBySet = {};
+          }
+          if (setId) {
+            state.activeAttemptsBySet[setId] = updatedAtt;
+          }
+          const nextList = [updatedAtt];
+          (state.activeAttempts || []).forEach(function (a) {
+            if (!a) return;
+            if (a.attemptId === updatedAtt.attemptId) return;
+            if (setId && a.setId === setId) return;
+            nextList.push(a);
+          });
+          state.activeAttempts = nextList;
+          state.activeAttempt = nextList[0] || updatedAtt;
         }
-        const nextList = [updatedAtt];
-        (state.activeAttempts || []).forEach(function (a) {
-          if (!a) return;
-          if (a.attemptId === updatedAtt.attemptId) return;
-          if (setId && a.setId === setId) return;
-          nextList.push(a);
-        });
-        state.activeAttempts = nextList;
-        state.activeAttempt = nextList[0] || updatedAtt;
       }
     } finally {
       stopExamTimer();
@@ -2679,6 +2955,18 @@
     }
     if (state.exam.isDemo) {
       showToast("ออกจากโหมดทดลองทำแล้ว กลับสู่หน้าเมนูหลัก");
+    } else if (checkedCount > 0) {
+      showToast(
+        "บันทึกความคืบหน้าแล้ว (ตรวจแล้ว " +
+          checkedCount +
+          "/" +
+          totalQuestions +
+          " ข้อ • ถูก " +
+          correctCount +
+          "/" +
+          checkedCount +
+          " ข้อ) สามารถกลับมาทำต่อได้ทุกเมื่อ"
+      );
     } else {
       showToast(
         "บันทึกคำตอบไว้แล้ว (" +
@@ -3369,8 +3657,12 @@
       if (res.studentAnswer !== undefined && res.studentAnswer !== null) {
         state.exam.answers[qid] = String(res.studentAnswer);
       }
+      if (res.liveProgress) {
+        state.exam.liveProgress = res.liveProgress;
+      }
       state.exam.solutionOpen[qid] = false;
       state.exam.checkingQuestionId = "";
+      state.admin.loaded = false;
 
       renderCurrentQuestion();
       renderExamPalettes();
@@ -3389,7 +3681,7 @@
       const msg = String((err && err.message) || err || "");
       if (msg.indexOf("ไม่พบคำสั่ง API") !== -1) {
         showToast(
-          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.13-comp-topics และ Deploy เวอร์ชันใหม่",
+          "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.14-live-progress แล้ว Deploy เวอร์ชันใหม่",
           "warn",
           6500
         );
@@ -4524,27 +4816,36 @@
     let txt = "ตอบแล้ว " + info.answeredCount + "/" + total;
     if (isReviewMode) {
       let checkedCount = 0;
+      let correctCount = 0;
       let earnedSum = 0;
       let checkedMaxSum = 0;
       (state.exam.questions || []).forEach(function (q) {
         const chk = getCheckedQuestionResult(q.questionId);
         if (chk) {
           checkedCount++;
+          if (chk.isCorrect) correctCount++;
           earnedSum += Number(chk.scoreEarned || 0);
           checkedMaxSum += Number(chk.maxScore || 0);
         }
       });
       if (checkedCount > 0) {
+        const pct = checkedMaxSum > 0 ? Math.round((earnedSum * 1000) / checkedMaxSum) / 10 : 0;
         txt =
           "ตรวจแล้ว " +
           checkedCount +
           "/" +
           total +
-          " • ได้ " +
+          " • ถูก " +
+          correctCount +
+          "/" +
+          checkedCount +
+          " (" +
+          pct.toFixed(1) +
+          "% • " +
           Math.round(earnedSum * 100) / 100 +
           "/" +
           Math.round(checkedMaxSum * 100) / 100 +
-          " คะแนน";
+          " คะแนน)";
       }
     }
     if (info.skippedSeqs.length > 0) {
@@ -4578,29 +4879,56 @@
     let checkedCount = 0;
     const missingSeqs = [];
     qs.forEach(function (q) {
-      if (state.exam.answers[q.questionId]) answered++;
+      const hasAns = hasAnyQuestionAnswer(state.exam.answers[q.questionId]);
+      if (hasAns) answered++;
       else missingSeqs.push(q.seqNo);
       if (state.exam.flags[q.questionId]) flagged++;
       if (isReviewMode && getCheckedQuestionResult(q.questionId)) checkedCount++;
     });
     const unanswered = qs.length - answered;
 
-    let msg = "คุณตอบข้อสอบไปแล้ว " + answered + " ข้อ จากทั้งหมด " + qs.length + " ข้อ";
-    if (isReviewMode && checkedCount > 0) {
+    let msg = "";
+    if (isReviewMode) {
+      if (answered === 0) {
+        msg =
+          "คุณยังไม่ได้ตอบหรือตรวจคำตอบเลยแม้แต่ข้อเดียว จากทั้งหมด " +
+          qs.length +
+          " ข้อ — หากกดส่งตอนนี้จะบันทึกเป็น 0/0 คะแนน (หรือกด 'กลับหน้าเมนู' เพื่อเก็บไว้ทำต่อภายหลังได้)";
+      } else if (unanswered > 0) {
+        msg =
+          "คุณตอบไปแล้ว " +
+          answered +
+          " ข้อ จากทั้งหมด " +
+          qs.length +
+          " ข้อ" +
+          (checkedCount > 0 ? " (ตรวจรายข้อไปแล้ว " + checkedCount + " ข้อ)" : "") +
+          " — ระบบจะคิดคะแนนและ % เฉพาะจาก " +
+          answered +
+          " ข้อที่คุณทำ (ข้อที่เว้นว่างอีก " +
+          unanswered +
+          " ข้อจะไม่ถูกนำมาหักคะแนน)";
+      } else {
+        msg =
+          "คุณตอบครบทั้ง " +
+          qs.length +
+          " ข้อแล้ว" +
+          (checkedCount > 0 ? " (ตรวจรายข้อไปแล้ว " + checkedCount + " ข้อ)" : "");
+      }
+      if (flagged > 0) {
+        msg += " และมีข้อที่ติดธงทบทวนไว้ " + flagged + " ข้อ";
+      }
       msg +=
-        " (ตรวจรายข้อไปแล้ว " +
-        checkedCount +
-        " ข้อ" +
-        (qs.length - checkedCount > 0 ? " — ข้อที่เหลือจะถูกตรวจรวมให้อัตโนมัติตอนส่ง" : "") +
-        ")";
+        " — เมื่อกดยืนยันส่งแล้วรอบนี้จะปิดการแก้ไข (หากต้องการทำต่อทีหลัง ให้กดยกเลิกแล้วเลือก 'กลับหน้าเมนู') ต้องการส่งสรุปผลตอนนี้หรือไม่?";
+    } else {
+      msg = "คุณตอบข้อสอบไปแล้ว " + answered + " ข้อ จากทั้งหมด " + qs.length + " ข้อ";
+      if (unanswered > 0) {
+        msg += " (ยังไม่ได้ตอบอีก " + unanswered + " ข้อ ได้แก่ ข้อ " + missingSeqs.join(", ") + ")";
+      }
+      if (flagged > 0) {
+        msg += " และมีข้อที่ติดธงทบทวนไว้ " + flagged + " ข้อ";
+      }
+      msg += " — เมื่อกดยืนยันส่งแล้วจะไม่สามารถกลับมาแก้ไขคำตอบได้อีก ต้องการส่งข้อสอบเพื่อตรวจคะแนนทันทีหรือไม่?";
     }
-    if (unanswered > 0) {
-      msg += " (ยังไม่ได้ตอบอีก " + unanswered + " ข้อ ได้แก่ ข้อ " + missingSeqs.join(", ") + ")";
-    }
-    if (flagged > 0) {
-      msg += " และมีข้อที่ติดธงทบทวนไว้ " + flagged + " ข้อ";
-    }
-    msg += " — เมื่อกดยืนยันส่งแล้วจะไม่สามารถกลับมาแก้ไขคำตอบได้อีก ต้องการส่งข้อสอบเพื่อตรวจคะแนนทันทีหรือไม่?";
 
     document.getElementById("confirm-submit-summary").textContent = msg;
     document.getElementById("modal-confirm-submit").classList.remove("hidden");
@@ -4691,10 +5019,27 @@
       }
     }
 
-    const maxScore = Number(s.maxScore || 100);
+    const maxScore = s.maxScore !== undefined && s.maxScore !== null ? Number(s.maxScore) : 100;
     const pct = Number(s.scorePercent !== undefined ? s.scorePercent : (maxScore > 0 ? (s.totalScore * 100) / maxScore : 0));
     const mcMax = s.mcMaxScore !== undefined ? Number(s.mcMaxScore) : 75;
     const numMax = s.numMaxScore !== undefined ? Number(s.numMaxScore) : 25;
+    const isInProgress = s.status === "IN_PROGRESS";
+    const isPartialAttempt = Boolean(s.isPartialAttempt);
+    const attemptedCnt = Number(
+      s.attemptedCount !== undefined
+        ? s.attemptedCount
+        : s.checkedCount !== undefined
+        ? s.checkedCount
+        : state.review.items.length
+    );
+    const totalQ = Number(s.totalQuestions || 0);
+    const correctCnt = Number(
+      s.correctCount !== undefined
+        ? s.correctCount
+        : state.review.items.filter(function (it) {
+            return it.isCorrect;
+          }).length
+    );
 
     document.getElementById("review-total-score").textContent = String(s.totalScore);
     const maxLbl = document.getElementById("review-max-score-label");
@@ -4703,12 +5048,30 @@
     }
 
     const durMinLabel = s.durationLimitSeconds > 0 ? Math.round(s.durationLimitSeconds / 60) + " นาที" : "";
-    document.getElementById("review-headline").textContent =
-      s.status === "TIMEOUT_SUBMITTED"
-        ? "หมดเวลา" + (durMinLabel ? " " + durMinLabel : "") + " — สรุปผลคะแนนสอบ"
-        : "ส่งข้อสอบสำเร็จ — สรุปผลคะแนนสอบ";
-    document.getElementById("review-submeta").textContent =
-      "ชุดข้อสอบ: " + getExamSetLabel(s.setId || s.examMode, s.setTitle) + " • ส่งเมื่อ " + s.submittedAt;
+    let headlineTxt = "ส่งข้อสอบสำเร็จ — สรุปผลคะแนนสอบ";
+    if (isInProgress) {
+      headlineTxt =
+        "ผลคะแนนปัจจุบัน (กำลังทำอยู่ — ตรวจแล้ว " +
+        attemptedCnt +
+        (totalQ > 0 ? "/" + totalQ : "") +
+        " ข้อ)";
+    } else if (s.status === "TIMEOUT_SUBMITTED") {
+      headlineTxt = "หมดเวลา" + (durMinLabel ? " " + durMinLabel : "") + " — สรุปผลคะแนนสอบ";
+    } else if (isPartialAttempt && totalQ > 0) {
+      headlineTxt = "ส่งข้อสอบสำเร็จ — สรุปผลคะแนน (" + attemptedCnt + "/" + totalQ + " ข้อที่ทำ)";
+    }
+    document.getElementById("review-headline").textContent = headlineTxt;
+
+    let submetaTxt = "ชุดข้อสอบ: " + getExamSetLabel(s.setId || s.examMode, s.setTitle);
+    if (attemptedCnt > 0 || isInProgress || isPartialAttempt) {
+      submetaTxt += " • ถูก " + correctCnt + "/" + attemptedCnt + " ข้อ";
+    }
+    submetaTxt += isInProgress
+      ? s.lastCheckedAt
+        ? " • ตรวจล่าสุด " + s.lastCheckedAt
+        : " • กำลังทำค้างอยู่"
+      : " • ส่งเมื่อ " + s.submittedAt;
+    document.getElementById("review-submeta").textContent = submetaTxt;
 
     const mcChip = document.getElementById("review-mc-chip");
     const numChip = document.getElementById("review-num-chip");
@@ -4716,17 +5079,19 @@
     if (numChip) numChip.classList.toggle("hidden", numMax <= 0);
     document.getElementById("review-mc-score").textContent = s.mcScore + " / " + mcMax;
     document.getElementById("review-num-score").textContent = s.numScore + " / " + numMax;
-    document.getElementById("review-duration").textContent = s.durationDisplay;
+    document.getElementById("review-duration").textContent = isInProgress
+      ? s.durationDisplay && s.durationDisplay !== "00:00 นาที"
+        ? s.durationDisplay + " (กำลังทำอยู่)"
+        : "กำลังทำอยู่ (ไม่จำกัดเวลา)"
+      : s.durationDisplay;
     document.getElementById("review-weak-chapters").textContent =
       "บทที่ควรทบทวนในชุดนี้: " + (s.weakChapters || "—");
 
     const rTargetSetId = s.setId || s.examMode || "";
-    const rSetObj = (state.examSets || []).find(function (x) {
-      return x.setId === rTargetSetId;
-    }) || null;
+    const rSetObj = getExamSetObj(rTargetSetId) || null;
     const rPassThreshold = Number(s.passScorePercent || (rSetObj && rSetObj.passScorePercent) || 0);
     const rSampleCount = Number(s.sampleCount || (rSetObj && rSetObj.sampleCount) || 0);
-    const rMaxScore = Number(s.maxScore || 0);
+    const rMaxScore = s.maxScore !== undefined && s.maxScore !== null ? Number(s.maxScore) : 0;
     const rTotalScore = Number(s.totalScore || 0);
     const rPercent = rMaxScore > 0 ? Math.round((rTotalScore / rMaxScore) * 1000) / 10 : Number(s.percent || 0);
     const rAttemptPassed =
@@ -4738,7 +5103,7 @@
 
     const passBanner = document.getElementById("review-pass-banner");
     if (passBanner) {
-      if (rPassThreshold > 0) {
+      if (rPassThreshold > 0 && !isInProgress) {
         passBanner.className = "review-pass-banner " + (rAttemptPassed ? "is-passed" : "is-not-passed");
         const bestNote =
           rSetObj && Number(rSetObj.myAttemptsCount || 0) > 1
@@ -4793,7 +5158,16 @@
       retryBtn.classList.toggle("hidden", !canRetry);
       retryBtn.setAttribute("data-set-id", rTargetSetId);
       const isRetakeStyle = rSampleCount > 0 || (s.category || (rSetObj && rSetObj.category)) === "RETAKE";
-      retryBtn.textContent = isRetakeStyle ? "↻ สุ่มทำสอบซ่อมรอบใหม่" : "↻ ทำชุดข้อสอบนี้อีกครั้ง";
+      if (isInProgress) {
+        retryBtn.setAttribute("data-resume-only", "1");
+        retryBtn.textContent =
+          totalQ > 0
+            ? "▶ กลับไปทำข้อที่เหลือต่อ (" + attemptedCnt + "/" + totalQ + " ข้อ)"
+            : "▶ กลับไปทำข้อที่เหลือต่อ";
+      } else {
+        retryBtn.removeAttribute("data-resume-only");
+        retryBtn.textContent = isRetakeStyle ? "↻ สุ่มทำสอบซ่อมรอบใหม่" : "↻ ทำชุดข้อสอบนี้อีกครั้ง";
+      }
     }
 
     // Chapter breakdown cards
@@ -5511,6 +5885,12 @@
         startOrResumeExam(resumeBtn.getAttribute("data-resume-set-id") || "", false);
         return;
       }
+      const reviewBtn = ev.target.closest("[data-review-att-id]");
+      if (reviewBtn) {
+        state.review.returnView = "view-portal";
+        loadPastAttemptReview(reviewBtn.getAttribute("data-review-att-id") || "");
+        return;
+      }
       const abandonBtn = ev.target.closest("[data-abandon-att-id]");
       if (abandonBtn) {
         abandonActiveAttempt(
@@ -5779,8 +6159,9 @@
     document.getElementById("btn-retry-exam-set").addEventListener("click", function () {
       const s = state.review && state.review.summary;
       const targetSetId = (s && (s.setId || s.examMode)) || this.getAttribute("data-set-id") || "";
+      const resumeOnly = this.getAttribute("data-resume-only") === "1";
       if (targetSetId) {
-        startOrResumeExam(targetSetId, true);
+        startOrResumeExam(targetSetId, !resumeOnly);
       }
     });
     document.querySelectorAll(".filter-pill").forEach(function (btn) {

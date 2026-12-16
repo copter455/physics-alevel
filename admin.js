@@ -43,6 +43,26 @@
     loadPastAttemptReview,
   } = bridge;
 
+  function isApiVersionAtLeast(verStr, reqMajor, reqMinor) {
+    const m = String(verStr || "")
+      .trim()
+      .match(/^(\d+)\.(\d+)/);
+    if (!m) return false;
+    const maj = Number(m[1]);
+    const min = Number(m[2]);
+    if (maj !== reqMajor) return maj > reqMajor;
+    return min >= reqMinor;
+  }
+
+  function isAttemptScored(a) {
+    return Boolean(
+      a &&
+        (a.status === "SUBMITTED" ||
+          a.status === "TIMEOUT_SUBMITTED" ||
+          (a.status === "IN_PROGRESS" && a.hasPartialProgress))
+    );
+  }
+
   function updateAddQuestionYoutubePreview(optVal) {
     const previewEl = document.getElementById("addq-sol-video-preview");
     if (!previewEl) return;
@@ -197,7 +217,7 @@
       state.admin.availableQuestionSheets = Array.isArray(res.availableQuestionSheets)
         ? res.availableQuestionSheets
         : [];
-      const hasLatestApi = String(res.apiVersion || "").startsWith("3.13");
+      const hasLatestApi = isApiVersionAtLeast(res.apiVersion, 3, 14);
       if (!res.apiVersion || !Array.isArray(res.examSets)) {
         state.admin.needsBackendUpgrade = true;
       }
@@ -209,10 +229,10 @@
         };
       }
       if (!state.admin.filters.autoInitializedExclude) {
-        const hasNonAdminSubmitted = (res.attempts || []).some(function (a) {
-          return !a.isAdminAccount && (a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED");
+        const hasNonAdminScored = (res.attempts || []).some(function (a) {
+          return !a.isAdminAccount && isAttemptScored(a);
         });
-        state.admin.filters.excludeAdmin = hasNonAdminSubmitted;
+        state.admin.filters.excludeAdmin = hasNonAdminScored;
         state.admin.filters.autoInitializedExclude = true;
       }
       state.admin.selectedAttemptIds = {};
@@ -228,7 +248,7 @@
         state.admin.needsBackendUpgrade = true;
         if (upgradeBanner) upgradeBanner.classList.remove("hidden");
         document.getElementById("admin-subtitle").textContent =
-          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.13-comp-topics (ดูขั้นตอนด้านบน)";
+          "รออัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.14-live-progress (ดูขั้นตอนด้านบน)";
         showToast("หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตโค้ดก่อนใช้งานหน้า Admin", "warn", 6500);
       } else {
         showToast("โหลดแดชบอร์ดครูไม่สำเร็จ: " + msg, "danger");
@@ -364,11 +384,17 @@
     });
   }
 
+  function getAttemptMaxScore(a) {
+    return a && a.maxScore !== undefined && a.maxScore !== null && a.maxScore !== ""
+      ? Number(a.maxScore)
+      : 100;
+  }
+
   function getAttemptPercent(a) {
     if (a.scorePercent !== undefined && a.scorePercent !== null && a.scorePercent !== "") {
       return Number(a.scorePercent);
     }
-    const maxSc = Number(a.maxScore || 100);
+    const maxSc = getAttemptMaxScore(a);
     return maxSc > 0 ? Math.round((Number(a.totalScore || 0) * 1000) / maxSc) / 10 : 0;
   }
 
@@ -401,28 +427,35 @@
     const inProgress = filteredAttempts.filter(function (a) {
       return a.status === "IN_PROGRESS";
     });
+    const inProgressScored = inProgress.filter(function (a) {
+      return Boolean(a.hasPartialProgress);
+    });
+    const scored = filteredAttempts.filter(isAttemptScored);
 
     const activeStudentEmails = {};
     let sumPct = 0;
     let sumDur = 0;
     const pctScores = [];
-    const submittedIdSet = {};
+    const scoredIdSet = {};
 
-    submitted.forEach(function (a) {
+    scored.forEach(function (a) {
       const pct = getAttemptPercent(a);
       activeStudentEmails[a.gmail] = true;
-      submittedIdSet[a.attemptId] = true;
+      scoredIdSet[a.attemptId] = true;
       sumPct += pct;
-      sumDur += Number(a.durationSeconds || 0);
       pctScores.push(pct);
+    });
+    submitted.forEach(function (a) {
+      sumDur += Number(a.durationSeconds || 0);
     });
 
     const nSub = submitted.length;
+    const nScored = scored.length;
     const sortedScores = pctScores.slice().sort(function (x, y) { return x - y; });
     let medianScore = 0;
-    if (nSub > 0) {
-      const mid = Math.floor(nSub / 2);
-      medianScore = nSub % 2 === 1 ? sortedScores[mid] : (sortedScores[mid - 1] + sortedScores[mid]) / 2;
+    if (nScored > 0) {
+      const mid = Math.floor(nScored / 2);
+      medianScore = nScored % 2 === 1 ? sortedScores[mid] : (sortedScores[mid - 1] + sortedScores[mid]) / 2;
     }
 
     // Score distribution 10 buckets (0-9% .. 90-100%)
@@ -434,7 +467,7 @@
     });
 
     // Chronological trend (oldest -> newest, up to 40)
-    const trendPoints = submitted
+    const trendPoints = scored
       .slice()
       .reverse()
       .slice(-40)
@@ -442,10 +475,10 @@
         return {
           attemptId: a.attemptId,
           studentName: a.studentFullName,
-          submittedAt: a.submittedAt || a.startedAt,
+          submittedAt: a.submittedAt || a.lastCheckedAt || a.startedAt,
           totalScore: getAttemptPercent(a),
           rawScore: Number(a.totalScore || 0),
-          maxScore: Number(a.maxScore || 100),
+          maxScore: getAttemptMaxScore(a),
           setTitle: getExamSetLabel(a.setId || a.examMode, a.setTitle),
         };
       });
@@ -472,7 +505,7 @@
     };
 
     const aggByAttempt = data.attemptChapterAgg || {};
-    submitted.forEach(function (a) {
+    scored.forEach(function (a) {
       const attCh = aggByAttempt[a.attemptId];
       if (!attCh) return;
       Object.keys(attCh).forEach(function (chKey) {
@@ -537,7 +570,7 @@
     const qStats = {};
     (data.itemLogsCompact || []).forEach(function (rec) {
       const attId = rec[0];
-      if (!submittedIdSet[attId]) return;
+      if (!scoredIdSet[attId]) return;
       const qid = rec[1];
       const ans = rec[2];
       const ok = rec[3] === 1;
@@ -603,15 +636,19 @@
     return {
       students: filteredStudents,
       attempts: filteredAttempts,
+      scored: scored,
       submitted: submitted,
       inProgressCount: inProgress.length,
+      inProgressScoredCount: inProgressScored.length,
       kpis: {
         totalRegistered: filteredStudents.length,
         activeStudents: Object.keys(activeStudentEmails).length,
+        scoredCount: nScored,
         submittedCount: nSub,
-        avgTotal: nSub > 0 ? sumPct / nSub : 0,
-        maxScore: nSub > 0 ? Math.max.apply(null, pctScores) : 0,
-        minScore: nSub > 0 ? Math.min.apply(null, pctScores) : 0,
+        inProgressScoredCount: inProgressScored.length,
+        avgTotal: nScored > 0 ? sumPct / nScored : 0,
+        maxScore: nScored > 0 ? Math.max.apply(null, pctScores) : 0,
+        minScore: nScored > 0 ? Math.min.apply(null, pctScores) : 0,
         medianScore: medianScore,
         avgDurationSec: nSub > 0 ? Math.round(sumDur / nSub) : 0,
         weakestChapter: weakestChapters[0] || null,
@@ -645,7 +682,11 @@
       noteEl.textContent =
         "พบข้อมูลตามตัวกรอง: ส่งแล้ว " +
         analytics.submitted.length +
-        " ครั้ง (ทั้งหมดในระบบ " +
+        " ครั้ง" +
+        (analytics.inProgressScoredCount > 0
+          ? " • ทำคืบหน้ามีคะแนน " + analytics.inProgressScoredCount + " รอบ"
+          : "") +
+        " (ทั้งหมดในระบบ " +
         (state.admin.data.attempts || []).length +
         " รอบ)";
     }
@@ -673,24 +714,26 @@
       '<p class="kpi-sub">เข้าสอบแล้ว ' + k.activeStudents + " คน</p>" +
       "</div>" +
       '<div class="kpi-card">' +
-      '<p class="kpi-label">ส่งข้อสอบสำเร็จ</p>' +
-      '<p class="kpi-value">' + k.submittedCount + "</p>" +
-      '<p class="kpi-sub">กำลังทำค้างอยู่ ' + analytics.inProgressCount + " รอบ</p>" +
+      '<p class="kpi-label">รอบที่มีคะแนนแล้ว</p>' +
+      '<p class="kpi-value">' + k.scoredCount + "</p>" +
+      '<p class="kpi-sub">ส่งครบชุด ' + k.submittedCount + " • กำลังทำ " + analytics.inProgressCount + " รอบ" +
+      (k.inProgressScoredCount > 0 ? " (ตรวจแล้วบางข้อ " + k.inProgressScoredCount + ")" : "") +
+      "</p>" +
       "</div>" +
       '<div class="kpi-card">' +
       '<p class="kpi-label">คะแนนเฉลี่ยรวม (%)</p>' +
-      '<p class="kpi-value">' + (k.submittedCount > 0 ? k.avgTotal.toFixed(1) + "%" : "—") + "</p>" +
-      '<p class="kpi-sub">คิดเป็นเปอร์เซ็นต์เทียบคะแนนเต็มของแต่ละชุด</p>' +
+      '<p class="kpi-value">' + (k.scoredCount > 0 ? k.avgTotal.toFixed(1) + "%" : "—") + "</p>" +
+      '<p class="kpi-sub">คิดเป็นเปอร์เซ็นต์เทียบคะแนนเต็มของข้อที่ทำ</p>' +
       "</div>" +
       '<div class="kpi-card">' +
       '<p class="kpi-label">สูงสุด / มัธยฐาน / ต่ำสุด</p>' +
-      '<p class="kpi-value">' + (k.submittedCount > 0 ? k.maxScore.toFixed(1) + "%" : "—") + "</p>" +
-      '<p class="kpi-sub">มัธยฐาน ' + (k.submittedCount > 0 ? k.medianScore.toFixed(1) + "%" : "—") + " • ต่ำสุด " + (k.submittedCount > 0 ? k.minScore.toFixed(1) + "%" : "—") + "</p>" +
+      '<p class="kpi-value">' + (k.scoredCount > 0 ? k.maxScore.toFixed(1) + "%" : "—") + "</p>" +
+      '<p class="kpi-sub">มัธยฐาน ' + (k.scoredCount > 0 ? k.medianScore.toFixed(1) + "%" : "—") + " • ต่ำสุด " + (k.scoredCount > 0 ? k.minScore.toFixed(1) + "%" : "—") + "</p>" +
       "</div>" +
       '<div class="kpi-card">' +
       '<p class="kpi-label">เวลาทำข้อสอบเฉลี่ย</p>' +
       '<p class="kpi-value" style="font-size:22px;">' + (k.submittedCount > 0 ? formatSecThaiMin(k.avgDurationSec) : "—") + "</p>" +
-      '<p class="kpi-sub">เฉลี่ยจากชุดข้อสอบที่ส่งตรวจแล้ว</p>' +
+      '<p class="kpi-sub">เฉลี่ยจากชุดข้อสอบที่ส่งตรวจครบชุดแล้ว</p>' +
       "</div>" +
       '<div class="kpi-card">' +
       '<p class="kpi-label">บทที่ควรเร่งทบทวนที่สุด</p>' +
@@ -700,8 +743,8 @@
 
     // Score Distribution Histogram
     const distBox = document.getElementById("admin-score-dist-chart");
-    if (k.submittedCount === 0) {
-      distBox.innerHTML = '<div style="text-align:center; padding:42px 12px; color:var(--ink-muted); font-size:14px;">ยังไม่มีชุดข้อสอบที่ส่งตรวจตามตัวกรองที่เลือก</div>';
+    if (k.scoredCount === 0) {
+      distBox.innerHTML = '<div style="text-align:center; padding:42px 12px; color:var(--ink-muted); font-size:14px;">ยังไม่มีชุดข้อสอบที่มีคะแนนตามตัวกรองที่เลือก</div>';
     } else {
       const maxCnt = Math.max.apply(null, analytics.distCounts.concat([1]));
       let dHtml = '<div class="dist-chart">';
@@ -904,10 +947,33 @@
     hardBox.innerHTML = hHtml;
   }
 
-  function getStatusBadgeHtml(status) {
-    if (status === "SUBMITTED") return '<span class="status-badge submitted">ส่งแล้ว</span>';
+  function getStatusBadgeHtml(status, att) {
+    if (status === "SUBMITTED") {
+      if (att && att.isPartialAttempt && Number(att.totalQuestions || 0) > 0) {
+        return (
+          '<span class="status-badge submitted">ส่งแล้ว (' +
+          Number(att.attemptedCount || 0) +
+          "/" +
+          Number(att.totalQuestions) +
+          " ข้อ)</span>"
+        );
+      }
+      return '<span class="status-badge submitted">ส่งแล้ว</span>';
+    }
     if (status === "TIMEOUT_SUBMITTED") return '<span class="status-badge timeout">หมดเวลาสอบ</span>';
-    if (status === "IN_PROGRESS") return '<span class="status-badge inprogress">กำลังทำอยู่</span>';
+    if (status === "IN_PROGRESS") {
+      if (att && att.hasPartialProgress) {
+        const cnt = Number(att.attemptedCount !== undefined ? att.attemptedCount : att.checkedCount || 0);
+        const tot = Number(att.totalQuestions || 0);
+        return (
+          '<span class="status-badge inprogress-scored">ทำคืบหน้า (' +
+          cnt +
+          (tot > 0 ? "/" + tot : "") +
+          " ข้อ)</span>"
+        );
+      }
+      return '<span class="status-badge inprogress">กำลังทำอยู่</span>';
+    }
     if (status === "ABANDONED") return '<span class="status-badge abandoned">ยกเลิกกลางคัน</span>';
     return '<span class="status-badge abandoned">' + escapeHtml(status) + "</span>";
   }
@@ -930,8 +996,9 @@
       if (f.grade !== "ALL" && a.gradeLevel !== f.grade) return false;
       if (f.room !== "ALL" && String(a.room || "") !== f.room) return false;
 
+      if (stFilter === "SCORED_ALL" && !isAttemptScored(a)) return false;
       if (stFilter === "SUBMITTED_ALL" && a.status !== "SUBMITTED" && a.status !== "TIMEOUT_SUBMITTED") return false;
-      if (stFilter !== "ALL" && stFilter !== "SUBMITTED_ALL" && a.status !== stFilter) return false;
+      if (stFilter !== "ALL" && stFilter !== "SUBMITTED_ALL" && stFilter !== "SCORED_ALL" && a.status !== stFilter) return false;
 
       if (q) {
         const setLabel = getExamSetLabel(sid, a.setTitle);
@@ -954,19 +1021,27 @@
       "</tr></thead><tbody>";
     rows.forEach(function (a) {
       const checked = state.admin.selectedAttemptIds[a.attemptId] ? " checked" : "";
-      const isSubmitted = a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED";
+      const isScored = isAttemptScored(a);
       const cMeta = getCategoryMeta(a.category);
       const setLabel = getExamSetLabel(a.setId || a.examMode, a.setTitle);
-      const maxSc = Number(a.maxScore || 100);
+      const maxSc = getAttemptMaxScore(a);
       const pct = getAttemptPercent(a);
       const clsBadge = formatStudentClassBadge(a);
       const stuMeta = [a.gmail, clsBadge, a.studentId ? "รหัส " + a.studentId : ""].filter(Boolean).join(" • ");
+      const attCnt = Number(a.attemptedCount !== undefined ? a.attemptedCount : a.checkedCount || 0);
+      const totQ = Number(a.totalQuestions || 0);
+      const corCnt = Number(a.correctCount || 0);
+      const timeCell = a.submittedAt || (a.lastCheckedAt ? "ตรวจล่าสุด " + a.lastCheckedAt : a.startedAt);
+      const partialMeta =
+        isScored && totQ > 0 && attCnt > 0
+          ? " • ทำ " + attCnt + "/" + totQ + " ข้อ (ถูก " + corCnt + ")"
+          : "";
 
       html +=
         "<tr>" +
         '<td><input type="checkbox" class="adm-att-chk" data-att-id="' + escapeHtml(a.attemptId) + '"' + checked + " /></td>" +
         '<td style="font-size:12.5px;">' +
-        '<div style="font-family:var(--font-mono); color:var(--ink-primary);">' + escapeHtml(a.submittedAt || a.startedAt) + "</div>" +
+        '<div style="font-family:var(--font-mono); color:var(--ink-primary);">' + escapeHtml(timeCell) + "</div>" +
         '<div style="font-family:var(--font-mono); color:var(--ink-muted); font-size:11px;">' + escapeHtml(a.attemptId) + "</div>" +
         "</td>" +
         "<td>" +
@@ -977,23 +1052,24 @@
         '<div style="margin-bottom:3px;"><span class="set-cat-badge ' + escapeHtml(cMeta.badgeClass) + '">' + escapeHtml(cMeta.shortLabel) + "</span></div>" +
         '<div style="font-weight:600; color:var(--ink-primary);">' + escapeHtml(setLabel) + "</div>" +
         "</td>" +
-        "<td>" + getStatusBadgeHtml(a.status) + "</td>" +
+        "<td>" + getStatusBadgeHtml(a.status, a) + "</td>" +
         '<td style="font-family:var(--font-mono);">' +
-        (isSubmitted
+        (isScored
           ? '<strong style="font-size:15px; color:var(--brand-navy);">' + a.totalScore + "</strong>/" + maxSc +
             '<div style="font-size:11px; color:var(--ink-muted);">(' + pct.toFixed(1) + "%) • ปรนัย " + a.mcScore + " • เติม " + a.numScore +
+            escapeHtml(partialMeta) +
             (Number(a.passScorePercent || 0) > 0
               ? (a.passed ? ' <span style="color:var(--status-success); font-weight:700;">• ผ่าน</span>' : ' <span style="color:var(--status-warn); font-weight:700;">• ไม่ผ่าน</span>')
               : "") +
             "</div>"
           : "—") +
         "</td>" +
-        '<td style="font-size:12.5px; font-family:var(--font-mono);">' + escapeHtml(a.durationDisplay || "—") + "</td>" +
+        '<td style="font-size:12.5px; font-family:var(--font-mono);">' + escapeHtml(a.status === "IN_PROGRESS" ? "กำลังทำ" : (a.durationDisplay || "—")) + "</td>" +
         "<td><div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
-        (isSubmitted
+        (isScored
           ? '<button type="button" class="btn btn-secondary btn-sm btn-adm-view-review" data-att-id="' + escapeHtml(a.attemptId) + '">ดูใบตรวจ</button>'
           : "") +
-        '<button type="button" class="btn btn-danger btn-sm btn-adm-del-att" data-att-id="' + escapeHtml(a.attemptId) + '" data-att-label="' + escapeHtml(a.studentFullName + " (" + (a.submittedAt || a.startedAt) + ")") + '">ลบ</button>' +
+        '<button type="button" class="btn btn-danger btn-sm btn-adm-del-att" data-att-id="' + escapeHtml(a.attemptId) + '" data-att-label="' + escapeHtml(a.studentFullName + " (" + (a.submittedAt || a.lastCheckedAt || a.startedAt) + ")") + '">ลบ</button>' +
         "</div></td>" +
         "</tr>";
     });
@@ -1050,11 +1126,11 @@
     const sortBy = state.admin.studentsSort || "avgDesc";
     const f = state.admin.filters;
 
-    const submittedByEmail = {};
+    const scoredByEmail = {};
     (data.attempts || []).forEach(function (a) {
-      if (a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED") {
-        if (!submittedByEmail[a.gmail]) submittedByEmail[a.gmail] = [];
-        submittedByEmail[a.gmail].push(a);
+      if (isAttemptScored(a)) {
+        if (!scoredByEmail[a.gmail]) scoredByEmail[a.gmail] = [];
+        scoredByEmail[a.gmail].push(a);
       }
     });
 
@@ -1091,12 +1167,18 @@
       "</tr></thead><tbody>";
 
     list.forEach(function (st) {
-      const attList = submittedByEmail[st.gmail] || [];
+      const attList = scoredByEmail[st.gmail] || [];
       let latestHtml = "—";
       if (attList.length > 0) {
         const latest = attList[0];
         const latestPct = getAttemptPercent(latest);
-        const maxSc = Number(latest.maxScore || 100);
+        const maxSc = getAttemptMaxScore(latest);
+        const latestAttCnt = Number(latest.attemptedCount !== undefined ? latest.attemptedCount : latest.checkedCount || 0);
+        const latestTotQ = Number(latest.totalQuestions || 0);
+        const partialTag =
+          (latest.status === "IN_PROGRESS" || latest.isPartialAttempt) && latestTotQ > 0 && latestAttCnt > 0
+            ? ' <span style="font-size:11px; color:var(--brand-blue);">(' + latestAttCnt + "/" + latestTotQ + " ข้อ)</span>"
+            : "";
         let deltaHtml = "";
         if (attList.length > 1) {
           const prevPct = getAttemptPercent(attList[1]);
@@ -1104,7 +1186,7 @@
           if (diff > 0) deltaHtml = ' <span style="color:var(--status-success); font-size:12px; font-weight:700;">(+▲' + diff + "%)</span>";
           else if (diff < 0) deltaHtml = ' <span style="color:var(--status-danger); font-size:12px; font-weight:700;">(▼' + diff + "%)</span>";
         }
-        latestHtml = '<strong style="font-family:var(--font-mono);">' + latest.totalScore + "/" + maxSc + "</strong> (" + latestPct.toFixed(1) + "%)" + deltaHtml;
+        latestHtml = '<strong style="font-family:var(--font-mono);">' + latest.totalScore + "/" + maxSc + "</strong> (" + latestPct.toFixed(1) + "%)" + partialTag + deltaHtml;
       }
 
       const fullName = (st.firstName + " " + st.lastName).trim() || st.gmail;
@@ -1152,13 +1234,14 @@
     const stu = (data.students || []).find(function (s) { return s.gmail === target; });
     const stuAttempts = (data.attempts || []).filter(function (a) { return a.gmail === target; });
     const submitted = stuAttempts.filter(function (a) { return a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED"; });
+    const scored = stuAttempts.filter(isAttemptScored);
 
     const fullName = stu ? (stu.firstName + " " + stu.lastName).trim() : target;
     document.getElementById("student-detail-title").textContent = "วิเคราะห์ผลรายบุคคล: " + fullName;
 
     const aggByAtt = data.attemptChapterAgg || {};
     const chTotals = {};
-    submitted.forEach(function (a) {
+    scored.forEach(function (a) {
       const m = aggByAtt[a.attemptId];
       if (!m) return;
       Object.keys(m).forEach(function (chKey) {
@@ -1169,17 +1252,17 @@
       });
     });
 
-    const trendPts = submitted
+    const trendPts = scored
       .slice()
       .reverse()
       .map(function (a) {
         return {
           attemptId: a.attemptId,
           studentName: fullName,
-          submittedAt: a.submittedAt || a.startedAt,
+          submittedAt: a.submittedAt || a.lastCheckedAt || a.startedAt,
           totalScore: getAttemptPercent(a),
           rawScore: Number(a.totalScore || 0),
-          maxScore: Number(a.maxScore || 100),
+          maxScore: getAttemptMaxScore(a),
           setTitle: getExamSetLabel(a.setId || a.examMode, a.setTitle),
         };
       });
@@ -1206,17 +1289,20 @@
         '<div class="admin-table-wrap"><table class="admin-table" style="min-width:520px;"><thead><tr><th>วันที่</th><th>ชุดข้อสอบ</th><th>สถานะ</th><th>คะแนน</th><th>จัดการ</th></tr></thead><tbody>' +
         stuAttempts
           .map(function (a) {
-            const isSub = a.status === "SUBMITTED" || a.status === "TIMEOUT_SUBMITTED";
-            const maxSc = Number(a.maxScore || 100);
+            const isSc = isAttemptScored(a);
+            const maxSc = getAttemptMaxScore(a);
             const pct = getAttemptPercent(a);
+            const attCnt = Number(a.attemptedCount !== undefined ? a.attemptedCount : a.checkedCount || 0);
+            const totQ = Number(a.totalQuestions || 0);
+            const partialNote = isSc && totQ > 0 && attCnt > 0 ? " (" + attCnt + "/" + totQ + " ข้อ)" : "";
             return (
               "<tr>" +
-              '<td style="font-family:var(--font-mono); font-size:12.5px;">' + escapeHtml(a.submittedAt || a.startedAt) + "</td>" +
+              '<td style="font-family:var(--font-mono); font-size:12.5px;">' + escapeHtml(a.submittedAt || (a.lastCheckedAt ? "ตรวจล่าสุด " + a.lastCheckedAt : a.startedAt)) + "</td>" +
               '<td style="font-size:12.5px;">' + escapeHtml(getExamSetLabel(a.setId || a.examMode, a.setTitle)) + "</td>" +
-              "<td>" + getStatusBadgeHtml(a.status) + "</td>" +
-              '<td style="font-family:var(--font-mono);">' + (isSub ? "<strong>" + a.totalScore + "</strong>/" + maxSc + " (" + pct.toFixed(1) + "%)" : "—") + "</td>" +
+              "<td>" + getStatusBadgeHtml(a.status, a) + "</td>" +
+              '<td style="font-family:var(--font-mono);">' + (isSc ? "<strong>" + a.totalScore + "</strong>/" + maxSc + " (" + pct.toFixed(1) + "%)" + escapeHtml(partialNote) : "—") + "</td>" +
               '<td><div style="display:flex; gap:6px;">' +
-              (isSub
+              (isSc
                 ? '<button type="button" class="btn btn-secondary btn-sm btn-stu-view-rev" data-att-id="' + escapeHtml(a.attemptId) + '">ดูใบตรวจ</button>'
                 : "") +
               '<button type="button" class="btn btn-danger btn-sm btn-stu-del-att" data-att-id="' + escapeHtml(a.attemptId) + '">ลบ</button>' +
@@ -1234,7 +1320,7 @@
       "<div><strong>อีเมล:</strong> " + escapeHtml(target) + " • <strong>รหัสนักเรียน:</strong> " + escapeHtml(stu && stu.studentId ? stu.studentId : "—") + " • <strong>ชั้น/ห้อง:</strong> " + escapeHtml(clsBadge || "—") + "</div>" +
       '<div style="margin-top:4px;"><strong>เบอร์โทร:</strong> ' + escapeHtml(stu && stu.phone ? stu.phone : "—") + " • <strong>Line ID:</strong> " + escapeHtml(stu && stu.lineId ? stu.lineId : "—") + "</div>" +
       '<div style="margin-top:8px; display:flex; gap:16px; flex-wrap:wrap; font-family:var(--font-mono);">' +
-      "<span>สอบแล้ว: <strong>" + submitted.length + " ครั้ง</strong></span>" +
+      "<span>มีคะแนนแล้ว: <strong>" + scored.length + " รอบ</strong>" + (submitted.length !== scored.length ? " (ส่งครบชุด " + submitted.length + ")" : "") + "</span>" +
       "<span>สูงสุด: <strong>" + (stu ? Number(stu.highestScore || 0).toFixed(1) : "0.0") + "%</strong></span>" +
       "<span>เฉลี่ย: <strong>" + (stu ? Number(stu.averageScore || 0).toFixed(1) : "0.0") + "%</strong></span>" +
       "</div></div>" +
@@ -1800,7 +1886,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.13-comp-topics ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.14-live-progress ก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -1852,14 +1938,14 @@
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
         let friendlyMsg = rawMsg;
         if (rawMsg.indexOf("ไม่พบคำสั่ง API") !== -1) {
-          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.13-comp-topics ก่อน";
+          friendlyMsg = "หลังบ้านยังเป็นเวอร์ชันเดิม กรุณา Deploy Apps Script เวอร์ชัน 3.14-live-progress ก่อน";
         } else if (
           (rawMsg.indexOf("googleapis.com/auth/drive") !== -1 ||
             rawMsg.indexOf("You do not have permission to call DriveApp") !== -1) &&
           rawMsg.indexOf("authorizeDriveUpload") === -1
         ) {
           friendlyMsg =
-            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.13-comp-topics แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
+            "ยังไม่ได้อนุญาตสิทธิ์เขียน Google Drive กรุณาอัปเดตโค้ด Apps Script เป็น v3.14-live-progress แล้วเลือกฟังก์ชัน authorizeDriveUpload กด Run เพื่ออนุญาตสิทธิ์ 1 ครั้ง ก่อน Deploy เวอร์ชันใหม่";
         }
         renderDropzonePreview(dz, "", "อัปโหลดไม่สำเร็จ: " + friendlyMsg, "error");
         showToast("อัปโหลดรูปภาพไม่สำเร็จ: " + friendlyMsg, "danger", 6000);
@@ -2645,7 +2731,7 @@
         showToast(
           "บันทึกข้อมูลแล้ว แต่ระบบหลังบ้านยังไม่ย้ายหัวข้อไป \"" +
             (wantedDestObj ? wantedDestObj.title : targetSetId) +
-            "\" กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน 3.13-comp-topics ก่อน",
+            "\" กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน 3.14-live-progress ก่อน",
           "warn"
         );
       } else {
@@ -2976,7 +3062,7 @@
       const msg = String((err && err.message) || err || "");
       const friendly =
         msg.indexOf("ไม่พบคำสั่ง API") !== -1
-          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.13-comp-topics และ Deploy New version ก่อนใช้งาน"
+          ? "หลังบ้าน Apps Script ยังเป็นเวอร์ชันเดิม กรุณาอัปเดตเป็นเวอร์ชัน 3.14-live-progress และ Deploy New version ก่อนใช้งาน"
           : msg;
       document.getElementById("adm-qm-list").innerHTML =
         '<div style="padding:24px; text-align:center; color:var(--status-danger); font-weight:600;">โหลดโจทย์ไม่สำเร็จ: ' +
@@ -3465,7 +3551,7 @@
 
   function handleAdminToggleSystem() {
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.13-comp-topics ก่อน", "warn");
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน 3.14-live-progress ก่อน", "warn");
       return;
     }
     const isCurrentlyOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
@@ -3626,6 +3712,9 @@
       "ชื่อชุดข้อสอบ",
       "รหัสชุด",
       "สถานะ",
+      "ข้อที่ทำแล้ว",
+      "จำนวนข้อทั้งหมด",
+      "ตอบถูก (ข้อ)",
       "เวลาที่ใช้",
       "คะแนนปรนัย",
       "คะแนนเติมคำ",
@@ -3642,13 +3731,17 @@
     analytics.attempts.forEach(function (a) {
       const sid = a.setId || a.examMode || "";
       const cMeta = getCategoryMeta(a.category);
-      const maxSc = Number(a.maxScore || 100);
+      const isScored = isAttemptScored(a);
+      const maxSc = getAttemptMaxScore(a);
       const pct = getAttemptPercent(a);
+      const attCnt = Number(a.attemptedCount !== undefined ? a.attemptedCount : a.checkedCount || 0);
+      const totQ = Number(a.totalQuestions || 0);
+      const corCnt = Number(a.correctCount || 0);
       lines.push(
         [
           a.attemptId,
           a.startedAt,
-          a.submittedAt,
+          a.submittedAt || a.lastCheckedAt || "",
           a.studentFullName,
           a.gmail,
           a.studentId || "",
@@ -3658,7 +3751,10 @@
           getExamSetLabel(sid, a.setTitle),
           sid,
           a.status,
-          a.durationDisplay,
+          isScored || attCnt > 0 ? attCnt : "",
+          totQ > 0 ? totQ : "",
+          isScored || attCnt > 0 ? corCnt : "",
+          a.durationDisplay || "",
           a.mcScore,
           a.numScore,
           a.totalScore,
