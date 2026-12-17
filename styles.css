@@ -4183,3 +4183,168 @@ button, input, select, textarea {
   border: 1px solid hsla(215, 78%, 45%, 0.25);
 }
 
+
+
+/* ==========================================================================
+   Question Report Button, Modal & Admin Reports Tab (v3.15)
+   ========================================================================== */
+.q-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #ef4444;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.report-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+}
+
+.report-btn:active {
+  transform: scale(0.97);
+}
+
+.report-btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.btn-report-submit {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  font-weight: 700;
+}
+
+.btn-report-submit:hover {
+  background: #b91c1c;
+}
+
+.btn-report-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.report-target-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #7f1d1d;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.tab-badge-danger {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.admin-report-card {
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid #dc2626;
+  border-radius: 12px;
+  background: var(--bg-surface, #ffffff);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-report-card.is-resolved {
+  border-left-color: #16a34a;
+  opacity: 0.88;
+}
+
+.admin-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-report-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.report-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.report-status-pill.open {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.report-status-pill.resolved {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.report-issue-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.admin-report-detail {
+  background: var(--bg-elevated, #f8fafc);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-report-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.admin-report-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

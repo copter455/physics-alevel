@@ -111,6 +111,9 @@
       <button id="admin-tab-btn-sets" type="button" class="tab-btn" role="tab" data-admin-tab="sets">
         จัดการชุดข้อสอบ <span id="admin-sets-count-badge" class="tab-badge">0</span>
       </button>
+      <button id="admin-tab-btn-reports" type="button" class="tab-btn" role="tab" data-admin-tab="reports">
+        🚩 แจ้งโจทย์ผิด <span id="admin-reports-count-badge" class="tab-badge tab-badge-danger">0</span>
+      </button>
       <button id="admin-tab-btn-settings" type="button" class="tab-btn" role="tab" data-admin-tab="settings">
         ตั้งค่าระบบ &amp; แอดมิน
       </button>
@@ -303,6 +306,27 @@
     </section>
 
     <!-- TAB 5: ตั้งค่าระบบ & แอดมิน -->
+    <!-- TAB: รายการแจ้งโจทย์ผิด (Question Reports) -->
+    <section id="admin-tab-reports" class="admin-tab-panel hidden" role="tabpanel">
+      <div class="card" style="padding: 18px 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0 0 4px 0; font-size:18px;">🚩 รายการแจ้งความผิดปกติของโจทย์</h2>
+            <p id="admin-reports-summary" style="margin:0; font-size:13.5px; color:var(--ink-muted);">กำลังโหลดรายการ...</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <select id="admin-reports-filter" class="form-input" style="width:auto; min-width:170px; padding:7px 12px; font-size:13.5px;">
+              <option value="OPEN">รอตรวจสอบ (OPEN)</option>
+              <option value="ALL">ทั้งหมด</option>
+              <option value="RESOLVED">แก้ไขแล้ว (RESOLVED)</option>
+            </select>
+            <button id="btn-admin-refresh-reports" type="button" class="btn btn-secondary btn-sm">↻ รีเฟรช</button>
+          </div>
+        </div>
+        <div id="admin-reports-list"></div>
+      </div>
+    </section>
+
     <section id="admin-tab-settings" class="admin-tab-panel hidden" role="tabpanel">
       <div id="admin-security-tip" class="setup-notice hidden" style="margin-bottom: 18px;">
         <strong>🔒 คำแนะนำความปลอดภัย:</strong> ขณะนี้ระบบใช้โหมดล็อกอินด้วยอีเมล (ยังไม่ได้ตั้งค่า Google OAuth Client ID) เพื่อป้องกันไม่ให้นักเรียนทดลองพิมพ์อีเมลของคุณครูเข้าหน้าแอดมิน แนะนำให้ตั้ง <strong>รหัส PIN แอดมินเสริม</strong> ด้านล่างไว้ด้วยครับ

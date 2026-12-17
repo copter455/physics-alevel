@@ -378,7 +378,7 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
     });
-    ["overview", "chapters", "attempts", "students", "sets", "settings"].forEach(function (k) {
+    ["overview", "chapters", "attempts", "students", "sets", "reports", "settings"].forEach(function (k) {
       const panel = document.getElementById("admin-tab-" + k);
       if (panel) panel.classList.toggle("hidden", k !== tabKey);
     });
@@ -672,6 +672,164 @@
     return String(m).padStart(2, "0") + ":" + String(rem).padStart(2, "0") + " นาที";
   }
 
+
+  function updateAdminReportsBadge() {
+    const reports = (state.admin.data && Array.isArray(state.admin.data.reports)) ? state.admin.data.reports : [];
+    const openCnt = reports.filter(function (r) { return r.status !== "RESOLVED"; }).length;
+    const badge = document.getElementById("admin-reports-count-badge");
+    if (badge) {
+      badge.textContent = String(openCnt);
+      badge.classList.toggle("tab-badge-danger", openCnt > 0);
+    }
+  }
+
+  async function refreshAdminReports() {
+    const btn = document.getElementById("btn-admin-refresh-reports");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ กำลังโหลด..."; }
+    try {
+      const res = await callApi("adminGetReports", { sessionToken: state.sessionToken });
+      if (!state.admin.data) state.admin.data = {};
+      state.admin.data.reports = Array.isArray(res.reports) ? res.reports : [];
+      updateAdminReportsBadge();
+      renderAdminReportsTab();
+    } catch (err) {
+      showToast("โหลดรายการแจ้งโจทย์ผิดไม่สำเร็จ: " + String((err && err.message) || err), "danger", 5000);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "↻ รีเฟรช"; }
+    }
+  }
+
+  async function openQuestionEditorFromReport(setId, questionId) {
+    if (!setId || !questionId) {
+      showToast("รายการนี้ไม่มีรหัสชุดข้อสอบหรือรหัสข้อครบถ้วน", "warning");
+      return;
+    }
+    showToast("กำลังเปิดหน้าแก้ไขโจทย์ " + questionId + "...", "info", 2500);
+    try {
+      const res = await callApi("adminGetSetQuestions", {
+        sessionToken: state.sessionToken,
+        setId: setId,
+      });
+      const list = Array.isArray(res.questions) ? res.questions : [];
+      state.admin.manageQuestionsSet = res.set || getExamSetObj(setId);
+      state.admin.manageQuestionsList = list;
+      const found = list.find(function (q) { return String(q.questionId || "") === String(questionId); });
+      if (!found) {
+        showToast("ไม่พบข้อ " + questionId + " ในชุด " + setId + " (อาจถูกย้ายหรือลบไปแล้ว)", "warning", 5000);
+        return;
+      }
+      openEditQuestionModal(setId, found);
+    } catch (err) {
+      showToast("เปิดแก้ไขโจทย์ไม่สำเร็จ: " + String((err && err.message) || err), "danger", 5000);
+    }
+  }
+
+  function renderAdminReportsTab() {
+    const listEl = document.getElementById("admin-reports-list");
+    const sumEl = document.getElementById("admin-reports-summary");
+    const filterEl = document.getElementById("admin-reports-filter");
+    if (!listEl) return;
+
+    const allReports = (state.admin.data && Array.isArray(state.admin.data.reports)) ? state.admin.data.reports : [];
+    const openCnt = allReports.filter(function (r) { return r.status !== "RESOLVED"; }).length;
+    const resolvedCnt = allReports.length - openCnt;
+    if (sumEl) {
+      sumEl.textContent = "รอตรวจสอบ " + openCnt + " รายการ • แก้ไขแล้ว " + resolvedCnt + " รายการ (ทั้งหมด " + allReports.length + " รายการ)";
+    }
+
+    const filterVal = filterEl ? filterEl.value : "OPEN";
+    const filtered = allReports.filter(function (r) {
+      if (filterVal === "OPEN") return r.status !== "RESOLVED";
+      if (filterVal === "RESOLVED") return r.status === "RESOLVED";
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="padding:32px; text-align:center; color:var(--ink-muted);">ไม่มีรายการแจ้งปัญหาในหมวดนี้ 🎉</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (r) {
+      const isRes = r.status === "RESOLVED";
+      const qLabel = r.questionOrder > 0 ? "ข้อที่ " + r.questionOrder : r.questionId;
+      const viewTxt = r.sourceView === "REVIEW" ? "หน้าตรวจเฉลย" : "ระหว่างทำข้อสอบ";
+      return (
+        '<div class="admin-report-card ' + (isRes ? "is-resolved" : "") + '" data-report-id="' + escapeHtml(r.reportId) + '">' +
+        '<div class="admin-report-head">' +
+        '<div class="admin-report-meta">' +
+        '<span class="report-status-pill ' + (isRes ? "resolved" : "open") + '">' + (isRes ? "✓ แก้ไขแล้ว" : "● รอตรวจสอบ") + "</span>" +
+        '<span class="report-issue-pill">' + escapeHtml(r.issueType || "แจ้งปัญหา") + "</span>" +
+        '<strong>' + escapeHtml(r.setTitle || r.setId || "ไม่ระบุชุด") + " • " + escapeHtml(qLabel) + "</strong>" +
+        '<code style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(r.questionId) + "</code>" +
+        "</div>" +
+        '<span style="font-size:12px; color:var(--ink-muted);">' + escapeHtml(r.reportedAt || "") + "</span>" +
+        "</div>" +
+        (r.detail ? '<div class="admin-report-detail">' + escapeHtml(r.detail) + "</div>" : "") +
+        '<div class="admin-report-footer">' +
+        '<span>ผู้แจ้ง: <strong>' + escapeHtml(r.studentName || "-") + "</strong> (" + escapeHtml(r.studentEmail || "-") + ") • จาก" + viewTxt +
+        (isRes && r.resolvedAt ? " • ปิดงานเมื่อ " + escapeHtml(r.resolvedAt) : "") + "</span>" +
+        '<div class="admin-report-actions">' +
+        (r.setId && r.questionId
+          ? '<button type="button" class="btn btn-primary btn-sm btn-rpt-edit-q" data-set-id="' + escapeHtml(r.setId) + '" data-qid="' + escapeHtml(r.questionId) + '">✏️ แก้ไขโจทย์ข้อนี้</button>'
+          : "") +
+        '<button type="button" class="btn btn-secondary btn-sm btn-rpt-toggle" data-report-id="' + escapeHtml(r.reportId) + '" data-next-status="' + (isRes ? "OPEN" : "RESOLVED") + '">' +
+        (isRes ? "↺ เปิดรอตรวจใหม่" : "✓ แก้ไขแล้ว") + "</button>" +
+        '<button type="button" class="btn btn-ghost btn-sm btn-rpt-delete" data-report-id="' + escapeHtml(r.reportId) + '" style="color:#b91c1c;">ลบ</button>' +
+        "</div></div></div>"
+      );
+    }).join("");
+
+    listEl.querySelectorAll(".btn-rpt-edit-q").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openQuestionEditorFromReport(btn.getAttribute("data-set-id"), btn.getAttribute("data-qid"));
+      });
+    });
+
+    listEl.querySelectorAll(".btn-rpt-toggle").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const rid = btn.getAttribute("data-report-id");
+        const nextStatus = btn.getAttribute("data-next-status");
+        btn.disabled = true;
+        try {
+          const res = await callApi("adminUpdateReportStatus", {
+            sessionToken: state.sessionToken,
+            reportId: rid,
+            status: nextStatus,
+          });
+          const item = (state.admin.data.reports || []).find(function (x) { return x.reportId === rid; });
+          if (item) {
+            item.status = nextStatus;
+            item.resolvedAt = nextStatus === "RESOLVED" ? "เมื่อสักครู่" : "";
+          }
+          updateAdminReportsBadge();
+          renderAdminReportsTab();
+          showToast(res.message || "อัปเดตสถานะเรียบร้อย", "success");
+        } catch (err) {
+          showToast("อัปเดตสถานะไม่สำเร็จ: " + String((err && err.message) || err), "danger");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll(".btn-rpt-delete").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const rid = btn.getAttribute("data-report-id");
+        if (!window.confirm("ต้องการลบรายการแจ้งปัญหานี้ใช่หรือไม่?")) return;
+        btn.disabled = true;
+        try {
+          await callApi("adminDeleteReport", { sessionToken: state.sessionToken, reportId: rid });
+          state.admin.data.reports = (state.admin.data.reports || []).filter(function (x) { return x.reportId !== rid; });
+          updateAdminReportsBadge();
+          renderAdminReportsTab();
+          showToast("ลบรายการเรียบร้อยแล้ว", "success");
+        } catch (err) {
+          showToast("ลบรายการไม่สำเร็จ: " + String((err && err.message) || err), "danger");
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
   function renderAllAdminDashboardViews() {
     renderAdminHeroAndSystemStatus();
     const analytics = getFilteredAdminAnalytics();
@@ -694,6 +852,8 @@
     document.getElementById("admin-students-count-badge").textContent = String((state.admin.data.students || []).length);
     const setsBadge = document.getElementById("admin-sets-count-badge");
     if (setsBadge) setsBadge.textContent = String((state.admin.data.examSets || []).length);
+    updateAdminReportsBadge();
+    renderAdminReportsTab();
 
     renderAdminOverviewTab(analytics);
     renderAdminChaptersTab(analytics);
@@ -3824,6 +3984,11 @@
         switchAdminTab(btn.getAttribute("data-admin-tab"));
       });
     });
+    const rptFilterEl = document.getElementById("admin-reports-filter");
+    if (rptFilterEl) rptFilterEl.addEventListener("change", renderAdminReportsTab);
+    const rptRefreshBtn = document.getElementById("btn-admin-refresh-reports");
+    if (rptRefreshBtn) rptRefreshBtn.addEventListener("click", refreshAdminReports);
+
 
     document.getElementById("admin-chapter-sort").addEventListener("change", function (ev) {
       state.admin.chapterSort = ev.target.value;

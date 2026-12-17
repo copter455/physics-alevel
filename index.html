@@ -21,7 +21,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.14.0" />
+  <link rel="stylesheet" href="styles.css?v=3.15.0" />
 </head>
 <body>
 
@@ -544,9 +544,14 @@
             <span id="q-source-pill" class="q-source-tag hidden"></span>
             <span id="q-outscope-pill" class="q-outscope-tag hidden">นอกหลักสูตร 2560</span>
           </div>
-          <button id="btn-toggle-flag" type="button" class="flag-btn">
-            ติดธงทบทวน
-          </button>
+          <div class="q-meta-actions">
+            <button id="btn-report-question" type="button" class="report-btn" title="แจ้งโจทย์ ตัวเลือก หรือรูปภาพผิดพลาด">
+              🚩 แจ้งโจทย์ผิด
+            </button>
+            <button id="btn-toggle-flag" type="button" class="flag-btn">
+              ติดธงทบทวน
+            </button>
+          </div>
         </div>
 
         <div id="q-stem-text" class="q-stem"></div>
@@ -861,6 +866,52 @@
     </div>
   </div>
 
+  <!-- ====================================================================
+       MODAL แจ้งความผิดปกติของโจทย์ (Report Question)
+       ==================================================================== -->
+  <div id="modal-report-question" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-report-title">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 id="modal-report-title" style="color: #b91c1c;">🚩 แจ้งความผิดปกติของโจทย์</h3>
+        <button id="btn-close-report-modal" type="button" class="btn btn-ghost btn-sm" aria-label="ปิดหน้าต่างแจ้งปัญหา">✕ ปิด</button>
+      </div>
+      <form id="form-report-question">
+        <div class="modal-body">
+          <div id="report-target-summary" class="report-target-box">—</div>
+
+          <div class="form-group" style="margin-top: 14px;">
+            <label for="report-issue-type" class="form-label">พบความผิดปกติแบบไหน? <span style="color:#dc2626;">*</span></label>
+            <select id="report-issue-type" class="form-input" required>
+              <option value="โจทย์พิมพ์ผิด / รูปโจทย์ไม่ขึ้น">โจทย์พิมพ์ผิด / รูปโจทย์ไม่ขึ้น / สมการเพี้ยน</option>
+              <option value="ตัวเลือกผิด / ซ้ำ / รูปตัวเลือกไม่ขึ้น">ตัวเลือกผิด / ตัวเลือกซ้ำ / รูปตัวเลือกไม่ขึ้น</option>
+              <option value="เฉลยคำตอบผิด">เฉลยคำตอบผิด / ตรวจคะแนนไม่ตรง</option>
+              <option value="ภาพเฉลย / คลิปเฉลยผิดข้อหรือเปิดไม่ได้">ภาพเฉลย / คลิปเฉลยผิดข้อ หรือเปิดไม่ได้</option>
+              <option value="อื่น ๆ">อื่น ๆ</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-top: 12px;">
+            <label for="report-detail-input" class="form-label">รายละเอียดเพิ่มเติม (ไม่บังคับ)</label>
+            <textarea
+              id="report-detail-input"
+              class="form-input"
+              rows="3"
+              maxlength="1000"
+              placeholder="เช่น ตัวเลขในโจทย์ไม่ตรงกับรูป, ช้อยส์ 3 ซ้ำกับช้อยส์ 4, หรือเฉลยควรตอบข้อ 2 เพราะ..."
+            ></textarea>
+          </div>
+          <p style="margin: 8px 0 0 0; font-size: 12.5px; color: var(--ink-muted);">
+            คำตอบที่คุณทำค้างไว้จะไม่หาย และระบบจะส่งแจ้งเตือนไปยังคุณครูโดยตรงทันที
+          </p>
+        </div>
+        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:14px 20px; border-top:1px solid var(--border-subtle);">
+          <button id="btn-cancel-report-modal" type="button" class="btn btn-secondary">ยกเลิก</button>
+          <button id="btn-submit-report-modal" type="submit" class="btn btn-report-submit">ส่งรายงานให้คุณครู</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="admin-modals-mount"></div>
 
   <!-- ====================================================================
@@ -878,7 +929,7 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.14.0"></script>
-  <script src="app.js?v=3.14.0"></script>
+  <script src="config.js?v=3.15.0"></script>
+  <script src="app.js?v=3.15.0"></script>
 </body>
 </html>
