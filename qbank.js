@@ -419,8 +419,14 @@
     if (titleEl) titleEl.textContent = "บทที่ " + chInfo.no + " • " + chInfo.name;
     if (subEl) subEl.textContent = "กำลังโหลดรายการโจทย์และเฉลย...";
 
-    if (window.AppPortal && typeof window.AppPortal.showView === "function") {
-      window.AppPortal.showView("view-qbank");
+    const bridge = window.__PHYSICS_APP_BRIDGE__;
+    if (bridge && typeof bridge.showView === "function") {
+      bridge.showView("view-qbank");
+    } else {
+      ["view-auth", "view-profile", "view-portal", "view-qbank", "view-exam", "view-review", "view-admin"].forEach(function (vid) {
+        const el = document.getElementById(vid);
+        if (el) el.classList.toggle("hidden", vid !== "view-qbank");
+      });
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -752,9 +758,17 @@
     const backBtn = document.getElementById("btn-qbank-back-chapters");
     if (backBtn) {
       backBtn.addEventListener("click", function () {
-        if (window.AppPortal && typeof window.AppPortal.openPortalPillar === "function") {
-          window.AppPortal.showView("view-portal");
-          window.AppPortal.openPortalPillar("QBANK");
+        const bridge = window.__PHYSICS_APP_BRIDGE__;
+        if (bridge && typeof bridge.showView === "function") {
+          bridge.showView("view-portal");
+          if (typeof bridge.openPortalPillar === "function") {
+            bridge.openPortalPillar("QBANK");
+          }
+        } else {
+          ["view-auth", "view-profile", "view-portal", "view-qbank", "view-exam", "view-review", "view-admin"].forEach(function (vid) {
+            const el = document.getElementById(vid);
+            if (el) el.classList.toggle("hidden", vid !== "view-portal");
+          });
         }
       });
     }
