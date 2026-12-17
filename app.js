@@ -6420,7 +6420,6 @@
     formatStudentClassBadge: formatStudentClassBadge,
     renderPortalDashboard: renderPortalDashboard,
     renderExamSetsCatalog: renderExamSetsCatalog,
-    showView: showView,
     openPortalPillar: openPortalPillar,
     openProfileView: openProfileView,
     toggleExamSetVisibility: toggleExamSetVisibility,

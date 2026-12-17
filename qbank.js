@@ -1,5 +1,5 @@
 /**
- * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.16.0)
+ * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.17.0)
  * แสดงโจทย์แยกตามบทเรียน พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
  * ใช้ PDF.js เรนเดอร์โจทย์และเฉลยแบบคมชัดระดับเวกเตอร์บน Safari (iPad/iPhone/Mac) และคอมพิวเตอร์
  */
@@ -58,7 +58,7 @@
   function loadIndex() {
     if (qState.indexData) return Promise.resolve(qState.indexData);
     if (qState.indexPromise) return qState.indexPromise;
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.16.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.17.0";
     qState.indexPromise = fetch("data/qbank/index.json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดข้อมูลคลังข้อสอบไม่สำเร็จ (HTTP " + res.status + ")");
@@ -80,7 +80,7 @@
     const key = String(chNo);
     if (qState.chapterCache[key]) return Promise.resolve(qState.chapterCache[key]);
     const pad = String(chNo).padStart(2, "0");
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.16.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.17.0";
     return fetch("data/qbank/ch" + pad + ".json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดโจทย์บทที่ " + chNo + " ไม่สำเร็จ");
@@ -103,35 +103,54 @@
     return lib;
   }
 
+  function base64ToUint8Array(b64) {
+    const bin = atob(b64);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  }
+
   function loadPdfDocument(bookId) {
     if (qState.pdfCache[bookId]) return qState.pdfCache[bookId];
-    const p = loadIndex().then(function (idx) {
-      const bookMeta = idx.books && idx.books[bookId];
-      if (!bookMeta || !bookMeta.file) {
-        throw new Error("ไม่พบไฟล์โจทย์ชุด " + bookId);
-      }
-      const lib = ensurePdfJs();
-      const candidates = [bookMeta.file].concat(bookMeta.altFiles || []);
-      const tryNext = function (i) {
-        if (i >= candidates.length) {
-          return Promise.reject(new Error("ไม่พบไฟล์ PDF สำหรับชุด " + bookId + " ในโฟลเดอร์ assets/qbank/pdfs/"));
+    const p = Promise.resolve()
+      .then(function () {
+        const bridge = window.__PHYSICS_APP_BRIDGE__;
+        const token = bridge && bridge.state && bridge.state.sessionToken;
+        if (!token) {
+          throw new Error("กรุณาเข้าสู่ระบบด้วย Google ก่อนเปิดดูคลังข้อสอบ");
         }
+        if (!bridge || typeof bridge.callApi !== "function") {
+          throw new Error("ระบบเชื่อมต่อหลังบ้านยังไม่พร้อม กรุณารีเฟรชหน้าเว็บ");
+        }
+        return bridge.callApi("getQBankPdf", {
+          sessionToken: token,
+          bookId: String(bookId),
+        });
+      })
+      .then(function (res) {
+        if (!res || !res.ok || !res.base64) {
+          const msg = (res && res.error) || "โหลดไฟล์คลังข้อสอบจาก Google Drive ไม่สำเร็จ";
+          if (msg.indexOf("getQBankPdf") !== -1) {
+            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.17 ก่อนใช้งานคลังข้อสอบ");
+          }
+          throw new Error(msg);
+        }
+        const lib = ensurePdfJs();
+        const bytes = base64ToUint8Array(res.base64);
         const task = lib.getDocument({
-          url: encodeURI(candidates[i]),
+          data: bytes,
           cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
           cMapPacked: true,
-          disableAutoFetch: false,
-          disableStream: false,
         });
-        return task.promise.catch(function () {
-          return tryNext(i + 1);
-        });
-      };
-      return tryNext(0);
-    }).catch(function (err) {
-      delete qState.pdfCache[bookId];
-      throw err;
-    });
+        return task.promise;
+      })
+      .catch(function (err) {
+        delete qState.pdfCache[bookId];
+        throw err;
+      });
     qState.pdfCache[bookId] = p;
     return p;
   }
@@ -625,7 +644,7 @@
         '<div class="qbank-canvas-wrap qbank-canvas-loading" data-q-canvas="' +
         i +
         '">' +
-        '<div class="qbank-skeleton">กำลังแสดงโจทย์ข้อที่ ' +
+        '<div class="qbank-skeleton">กำลังดึงโจทย์อย่างปลอดภัย ข้อที่ ' +
         displayNo +
         "...</div>" +
         "</div>" +
