@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ระบบข้อสอบฟิสิกส์ออนไลน์ • ซ่อมสอบ • ทบทวนบทเรียน • ข้อสอบแข่งขัน</title>
-  <meta name="description" content="ระบบฝึกทำข้อสอบฟิสิกส์ออนไลน์ แบ่งเป็น 3 หมวดชัดเจน: ซ่อมสอบ, ทบทวนบทเรียน (กลางภาค/ปลายภาค/รายบท) และทดลองทำข้อสอบแข่งขัน A-Level ปี 2564–2569 และวิชาสามัญ ปี 2556–2563" />
+  <title>ระบบข้อสอบฟิสิกส์ออนไลน์ • ซ่อมสอบ • ทบทวนบทเรียน • ข้อสอบแข่งขัน • คลังข้อสอบ</title>
+  <meta name="description" content="ระบบฝึกทำข้อสอบฟิสิกส์ออนไลน์ แบ่งเป็น 4 หมวดชัดเจน: ซ่อมสอบ, ทบทวนบทเรียน, ทดลองทำข้อสอบแข่งขัน และคลังข้อสอบแยกตามบทเรียน สสวท. พร้อมเฉลยละเอียด" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
@@ -17,11 +17,12 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" crossorigin="anonymous"></script>
 
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.15.0" />
+  <link rel="stylesheet" href="styles.css?v=3.16.0" />
 </head>
 <body>
 
@@ -34,7 +35,7 @@
         <div class="brand-mark" aria-hidden="true">Φ</div>
         <div class="brand-titles">
           <p class="brand-title">ระบบข้อสอบและฝึกทำฟิสิกส์ออนไลน์</p>
-          <p class="brand-subtitle">1. ซ่อมสอบ • 2. ทบทวนบทเรียน • 3. ทดลองทำข้อสอบแข่งขัน (2556–2569)</p>
+          <p class="brand-subtitle">1. ซ่อมสอบ • 2. ทบทวนบทเรียน • 3. ทดลองทำข้อสอบแข่งขัน • 4. คลังข้อสอบ</p>
         </div>
       </div>
 
@@ -67,7 +68,7 @@
       <section class="hero-panel" aria-labelledby="landing-main-heading">
         <span class="hero-kicker">คลังข้อสอบฟิสิกส์ 3 หมวดหลักสำหรับนักเรียน ม.4–ม.6</span>
         <h1 id="landing-main-heading" class="hero-heading">
-          เลือกทำได้ครบในที่เดียว: ซ่อมสอบ ทบทวนบทเรียน และข้อสอบแข่งขัน
+          ครบในที่เดียว: ซ่อมสอบ ทบทวนบทเรียน ข้อสอบแข่งขัน และคลังข้อสอบ
         </h1>
         <p class="hero-lead">
           เมื่อเข้าสู่ระบบแล้วสามารถเลือกเป้าหมายที่ต้องการได้ทันที ทั้งงานซ่อมสอบรายเทอม, ทบทวนก่อนสอบกลางภาค–ปลายภาค และฝึกทำข้อสอบจริง A-Level / วิชาสามัญ (ปี 2556–2569) รองรับเต็มจอบน Safari (iPad / iPhone) และคอมพิวเตอร์
@@ -308,11 +309,11 @@
         <div style="margin-bottom: 18px;">
           <h2 id="start-exam-heading" class="card-title" style="margin-bottom: 4px;">เลือกหัวข้อที่ต้องการใช้งาน</h2>
           <p id="bank-status-text" class="card-subtitle" style="margin: 0;">
-            เลือกหมวดหมู่หลัก 1 ใน 3 ด้านล่าง เพื่อดูรายละเอียดและชุดข้อสอบย่อยภายในหมวดนั้น
+            เลือกหมวดหมู่หลัก 1 ใน 4 ด้านล่าง เพื่อดูรายละเอียดและชุดข้อสอบย่อยภายในหมวดนั้น
           </p>
         </div>
 
-        <div class="pillar-hub-grid" role="list" aria-label="หัวข้อหลัก 3 หมวด">
+        <div class="pillar-hub-grid" role="list" aria-label="หัวข้อหลัก 4 หมวด">
           <!-- 1. ซ่อมสอบ -->
           <button type="button" class="pillar-card pillar-retake" data-open-pillar="RETAKE" role="listitem">
             <div>
@@ -397,6 +398,33 @@
               <span class="pillar-cta-text">เข้าสู่หมวดข้อสอบแข่งขัน →</span>
             </div>
           </button>
+
+          <!-- 4. คลังข้อสอบ -->
+          <button type="button" class="pillar-card pillar-qbank" data-open-pillar="QBANK" role="listitem">
+            <div>
+              <div class="pillar-card-top">
+                <span class="pillar-num-badge">04</span>
+                <span class="pillar-icon-box" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                    <path d="M8 7h8" />
+                    <path d="M8 11h6" />
+                  </svg>
+                </span>
+              </div>
+              <h3 class="pillar-title" style="margin-top: 14px;">คลังข้อสอบ</h3>
+              <p class="pillar-desc">คลังโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท อ่านโจทย์และเปิดดูเฉลยละเอียดได้ทันที ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา</p>
+              <div class="pillar-preview-tags">
+                <span class="pillar-preview-chip">20 บทเรียน สสวท.</span>
+                <span class="pillar-preview-chip">เปิดดูเฉลยรายข้อ</span>
+                <span class="pillar-preview-chip">ไม่จับเวลา • ไม่มีคะแนน</span>
+              </div>
+            </div>
+            <div class="pillar-card-footer">
+              <span id="pillar-meta-QBANK" class="pillar-count-pill">กำลังโหลด...</span>
+              <span class="pillar-cta-text">เข้าสู่คลังข้อสอบ →</span>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -410,6 +438,7 @@
             <button type="button" class="pillar-quick-btn" data-quick-pillar="RETAKE">1. ซ่อมสอบ</button>
             <button type="button" class="pillar-quick-btn" data-quick-pillar="REVIEW">2. ทบทวนบทเรียน</button>
             <button type="button" class="pillar-quick-btn" data-quick-pillar="COMPETITION">3. ข้อสอบแข่งขัน</button>
+            <button type="button" class="pillar-quick-btn" data-quick-pillar="QBANK">4. คลังข้อสอบ</button>
           </div>
         </div>
 
@@ -491,6 +520,49 @@
   <!-- ====================================================================
        VIEW 3: FULL-SCREEN EXAM INTERFACE (ไร้ Header ปกติ เพื่อพื้นที่เต็มจอ Safari)
        ==================================================================== -->
+    <!-- ==================== VIEW: คลังข้อสอบ (ดูโจทย์และเปิดดูเฉลยรายบท) ==================== -->
+  <section id="view-qbank" class="container hidden" aria-label="คลังข้อสอบแยกตามบทเรียน สสวท.">
+    <div class="qbank-top-nav">
+      <button id="btn-qbank-back-chapters" type="button" class="btn btn-secondary btn-sm">
+        ← กลับเลือกบทเรียน
+      </button>
+      <div class="qbank-chapter-switcher-wrap">
+        <label for="qbank-chapter-select" class="sr-only">เปลี่ยนบทเรียน</label>
+        <select id="qbank-chapter-select" class="form-input qbank-chapter-select" aria-label="เลือกบทเรียน สสวท."></select>
+      </div>
+    </div>
+
+    <section class="card qbank-header-card">
+      <div class="qbank-header-kicker">หมวดที่ 4 • คลังข้อสอบ สสวท. (ไม่มีตัวเลือก • ไม่มีคะแนน • ไม่จับเวลา)</div>
+      <h1 id="qbank-view-title" class="card-title" style="margin: 4px 0 6px 0;">คลังข้อสอบ</h1>
+      <p id="qbank-view-subtitle" class="card-subtitle" style="margin: 0;">กำลังโหลด...</p>
+
+      <div class="qbank-toolbar">
+        <div class="qbank-search-box">
+          <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, โควตา, สปริง)..." />
+        </div>
+        <div class="qbank-jump-box">
+          <input id="qbank-jump-input" type="number" min="1" class="form-input qbank-jump-input" placeholder="ไปข้อที่..." aria-label="ข้ามไปข้อที่" />
+          <button id="btn-qbank-jump" type="button" class="btn btn-secondary btn-sm">ไป</button>
+        </div>
+        <label class="qbank-only-sol-label">
+          <input id="qbank-only-sol" type="checkbox" />
+          <span>เฉพาะที่มีเฉลย</span>
+        </label>
+        <div class="qbank-bulk-sol-btns">
+          <button id="btn-qbank-show-all-sol" type="button" class="btn btn-secondary btn-sm">👁️ เปิดเฉลยทั้งหน้า</button>
+          <button id="btn-qbank-hide-all-sol" type="button" class="btn btn-secondary btn-sm">🙈 ซ่อนเฉลยทั้งหน้า</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="qbank-pagination-top" class="qbank-pagination" role="navigation" aria-label="เปลี่ยนหน้าคลังข้อสอบ"></div>
+
+    <div id="qbank-questions-list" class="qbank-questions-list"></div>
+
+    <div id="qbank-pagination-bottom" class="qbank-pagination" role="navigation" aria-label="เปลี่ยนหน้าคลังข้อสอบ"></div>
+  </section>
+
   <section id="view-exam" class="exam-screen hidden" aria-label="หน้าจอทำข้อสอบ">
     <header class="exam-topbar">
       <div class="exam-topbar-inner">
@@ -929,7 +1001,8 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.15.0"></script>
-  <script src="app.js?v=3.15.0"></script>
+  <script src="config.js?v=3.16.0"></script>
+  <script src="qbank.js?v=3.16.0"></script>
+  <script src="app.js?v=3.16.0"></script>
 </body>
 </html>

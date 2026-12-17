@@ -369,7 +369,7 @@
   function showView(viewName) {
     state.currentView = viewName;
     const siteHeader = document.getElementById("site-header");
-    const views = ["view-auth", "view-profile", "view-portal", "view-exam", "view-review", "view-admin"];
+    const views = ["view-auth", "view-profile", "view-portal", "view-qbank", "view-exam", "view-review", "view-admin"];
     views.forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("hidden", id !== viewName);
@@ -1438,6 +1438,8 @@
       state.portalCategory = "RETAKE";
     } else if (pillarId === "REVIEW") {
       state.portalCategory = "ALL";
+    } else if (pillarId === "QBANK") {
+      state.portalCategory = "QBANK";
     } else {
       state.portalCompMode = "CHOOSE";
       state.portalCategory = "ALEVEL";
@@ -1475,6 +1477,14 @@
     Object.keys(pillars).forEach(function (pid) {
       const el = document.getElementById("pillar-meta-" + pid);
       if (!el) return;
+
+      if (pid === "QBANK") {
+        el.textContent =
+          window.QBankModule && typeof window.QBankModule.getSummaryText === "function"
+            ? window.QBankModule.getSummaryText()
+            : "ครบ 20 บท สสวท.";
+        return;
+      }
 
       if (!state.apiVersion || (sets.length === 0 && !hasV3)) {
         el.textContent = "รอเชื่อมต่อคลังข้อสอบ";
@@ -1566,6 +1576,8 @@
           ? "banner-retake"
           : pillarId === "REVIEW"
           ? "banner-review"
+          : pillarId === "QBANK"
+          ? "banner-qbank"
           : "banner-competition");
     }
     const kickerEl = document.getElementById("portal-detail-kicker");
@@ -1589,6 +1601,52 @@
     const hasCompTopicApi = isApiVersionAtLeast(state.apiVersion, 3, 13);
     let filtered = [];
     let compTopicSourceEmpty = false;
+
+    if (pillarId === "QBANK") {
+      if (compChooserEl) compChooserEl.classList.add("hidden");
+      if (compSwitchEl) compSwitchEl.classList.add("hidden");
+      if (compSortBarEl) compSortBarEl.classList.add("hidden");
+      if (subTabsEl) {
+        subTabsEl.classList.add("hidden");
+        subTabsEl.innerHTML = "";
+      }
+      if (searchWrap) searchWrap.classList.remove("hidden");
+      if (searchInput && searchInput.value !== (state.portalTopicSearch || "")) {
+        searchInput.value = state.portalTopicSearch || "";
+      }
+      if (groupChipsEl) {
+        groupChipsEl.classList.remove("hidden");
+        const qGroupDefs = [
+          { val: "ALL", label: "ทุกกลุ่มสาระ (20 บท)" },
+          { val: "1", label: "1. กลศาสตร์" },
+          { val: "2", label: "2. คลื่นและแสง" },
+          { val: "3", label: "3. ไฟฟ้าและแม่เหล็ก" },
+          { val: "4", label: "4. ความร้อนและสสาร" },
+          { val: "5", label: "5. ฟิสิกส์แผนใหม่" },
+        ];
+        groupChipsEl.innerHTML = qGroupDefs
+          .map(function (g) {
+            const active = groupFilter === g.val;
+            return (
+              '<button type="button" class="grade-chip' +
+              (active ? " active" : "") +
+              '" data-group-filter="' +
+              escapeHtml(g.val) +
+              '">' +
+              escapeHtml(g.label) +
+              "</button>"
+            );
+          })
+          .join("");
+      }
+      if (grid) {
+        grid.classList.remove("hidden");
+        if (window.QBankModule && typeof window.QBankModule.renderChapterCatalog === "function") {
+          window.QBankModule.renderChapterCatalog(grid, groupFilter, qStr);
+        }
+      }
+      return;
+    }
 
     if (pillarId === "RETAKE" || pillarId === "REVIEW") {
       if (compChooserEl) compChooserEl.classList.add("hidden");
@@ -6362,6 +6420,8 @@
     formatStudentClassBadge: formatStudentClassBadge,
     renderPortalDashboard: renderPortalDashboard,
     renderExamSetsCatalog: renderExamSetsCatalog,
+    showView: showView,
+    openPortalPillar: openPortalPillar,
     openProfileView: openProfileView,
     toggleExamSetVisibility: toggleExamSetVisibility,
     getNumericFormatSpec: getNumericFormatSpec,

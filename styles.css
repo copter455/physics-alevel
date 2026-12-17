@@ -2274,7 +2274,7 @@ button, input, select, textarea {
 
 .pillar-hub-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -4347,4 +4347,321 @@ button, input, select, textarea {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+
+/* ==================== v3.16: คลังข้อสอบ (QBANK) ==================== */
+.pillar-card.pillar-qbank {
+  background: linear-gradient(180deg, hsl(268, 86%, 97%) 0%, var(--bg-surface) 44%);
+}
+.pillar-card.pillar-qbank::before {
+  background: hsl(268, 68%, 46%);
+}
+.pillar-card.pillar-qbank:hover {
+  border-color: hsl(268, 68%, 52%);
+}
+.pillar-qbank .pillar-icon-box {
+  background: hsl(268, 80%, 92%);
+  color: hsl(268, 68%, 40%);
+}
+.pillar-qbank .pillar-cta-text {
+  color: hsl(268, 68%, 42%);
+}
+.portal-detail-banner.banner-qbank {
+  background: linear-gradient(135deg, hsl(268, 84%, 97%) 0%, hsl(252, 70%, 98%) 100%);
+  border-color: hsl(268, 52%, 86%);
+}
+.portal-detail-banner.banner-qbank .portal-detail-kicker {
+  color: hsl(268, 68%, 42%);
+}
+
+.qbank-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+.qbank-chapter-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  font-family: inherit;
+}
+.qbank-chapter-card:hover {
+  transform: translateY(-2px);
+  border-color: hsl(268, 65%, 56%);
+  box-shadow: 0 8px 20px rgba(91, 33, 182, 0.09);
+}
+.qbank-ch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qbank-ch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: hsl(268, 82%, 93%);
+  color: hsl(268, 68%, 38%);
+}
+.qbank-ch-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-secondary, #475569);
+}
+.qbank-ch-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-primary, #0f172a);
+  line-height: 1.4;
+}
+.qbank-ch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle, #e2e8f0);
+  font-size: 12.5px;
+}
+.qbank-ch-sol-pill {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+.qbank-ch-cta {
+  color: hsl(268, 68%, 42%);
+  font-weight: 700;
+}
+
+.qbank-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.qbank-chapter-switcher-wrap {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+.qbank-chapter-select {
+  width: 100%;
+  font-weight: 600;
+}
+.qbank-header-card {
+  background: linear-gradient(135deg, hsl(268, 86%, 98%) 0%, #ffffff 65%);
+  border: 1px solid hsl(268, 52%, 88%);
+  margin-bottom: 16px;
+}
+.qbank-header-kicker {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: hsl(268, 68%, 42%);
+}
+.qbank-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+.qbank-search-box {
+  flex: 1 1 240px;
+}
+.qbank-jump-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.qbank-jump-input {
+  width: 106px;
+}
+.qbank-only-sol-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary, #0f172a);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+.qbank-bulk-sol-btns {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qbank-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.qbank-question-card {
+  padding: 18px 20px;
+}
+.qbank-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+}
+.qbank-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qbank-num-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  background: hsl(268, 72%, 46%);
+  color: #ffffff;
+}
+.qbank-src-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+.qbank-ref-code {
+  font-size: 12px;
+  color: var(--ink-muted, #64748b);
+  font-family: var(--font-mono, monospace);
+}
+.qbank-canvas-wrap {
+  background: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  min-height: 72px;
+}
+.qbank-region-canvas {
+  display: block;
+  width: 100%;
+  max-width: 820px;
+  height: auto;
+  margin: 0 auto;
+}
+.qbank-skeleton {
+  padding: 26px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ink-muted, #64748b);
+  background: linear-gradient(90deg, #f8fafc 25%, #f1f5f9 50%, #f8fafc 75%);
+  background-size: 200% 100%;
+  border-radius: 10px;
+}
+.qbank-render-error {
+  padding: 16px;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13.5px;
+}
+.qbank-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.qbank-toggle-sol-btn {
+  min-width: 160px;
+}
+.qbank-no-sol-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #64748b;
+  background: #f1f5f9;
+}
+.qbank-solution-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8fbff;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #1d4ed8;
+}
+.qbank-solution-head {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e40af;
+  margin-bottom: 10px;
+}
+
+.qbank-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.qbank-pg-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.qbank-pg-num {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  background: #ffffff;
+  color: var(--ink-primary, #0f172a);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.qbank-pg-num.active {
+  background: hsl(268, 70%, 46%);
+  border-color: hsl(268, 70%, 46%);
+  color: #ffffff;
+}
+.qbank-pg-ellipsis {
+  padding: 0 4px;
+  color: var(--ink-muted, #64748b);
+}
+@media (max-width: 720px) {
+  .qbank-question-card {
+    padding: 14px 12px;
+  }
+  .qbank-solution-box {
+    padding: 12px 10px;
+  }
 }
