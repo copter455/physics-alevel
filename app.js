@@ -73,6 +73,11 @@
       solutionOpen: {},
       solutionImages: {},
       solutionLoading: {},
+      prefetched: {},
+      prefetchInFlight: {},
+      prefetchTimer: null,
+      pendingChecks: {},
+      syncingChecks: {},
       checkingQuestionId: "",
       durationLimitSeconds: 5400,
       isUntimed: false,
@@ -1166,7 +1171,15 @@
     state.exam.checkedResults = {};
     state.exam.solutionOpen = {};
     state.exam.solutionImages = {};
+    if (state.exam.prefetchTimer) {
+      clearTimeout(state.exam.prefetchTimer);
+      state.exam.prefetchTimer = null;
+    }
     state.exam.solutionLoading = {};
+    state.exam.prefetched = {};
+    state.exam.prefetchInFlight = {};
+    state.exam.pendingChecks = {};
+    state.exam.syncingChecks = {};
     state.exam.checkingQuestionId = "";
     state.admin.loaded = false;
     state.admin.data = null;
@@ -2682,7 +2695,15 @@
     state.exam.checkedResults = {};
     state.exam.solutionOpen = {};
     state.exam.solutionImages = {};
+    if (state.exam.prefetchTimer) {
+      clearTimeout(state.exam.prefetchTimer);
+      state.exam.prefetchTimer = null;
+    }
     state.exam.solutionLoading = {};
+    state.exam.prefetched = {};
+    state.exam.prefetchInFlight = {};
+    state.exam.pendingChecks = loadPendingCheckQueue(opts.attemptId);
+    state.exam.syncingChecks = {};
     state.exam.checkingQuestionId = "";
     state.exam.questions = opts.questions || [];
     state.exam.currentIndex = 0;
@@ -3323,6 +3344,7 @@
     }
 
     renderInstantReviewPanel(q);
+    schedulePrefetchCurrentQuestion();
 
     document.getElementById("btn-prev-q").disabled = idx === 0;
     const nextBtn = document.getElementById("btn-next-q");
@@ -3466,9 +3488,19 @@
       badgeEl.textContent = checked.isCorrect ? "✓ ตอบถูก" : "✗ ตอบผิด";
     }
     if (scoreTextEl) {
-      scoreTextEl.textContent = checked.isCorrect
-        ? "ได้ +" + earned + " / " + pts + " คะแนน"
-        : "ได้ 0 / " + pts + " คะแนน (กด “ดูเฉลยข้อนี้” เพื่อตรวจคำตอบที่ถูกและวิธีทำ)";
+      let syncNote = "";
+      if (checked.syncStatus === "pending") {
+        syncNote = " • กำลังบันทึก...";
+      } else if (checked.syncStatus === "error") {
+        syncNote = " • รอเชื่อมต่อเพื่อบันทึกอีกครั้ง";
+      } else if (checked.syncStatus === "saved") {
+        syncNote = " • บันทึกแล้ว ✓";
+      }
+      scoreTextEl.textContent =
+        (checked.isCorrect
+          ? "ได้ +" + earned + " / " + pts + " คะแนน"
+          : "ได้ 0 / " + pts + " คะแนน (กด “ดูเฉลยข้อนี้” เพื่อตรวจคำตอบที่ถูกและวิธีทำ)") +
+        syncNote;
     }
 
     const isSolOpen = Boolean(state.exam.solutionOpen && state.exam.solutionOpen[q.questionId]);
@@ -3692,6 +3724,68 @@
 
     const attId = state.exam.attemptId;
     const qid = q.questionId;
+
+    // ถ้าโหลดคำตอบและภาพเฉลยล่วงหน้าไว้แล้ว: ตรวจและแสดงผลทันที (~0.05 วิ) แล้วส่งบันทึกเข้า Google Sheets ในพื้นหลัง
+    const pref = state.exam.prefetched && state.exam.prefetched[qid];
+    if (pref && pref.ok) {
+      const localEval = evaluatePrefetchedQuestion(q, ans, pref);
+      localEval.syncStatus = "pending";
+
+      if (!state.exam.checkedResults || typeof state.exam.checkedResults !== "object") {
+        state.exam.checkedResults = {};
+      }
+      if (!state.exam.solutionOpen || typeof state.exam.solutionOpen !== "object") {
+        state.exam.solutionOpen = {};
+      }
+      state.exam.checkedResults[qid] = localEval;
+      state.exam.answers[qid] = String(localEval.studentAnswer);
+      state.exam.solutionOpen[qid] = false;
+      state.exam.checkingQuestionId = "";
+      state.admin.loaded = false;
+
+      // อัปเดตตัวเลขความคืบหน้าทันทีแบบ optimistic
+      const prevProg = state.exam.liveProgress || {
+        checkedCount: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        totalQuestions: (state.exam.questions || []).length,
+        mcScore: 0,
+        numScore: 0,
+        totalScore: 0,
+        maxScore: 0,
+        scorePercent: 0,
+      };
+      const newMc = Math.round((Number(prevProg.mcScore || 0) + (q.questionType === "MC" ? localEval.scoreEarned : 0)) * 100) / 100;
+      const newNum = Math.round((Number(prevProg.numScore || 0) + (q.questionType === "NUM" ? localEval.scoreEarned : 0)) * 100) / 100;
+      const newTotal = Math.round((newMc + newNum) * 100) / 100;
+      const newMax = Math.round((Number(prevProg.maxScore || 0) + Number(localEval.maxScore || 0)) * 100) / 100;
+      state.exam.liveProgress = {
+        checkedCount: Number(prevProg.checkedCount || 0) + 1,
+        correctCount: Number(prevProg.correctCount || 0) + (localEval.isCorrect ? 1 : 0),
+        wrongCount: Number(prevProg.wrongCount || 0) + (localEval.isCorrect ? 0 : 1),
+        totalQuestions: (state.exam.questions || []).length,
+        mcScore: newMc,
+        numScore: newNum,
+        totalScore: newTotal,
+        maxScore: newMax,
+        scorePercent: newMax > 0 ? Math.round((newTotal * 1000) / newMax) / 10 : 0,
+      };
+
+      renderCurrentQuestion();
+      renderExamPalettes();
+      showToast(
+        localEval.isCorrect
+          ? "✓ ถูกต้อง! ได้ +" + localEval.scoreEarned + " คะแนน (กด “ดูเฉลยข้อนี้” ได้เลย)"
+          : "✗ ยังไม่ถูก (0 คะแนน) — กด “ดูเฉลยข้อนี้” เพื่อดูคำตอบและวิธีทำได้เลย",
+        localEval.isCorrect ? "ok" : "warn",
+        3500
+      );
+
+      enqueuePendingCheck(attId, qid, ans);
+      flushPendingCheckQueue(attId);
+      return;
+    }
+
     state.exam.checkingQuestionId = qid;
     renderInstantReviewPanel(q);
 
@@ -3761,6 +3855,226 @@
         showToast(msg || "ตรวจคำตอบข้อนี้ไม่สำเร็จ", "danger", 5000);
       }
     }
+  }
+
+  function getPendingQueueKey(attemptId) {
+    return "phys_alevel_pending_checks_" + String(attemptId || "");
+  }
+
+  function loadPendingCheckQueue(attemptId) {
+    if (!attemptId) return {};
+    try {
+      const raw = localStorage.getItem(getPendingQueueKey(attemptId));
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savePendingCheckQueue(attemptId) {
+    if (!attemptId) return;
+    try {
+      const q = state.exam.pendingChecks || {};
+      if (Object.keys(q).length === 0) {
+        localStorage.removeItem(getPendingQueueKey(attemptId));
+      } else {
+        localStorage.setItem(getPendingQueueKey(attemptId), JSON.stringify(q));
+      }
+    } catch (_) {}
+  }
+
+  function enqueuePendingCheck(attemptId, questionId, answer) {
+    if (!state.exam.pendingChecks || typeof state.exam.pendingChecks !== "object") {
+      state.exam.pendingChecks = {};
+    }
+    state.exam.pendingChecks[questionId] = {
+      attemptId: attemptId,
+      questionId: questionId,
+      answer: String(answer || ""),
+      queuedAt: Date.now(),
+    };
+    savePendingCheckQueue(attemptId);
+  }
+
+  async function flushPendingCheckQueue(attemptId) {
+    if (!attemptId || !state.sessionToken) return;
+    if (!state.exam.syncingChecks || typeof state.exam.syncingChecks !== "object") {
+      state.exam.syncingChecks = {};
+    }
+    const queue = state.exam.pendingChecks || {};
+    const qids = Object.keys(queue);
+    for (let i = 0; i < qids.length; i++) {
+      const qid = qids[i];
+      if (state.exam.syncingChecks[qid]) continue;
+      const item = queue[qid];
+      if (!item || item.attemptId !== attemptId) continue;
+
+      state.exam.syncingChecks[qid] = true;
+      try {
+        const res = await callApi("checkReviewQuestion", {
+          sessionToken: state.sessionToken,
+          attemptId: attemptId,
+          questionId: qid,
+          answer: item.answer,
+        });
+        if (state.exam.attemptId !== attemptId) return;
+        delete state.exam.pendingChecks[qid];
+        savePendingCheckQueue(attemptId);
+
+        res.syncStatus = "saved";
+        state.exam.checkedResults[qid] = res;
+        if (res.liveProgress) {
+          state.exam.liveProgress = res.liveProgress;
+        }
+        if (res.solutionImageUri) {
+          if (!state.exam.solutionImages || typeof state.exam.solutionImages !== "object") {
+            state.exam.solutionImages = {};
+          }
+          state.exam.solutionImages[qid] = res.solutionImageUri;
+        }
+        const curQ = state.exam.questions && state.exam.questions[state.exam.currentIndex];
+        if (curQ && curQ.questionId === qid) {
+          renderInstantReviewPanel(curQ);
+        }
+        renderExamPalettes();
+      } catch (err) {
+        if (state.exam.attemptId !== attemptId) return;
+        if (state.exam.checkedResults && state.exam.checkedResults[qid]) {
+          state.exam.checkedResults[qid].syncStatus = "error";
+          const curQ = state.exam.questions && state.exam.questions[state.exam.currentIndex];
+          if (curQ && curQ.questionId === qid) {
+            renderInstantReviewPanel(curQ);
+          }
+        }
+      } finally {
+        delete state.exam.syncingChecks[qid];
+      }
+    }
+  }
+
+  function evaluatePrefetchedQuestion(q, rawAns, pref) {
+    const qPoints = Number(pref.maxScore || q.points || (q.questionType === "NUM" ? 5 : 3));
+    if (q.questionType === "MC") {
+      const stu = String(rawAns || "").trim();
+      const corr = String(pref.correctAnswer || "").trim();
+      const isCorrect = stu !== "" && stu === corr;
+      return {
+        ok: true,
+        questionId: q.questionId,
+        questionType: "MC",
+        studentAnswer: stu,
+        correctAnswer: corr,
+        numSlotCount: 0,
+        numSlotLabels: [],
+        numSlotResults: [],
+        isCorrect: isCorrect,
+        scoreEarned: isCorrect ? Math.round(qPoints * 100) / 100 : 0,
+        maxScore: Math.round(qPoints * 100) / 100,
+        hasSolutionImage: Boolean(pref.hasSolutionImage),
+        solutionNote: pref.solutionNote || "",
+        solutionVideoUrl: pref.solutionVideoUrl || "",
+      };
+    }
+
+    const slots = Array.isArray(pref.numSlots) ? pref.numSlots : [];
+    const slotCount = Math.max(1, Number(pref.numSlotCount || slots.length || 1));
+    const stuParts = String(rawAns || "").split(";");
+    const slotResults = [];
+    let allRight = slots.length > 0;
+    for (let i = 0; i < slots.length; i++) {
+      const sRaw = String(stuParts[i] || "").replace(/,/g, "").trim();
+      const sNum = Number(sRaw);
+      let matched = false;
+      if (sRaw !== "" && !isNaN(sNum)) {
+        const accepted = Array.isArray(slots[i]) ? slots[i] : [];
+        for (let k = 0; k < accepted.length; k++) {
+          const aNum = Number(String(accepted[k] || "").replace(/,/g, "").trim());
+          if (!isNaN(aNum) && Math.abs(sNum - aNum) < 1e-6) {
+            matched = true;
+            break;
+          }
+        }
+      }
+      slotResults.push(matched);
+      if (!matched) allRight = false;
+    }
+    const isCorrect = slotResults.length > 0 && allRight;
+    return {
+      ok: true,
+      questionId: q.questionId,
+      questionType: "NUM",
+      studentAnswer: String(rawAns || "").trim(),
+      correctAnswer: String(pref.correctAnswer || ""),
+      numSlotCount: slotCount,
+      numSlotLabels: Array.isArray(pref.numSlotLabels) ? pref.numSlotLabels : [],
+      numSlotResults: slotResults,
+      isCorrect: isCorrect,
+      scoreEarned: isCorrect ? Math.round(qPoints * 100) / 100 : 0,
+      maxScore: Math.round(qPoints * 100) / 100,
+      hasSolutionImage: Boolean(pref.hasSolutionImage),
+      solutionNote: pref.solutionNote || "",
+      solutionVideoUrl: pref.solutionVideoUrl || "",
+    };
+  }
+
+  function schedulePrefetchCurrentQuestion() {
+    if (state.exam.prefetchTimer) {
+      clearTimeout(state.exam.prefetchTimer);
+      state.exam.prefetchTimer = null;
+    }
+    if (!isInstantReviewExam() || state.exam.isDemo || !state.sessionToken) return;
+    const qs = state.exam.questions;
+    const q = qs && qs[state.exam.currentIndex];
+    if (!q || !q.questionId) return;
+
+    const attId = state.exam.attemptId;
+    const qid = q.questionId;
+    if (!attId || getCheckedQuestionResult(qid)) return;
+    if (state.exam.prefetched && state.exam.prefetched[qid]) return;
+    if (state.exam.prefetchInFlight && state.exam.prefetchInFlight[qid]) return;
+
+    // หน่วง 1 วินาที กันยิง API ถี่เกินไปเวลากดไล่ข้ามข้อรัว ๆ
+    state.exam.prefetchTimer = setTimeout(function () {
+      state.exam.prefetchTimer = null;
+      if (!isInstantReviewExam() || state.exam.attemptId !== attId) return;
+      const curQ = state.exam.questions && state.exam.questions[state.exam.currentIndex];
+      if (!curQ || curQ.questionId !== qid) return;
+      if (getCheckedQuestionResult(qid)) return;
+      if (state.exam.prefetched && state.exam.prefetched[qid]) return;
+      if (state.exam.prefetchInFlight && state.exam.prefetchInFlight[qid]) return;
+
+      if (!state.exam.prefetchInFlight || typeof state.exam.prefetchInFlight !== "object") {
+        state.exam.prefetchInFlight = {};
+      }
+      state.exam.prefetchInFlight[qid] = true;
+
+      callApi("prefetchReviewQuestion", {
+        sessionToken: state.sessionToken,
+        attemptId: attId,
+        questionId: qid,
+      })
+        .then(function (res) {
+          if (state.exam.attemptId !== attId) return;
+          if (!res || !res.ok) return;
+          if (!state.exam.prefetched || typeof state.exam.prefetched !== "object") {
+            state.exam.prefetched = {};
+          }
+          state.exam.prefetched[qid] = res;
+          if (res.hasSolutionImage && res.solutionImageUri) {
+            if (!state.exam.solutionImages || typeof state.exam.solutionImages !== "object") {
+              state.exam.solutionImages = {};
+            }
+            state.exam.solutionImages[qid] = res.solutionImageUri;
+          }
+        })
+        .catch(function () {})
+        .finally(function () {
+          if (state.exam.prefetchInFlight) {
+            delete state.exam.prefetchInFlight[qid];
+          }
+        });
+    }, 1000);
   }
 
   function toggleInstantQuestionSolution() {
@@ -5017,6 +5331,9 @@
     topSubmitBtn.textContent = "กำลังตรวจให้คะแนน...";
 
     try {
+      if (state.exam.pendingChecks && Object.keys(state.exam.pendingChecks).length > 0) {
+        await flushPendingCheckQueue(state.exam.attemptId);
+      }
       const res = await callApi("submitExam", {
         sessionToken: state.sessionToken,
         attemptId: state.exam.attemptId,
