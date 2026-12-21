@@ -3718,12 +3718,26 @@
       if (res.liveProgress) {
         state.exam.liveProgress = res.liveProgress;
       }
+      if (!state.exam.solutionImages || typeof state.exam.solutionImages !== "object") {
+        state.exam.solutionImages = {};
+      }
+      if (res.solutionImageUri) {
+        state.exam.solutionImages[qid] = res.solutionImageUri;
+      }
       state.exam.solutionOpen[qid] = false;
       state.exam.checkingQuestionId = "";
       state.admin.loaded = false;
 
       renderCurrentQuestion();
       renderExamPalettes();
+
+      // โหลดภาพเฉลยล่วงหน้าในพื้นหลังทันทีที่ตรวจเสร็จ (ถ้าหลังบ้านยังไม่ได้แนบจากแคชมาให้)
+      if (
+        res.hasSolutionImage &&
+        !Object.prototype.hasOwnProperty.call(state.exam.solutionImages, qid)
+      ) {
+        fetchSingleExamSolutionImage(attId, qid);
+      }
       showToast(
         res.isCorrect
           ? "✓ ถูกต้อง! ได้ +" + res.scoreEarned + " คะแนน (กด “ดูเฉลยข้อนี้” ได้เลย)"
@@ -5016,10 +5030,22 @@
       state.admin.loaded = false;
       state.review.returnView = "view-portal";
 
+      const preloadedSolutions =
+        state.exam.solutionImages && typeof state.exam.solutionImages === "object"
+          ? Object.assign({}, state.exam.solutionImages)
+          : {};
+
       if (res.portalUpdate) {
         applyPortalPayload(res.portalUpdate);
+      } else if (state.sessionToken) {
+        // อัปเดตสถิติหน้า Portal ในพื้นหลังโดยไม่ถ่วงเวลาเปิดหน้าใบตรวจ
+        callApi("getPortalData", { sessionToken: state.sessionToken })
+          .then(function (pData) {
+            if (pData && pData.ok) applyPortalPayload(pData);
+          })
+          .catch(function () {});
       }
-      openReviewScreen(res);
+      openReviewScreen(res, preloadedSolutions);
     } catch (err) {
       state.exam.isSubmitting = false;
       showToast("ส่งกระดาษคำตอบไม่สำเร็จ: " + err.message + " (คำตอบยังถูกบันทึกไว้ กดส่งอีกครั้งได้)", "danger", 8000);
@@ -5047,11 +5073,14 @@
     }
   }
 
-  function openReviewScreen(reviewPayload) {
+  function openReviewScreen(reviewPayload, preloadedSolutions) {
     state.review.summary = reviewPayload.summary;
     state.review.chapterBreakdown = reviewPayload.chapterBreakdown || [];
     state.review.items = reviewPayload.items || [];
-    state.review.solutionImages = {};
+    state.review.solutionImages =
+      preloadedSolutions && typeof preloadedSolutions === "object"
+        ? Object.assign({}, preloadedSolutions)
+        : {};
     state.review.filter = "ALL";
 
     const s = state.review.summary;
@@ -5588,7 +5617,10 @@
   async function fetchAllSolutionImagesInBatches(attemptId, items) {
     const qids = items
       .filter(function (it) {
-        return it.hasSolutionImage;
+        return (
+          it.hasSolutionImage &&
+          !(state.review.solutionImages && state.review.solutionImages[it.questionId])
+        );
       })
       .map(function (it) {
         return it.questionId;
