@@ -81,6 +81,10 @@
       checkingQuestionId: "",
       durationLimitSeconds: 5400,
       isUntimed: false,
+      timerEnabled: true,
+      timerPausedAtMs: 0,
+      questionTimes: {},
+      lastTickMs: 0,
       deadlineMs: 0,
       startedAtMs: 0,
       timerInterval: null,
@@ -2712,6 +2716,10 @@
     state.exam.visited = {};
     state.exam.durationLimitSeconds = durLimit;
     state.exam.isUntimed = isUntimed;
+    state.exam.timerEnabled = true;
+    state.exam.timerPausedAtMs = 0;
+    state.exam.questionTimes = {};
+    state.exam.lastTickMs = Date.now();
     state.exam.warned15 = isUntimed || durLimit < 1800 || remSec <= 15 * 60;
     state.exam.warned5 = isUntimed || durLimit < 600 || remSec <= 5 * 60;
     state.exam.isSubmitting = false;
@@ -2746,6 +2754,15 @@
           state.exam.answers = parsed.answers || {};
           state.exam.flags = parsed.flags || {};
           state.exam.visited = parsed.visited || {};
+          if (localParsed && localParsed.questionTimes && typeof localParsed.questionTimes === "object") {
+            state.exam.questionTimes = Object.assign({}, localParsed.questionTimes);
+          }
+          if (localParsed && typeof localParsed.timerEnabled === "boolean" && canToggleExamTimerMode()) {
+            state.exam.timerEnabled = localParsed.timerEnabled;
+            if (!state.exam.timerEnabled) {
+              state.exam.timerPausedAtMs = Date.now();
+            }
+          }
           if (
             typeof parsed.currentIndex === "number" &&
             parsed.currentIndex >= 0 &&
@@ -2785,6 +2802,7 @@
 
     const isRev = isInstantReviewExam();
     syncInstantReviewBannerUi();
+    syncTimerToggleButtonUi();
     ["side", "mob"].forEach(function (prefix) {
       const stdLeg = document.getElementById(prefix + "-palette-legend-std");
       const revLeg = document.getElementById(prefix + "-palette-legend-review");
@@ -2814,6 +2832,8 @@
           visited: state.exam.visited || {},
           currentIndex: state.exam.currentIndex,
           sortOrder: state.exam.sortOrder || "",
+          questionTimes: state.exam.questionTimes || {},
+          timerEnabled: state.exam.timerEnabled !== false,
           savedAt: Date.now(),
         })
       );
@@ -3057,28 +3077,139 @@
     }
   }
 
+  function canToggleExamTimerMode() {
+    // ล็อกบังคับจับเวลาเฉพาะชุด "ซ่อมสอบ" ที่ครูกำหนดเวลาจำกัดไว้เท่านั้น
+    const cat = String(state.exam.category || "").toUpperCase();
+    if (cat === "REMEDIAL" && !state.exam.isUntimed && Number(state.exam.durationLimitSeconds || 0) > 0) {
+      return false;
+    }
+    return true;
+  }
+
+  function formatClockDuration(totalSec) {
+    const sec = Math.max(0, Math.floor(Number(totalSec || 0)));
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    const rem = sec % 60;
+    if (hrs > 0) {
+      return String(hrs) + ":" + String(mins).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+    }
+    return String(mins).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+  }
+
+  function syncTimerToggleButtonUi() {
+    const btn = document.getElementById("btn-toggle-timer-mode");
+    const totalBox = document.getElementById("exam-timer-box");
+    const qBox = document.getElementById("exam-q-timer-box");
+    const canToggle = canToggleExamTimerMode();
+    if (!canToggle) {
+      state.exam.timerEnabled = true;
+    }
+    const isOn = state.exam.timerEnabled !== false;
+    if (btn) {
+      btn.classList.toggle("hidden", !canToggle);
+      btn.classList.toggle("is-off", !isOn);
+      btn.textContent = isOn ? "⏱ จับเวลา" : "∞ ไม่จับเวลา";
+      btn.setAttribute("aria-pressed", isOn ? "true" : "false");
+    }
+    if (totalBox) totalBox.classList.toggle("timer-paused", !isOn);
+    if (qBox) qBox.classList.toggle("timer-paused", !isOn);
+  }
+
+  function toggleExamTimerMode() {
+    if (!canToggleExamTimerMode()) {
+      showToast("ชุดซ่อมสอบนี้กำหนดเวลาจำกัด ไม่สามารถปิดการจับเวลาได้", "warn", 3500);
+      return;
+    }
+    const now = Date.now();
+    if (state.exam.timerEnabled !== false) {
+      state.exam.timerEnabled = false;
+      state.exam.timerPausedAtMs = now;
+      showToast("สลับเป็นโหมดไม่จับเวลาแล้ว (หยุดนับเวลาชั่วคราว)", "ok", 2500);
+    } else {
+      const pausedMs = state.exam.timerPausedAtMs > 0 ? Math.max(0, now - state.exam.timerPausedAtMs) : 0;
+      if (state.exam.deadlineMs > 0) {
+        state.exam.deadlineMs += pausedMs;
+      }
+      if (state.exam.startedAtMs > 0) {
+        state.exam.startedAtMs += pausedMs;
+      }
+      state.exam.timerEnabled = true;
+      state.exam.timerPausedAtMs = 0;
+      state.exam.lastTickMs = now;
+      showToast("เปิดการจับเวลาต่อแล้ว", "ok", 2200);
+    }
+    syncTimerToggleButtonUi();
+    updateExamTimerTick();
+    persistLocalExamProgress();
+  }
+
+  function updateQuestionTimerDisplay() {
+    const qDisplay = document.getElementById("exam-q-timer-display");
+    const qBox = document.getElementById("exam-q-timer-box");
+    const qs = state.exam.questions;
+    const q = qs && qs[state.exam.currentIndex];
+    const qid = q ? q.questionId : "";
+    const isOn = state.exam.timerEnabled !== false;
+
+    if (!isOn) {
+      if (qDisplay) qDisplay.textContent = "—";
+      if (qBox) qBox.classList.remove("is-frozen");
+      return;
+    }
+
+    const sec = qid && state.exam.questionTimes ? Number(state.exam.questionTimes[qid] || 0) : 0;
+    const isFrozen = Boolean(qid && isInstantReviewExam() && getCheckedQuestionResult(qid));
+    if (qDisplay) qDisplay.textContent = formatClockDuration(sec);
+    if (qBox) qBox.classList.toggle("is-frozen", isFrozen);
+  }
+
   function updateExamTimerTick() {
     const display = document.getElementById("exam-timer-display");
     const box = document.getElementById("exam-timer-box");
+    const now = Date.now();
+    const prevTick = state.exam.lastTickMs || now;
+    const dtSec = Math.min(5, Math.max(0, (now - prevTick) / 1000));
+    state.exam.lastTickMs = now;
+
+    if (state.exam.timerEnabled === false) {
+      if (display) display.textContent = "ปิดอยู่";
+      if (box) {
+        box.classList.add("timer-paused");
+        box.classList.remove("warn-5", "warn-15", "untimed");
+      }
+      updateQuestionTimerDisplay();
+      return;
+    }
+
+    // สะสมเวลาเฉพาะข้อปัจจุบัน (หยุดนับเมื่อกดตรวจคำตอบข้อนั้นแล้ว)
+    const qs = state.exam.questions;
+    const curQ = qs && qs[state.exam.currentIndex];
+    if (curQ && curQ.questionId) {
+      if (!state.exam.questionTimes || typeof state.exam.questionTimes !== "object") {
+        state.exam.questionTimes = {};
+      }
+      const alreadyChecked = isInstantReviewExam() && Boolean(getCheckedQuestionResult(curQ.questionId));
+      if (!alreadyChecked && dtSec > 0) {
+        state.exam.questionTimes[curQ.questionId] =
+          Number(state.exam.questionTimes[curQ.questionId] || 0) + dtSec;
+      }
+    }
+    updateQuestionTimerDisplay();
 
     if (state.exam.isUntimed) {
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - state.exam.startedAtMs) / 1000));
-      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
-      const ss = String(elapsedSec % 60).padStart(2, "0");
-      if (display) display.textContent = "∞ " + mm + ":" + ss;
+      const elapsedSec = Math.max(0, Math.floor((now - state.exam.startedAtMs) / 1000));
+      if (display) display.textContent = formatClockDuration(elapsedSec);
       if (box) {
         box.classList.add("untimed");
-        box.classList.remove("warn-5", "warn-15");
+        box.classList.remove("warn-5", "warn-15", "timer-paused");
       }
       return;
     }
 
-    if (box) box.classList.remove("untimed");
-    const remSec = Math.max(0, Math.ceil((state.exam.deadlineMs - Date.now()) / 1000));
-    const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
-    const ss = String(remSec % 60).padStart(2, "0");
-
-    if (display) display.textContent = mm + ":" + ss;
+    if (box) box.classList.remove("untimed", "timer-paused");
+    const remSec = Math.max(0, Math.ceil((state.exam.deadlineMs - now) / 1000));
+    if (display) display.textContent = formatClockDuration(remSec);
 
     if (box) {
       box.classList.toggle("warn-5", remSec <= 300);
@@ -3344,6 +3475,7 @@
     }
 
     renderInstantReviewPanel(q);
+    updateQuestionTimerDisplay();
     schedulePrefetchCurrentQuestion();
 
     document.getElementById("btn-prev-q").disabled = idx === 0;
@@ -6327,6 +6459,10 @@
 
     // Exam controls
     document.getElementById("btn-exit-to-menu").addEventListener("click", exitExamToMenu);
+    const toggleTimerBtn = document.getElementById("btn-toggle-timer-mode");
+    if (toggleTimerBtn) {
+      toggleTimerBtn.addEventListener("click", toggleExamTimerMode);
+    }
     document.getElementById("btn-exit-demo").addEventListener("click", function () {
       stopExamTimer();
       showView("view-auth");

@@ -570,8 +570,18 @@
           <button id="btn-exit-to-menu" type="button" class="topbar-btn topbar-btn-menu" title="กลับหน้าเมนูหลัก (ระบบบันทึกคำตอบไว้ให้แล้ว)">
             ← <span class="hide-xs">กลับหน้า</span>เมนู
           </button>
-          <div id="exam-timer-box" class="timer-box" aria-live="off">
-            <span id="exam-timer-display">90:00</span>
+          <div id="exam-timer-group" class="timer-group" aria-live="off">
+            <div id="exam-timer-box" class="timer-box" title="เวลารวมของชุดข้อสอบ">
+              <span class="timer-label">รวม</span>
+              <span id="exam-timer-display">90:00</span>
+            </div>
+            <div id="exam-q-timer-box" class="timer-box timer-box-question" title="เวลาที่ใช้ในข้อนี้">
+              <span class="timer-label">ข้อนี้</span>
+              <span id="exam-q-timer-display">00:00</span>
+            </div>
+            <button id="btn-toggle-timer-mode" type="button" class="topbar-btn topbar-btn-timer-toggle" title="เลือกสลับระหว่างจับเวลาและไม่จับเวลา">
+              ⏱ จับเวลา
+            </button>
           </div>
           <span id="exam-set-title-badge" class="exam-set-pill hidden"></span>
           <span id="exam-progress-text" style="font-size: 13.5px; opacity: 0.9;">ตอบแล้ว 0/30</span>

@@ -2244,8 +2244,70 @@ button, input, select, textarea {
   font-weight: 600;
 }
 
+.timer-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.timer-label {
+  font-family: var(--font-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+  letter-spacing: 0;
+}
+
+.timer-box-question {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 16px;
+  padding: 5px 11px;
+}
+
+.timer-box-question.is-frozen {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.timer-box.timer-paused {
+  opacity: 0.55;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.topbar-btn-timer-toggle {
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.topbar-btn-timer-toggle.is-off {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+  opacity: 0.92;
+}
+
 .timer-box.untimed {
   background: hsla(188, 72%, 34%, 0.9);
+}
+
+@media (max-width: 640px) {
+  .timer-box {
+    font-size: 15px;
+    padding: 5px 9px;
+    gap: 5px;
+  }
+  .timer-box-question {
+    font-size: 14px;
+    padding: 5px 9px;
+  }
+  .topbar-btn-timer-toggle {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
 }
 
 .sets-guide-box {
