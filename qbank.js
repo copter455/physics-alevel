@@ -10,8 +10,8 @@
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
   const PAGE_SIZE = 10;
   // ตัดขอบขาวซ้าย-ขวาของหน้า A4 ออกอย่างพอดีเพื่อให้ตัวอักษรใหญ่และอ่านง่ายเต็มจอบนมือถือ/iPad
-  const CROP_X_START = 0.085;
-  const CROP_X_END = 0.935;
+  const CROP_X_START = 0.065;
+  const CROP_X_END = 0.955;
 
   const qState = {
     indexData: null,
@@ -218,18 +218,27 @@
           const y0 = Math.max(0, Math.min(1, part.reg[1]));
           const y1 = Math.max(y0 + 0.01, Math.min(1, part.reg[2]));
 
-          const sx = Math.floor(full.width * CROP_X_START);
-          const sw = Math.max(10, Math.floor(full.width * (CROP_X_END - CROP_X_START)));
+          const has2D = part.reg.length >= 5;
+          const x0 = has2D ? Math.max(0, Math.min(1, part.reg[3])) : CROP_X_START;
+          const x1 = has2D ? Math.max(x0 + 0.02, Math.min(1, part.reg[4])) : CROP_X_END;
+
+          const sx = Math.floor(full.width * x0);
+          const sw = Math.max(10, Math.floor(full.width * (x1 - x0)));
           const sy = Math.floor(full.height * y0);
           const sh = Math.max(10, Math.floor(full.height * (y1 - y0)));
 
+          // คงความกว้างมาตรฐานของหน้ากระดาษไว้เสมอ เพื่อให้ฟอนต์ของส่วนที่ครอปซ้าย/ขวา (side-by-side)
+          // มีขนาดตัวอักษรเท่ากับบรรทัดบน-ล่างแบบ 1:1 ไม่ขยายใหญ่ผิดสัดส่วน
+          const defaultW = Math.max(10, Math.floor(full.width * (CROP_X_END - CROP_X_START)));
+          const canvasW = Math.max(sw, defaultW);
+
           const out = document.createElement("canvas");
           out.className = "qbank-region-canvas";
-          out.width = sw;
+          out.width = canvasW;
           out.height = sh;
           const octx = out.getContext("2d", { alpha: false });
           octx.fillStyle = "#ffffff";
-          octx.fillRect(0, 0, sw, sh);
+          octx.fillRect(0, 0, canvasW, sh);
           octx.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh);
           containerEl.appendChild(out);
         });
