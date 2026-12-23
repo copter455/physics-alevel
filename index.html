@@ -22,7 +22,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.21.0" />
+  <link rel="stylesheet" href="styles.css?v=3.17.0" />
 </head>
 <body>
 
@@ -530,6 +530,9 @@
         <label for="qbank-chapter-select" class="sr-only">เปลี่ยนบทเรียน</label>
         <select id="qbank-chapter-select" class="form-input qbank-chapter-select" aria-label="เลือกบทเรียน สสวท."></select>
       </div>
+      <button id="btn-qbank-open-mob-palette" type="button" class="btn btn-primary btn-sm qbank-mob-palette-btn">
+        เลือกข้อ (<span id="qbank-mob-pos-text">1/1</span>)
+      </button>
     </div>
 
     <section class="card qbank-header-card">
@@ -539,7 +542,7 @@
 
       <div class="qbank-toolbar">
         <div class="qbank-search-box">
-          <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, โควตา, สปริง)..." />
+          <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, PAT2, โควตา)..." />
         </div>
         <div class="qbank-jump-box">
           <input id="qbank-jump-input" type="number" min="1" class="form-input qbank-jump-input" placeholder="ไปข้อที่..." aria-label="ข้ามไปข้อที่" />
@@ -549,18 +552,64 @@
           <input id="qbank-only-sol" type="checkbox" />
           <span>เฉพาะที่มีเฉลย</span>
         </label>
-        <div class="qbank-bulk-sol-btns">
-          <button id="btn-qbank-show-all-sol" type="button" class="btn btn-secondary btn-sm">👁️ เปิดเฉลยทั้งหน้า</button>
-          <button id="btn-qbank-hide-all-sol" type="button" class="btn btn-secondary btn-sm">🙈 ซ่อนเฉลยทั้งหน้า</button>
-        </div>
       </div>
     </section>
 
-    <div id="qbank-pagination-top" class="qbank-pagination" role="navigation" aria-label="เปลี่ยนหน้าคลังข้อสอบ"></div>
+    <div class="qbank-workspace">
+      <div class="qbank-main-col">
+        <div id="qbank-questions-list" class="qbank-questions-list"></div>
+        <div id="qbank-nav-footer" class="qbank-nav-footer hidden">
+          <button id="btn-qbank-prev" type="button" class="btn btn-secondary">← ข้อก่อนหน้า</button>
+          <span id="qbank-nav-counter" class="qbank-nav-counter">ข้อที่ 1 / 1</span>
+          <button id="btn-qbank-next" type="button" class="btn btn-primary">ข้อถัดไป →</button>
+        </div>
+      </div>
 
-    <div id="qbank-questions-list" class="qbank-questions-list"></div>
+      <aside class="qbank-palette-sidebar" aria-label="เลือกข้อในคลังข้อสอบ">
+        <div class="card qbank-palette-card">
+          <h3 class="qbank-palette-title">สถานะคลังข้อสอบ</h3>
+          <div class="qbank-palette-stats">
+            <div class="qbank-stat-box is-sol">
+              <div id="qbank-stat-sol" class="qbank-stat-num">0</div>
+              <div class="qbank-stat-lbl">เปิดเฉลยแล้ว</div>
+            </div>
+            <div class="qbank-stat-box is-seen">
+              <div id="qbank-stat-seen" class="qbank-stat-num">0</div>
+              <div class="qbank-stat-lbl">เปิดดูแล้ว</div>
+            </div>
+            <div class="qbank-stat-box is-unseen">
+              <div id="qbank-stat-unseen" class="qbank-stat-num">0</div>
+              <div class="qbank-stat-lbl">ยังไม่เปิดดู</div>
+            </div>
+          </div>
 
-    <div id="qbank-pagination-bottom" class="qbank-pagination" role="navigation" aria-label="เปลี่ยนหน้าคลังข้อสอบ"></div>
+          <button id="btn-qbank-next-unseen" type="button" class="qbank-next-unseen-btn">
+            ไปข้อที่ยังไม่เปิดดูถัดไป →
+          </button>
+
+          <div id="qbank-palette-caption" class="qbank-palette-caption">เลือกข้อในบทนี้ (0 ข้อ)</div>
+          <div id="qbank-palette-grid" class="qbank-palette-grid" role="list"></div>
+
+          <div class="qbank-palette-legend">
+            <span><i class="qbank-dot is-sol"></i> เปิดเฉลยแล้ว</span>
+            <span><i class="qbank-dot is-seen"></i> เปิดดูแล้ว</span>
+            <span><i class="qbank-dot is-current"></i> ข้อปัจจุบัน</span>
+            <span><i class="qbank-dot is-unseen"></i> ยังไม่เปิดดู</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Modal เลือกข้อสำหรับหน้าจอมือถือ/แท็บเล็ตแนวตั้ง -->
+    <div id="modal-qbank-palette" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="เลือกข้อในคลังข้อสอบ">
+      <div class="modal-card qbank-mob-palette-card">
+        <div class="qbank-mob-palette-head">
+          <h3 style="margin:0; font-size:17px;">เลือกข้อในบทนี้</h3>
+          <button id="btn-qbank-close-mob-palette" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
+        </div>
+        <div id="qbank-mob-palette-grid" class="qbank-palette-grid qbank-palette-grid-mob"></div>
+      </div>
+    </div>
   </section>
 
   <section id="view-exam" class="exam-screen hidden" aria-label="หน้าจอทำข้อสอบ">
@@ -1011,8 +1060,8 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.21.0"></script>
-  <script src="qbank.js?v=3.21.0"></script>
-  <script src="app.js?v=3.21.0"></script>
+  <script src="config.js?v=3.17.0"></script>
+  <script src="qbank.js?v=3.17.0"></script>
+  <script src="app.js?v=3.17.0"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /**
- * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.21.0)
+ * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.17.0)
  * แสดงโจทย์แยกตามบทเรียน พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
  * ใช้ PDF.js เรนเดอร์โจทย์และเฉลยแบบคมชัดระดับเวกเตอร์บน Safari (iPad/iPhone/Mac) และคอมพิวเตอร์
  */
@@ -10,8 +10,8 @@
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
   const PAGE_SIZE = 10;
   // ตัดขอบขาวซ้าย-ขวาของหน้า A4 ออกอย่างพอดีเพื่อให้ตัวอักษรใหญ่และอ่านง่ายเต็มจอบนมือถือ/iPad
-  const CROP_X_START = 0.068;
-  const CROP_X_END = 0.940;
+  const CROP_X_START = 0.085;
+  const CROP_X_END = 0.935;
 
   const qState = {
     indexData: null,
@@ -24,7 +24,8 @@
     filteredItems: [],
     searchQuery: "",
     onlyWithSolution: false,
-    currentPage: 1,
+    currentIndex: 0,
+    visitedIds: {},
     openSolutions: {}, // item.id -> true
     observer: null,
     renderToken: 0,
@@ -58,7 +59,7 @@
   function loadIndex() {
     if (qState.indexData) return Promise.resolve(qState.indexData);
     if (qState.indexPromise) return qState.indexPromise;
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.21.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.17.0";
     qState.indexPromise = fetch("data/qbank/index.json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดข้อมูลคลังข้อสอบไม่สำเร็จ (HTTP " + res.status + ")");
@@ -80,7 +81,7 @@
     const key = String(chNo);
     if (qState.chapterCache[key]) return Promise.resolve(qState.chapterCache[key]);
     const pad = String(chNo).padStart(2, "0");
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.21.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.17.0";
     return fetch("data/qbank/ch" + pad + ".json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดโจทย์บทที่ " + chNo + " ไม่สำเร็จ");
@@ -422,7 +423,8 @@
     qState.currentChapter = Number(chNo);
     qState.searchQuery = "";
     qState.onlyWithSolution = false;
-    qState.currentPage = 1;
+    qState.currentIndex = 0;
+    qState.visitedIds = {};
     qState.openSolutions = {};
 
     const searchInp = document.getElementById("qbank-search-input");
@@ -474,6 +476,17 @@
       });
   }
 
+  function shortSourceLabel(src) {
+    const s = String(src || "").trim();
+    if (!s) return "";
+    // ย่อป้ายที่มาให้พอดีช่องปุ่ม เช่น "PAT2 มี.ค. 52" -> "PAT2 52", "Ent'31" -> "Ent'31"
+    const mPat = s.match(/^(PAT\s*\d).*?(\d{2})$/i);
+    if (mPat) return mPat[1].replace(/\s+/g, "") + " " + mPat[2];
+    const mYear = s.match(/(?:A-Level|สามัญ|9\s*วิชา|วิชาสามัญ).*?(\d{2,4})/i);
+    if (mYear) return "ปี " + mYear[1].slice(-2);
+    return s.length > 9 ? s.slice(0, 8) + "…" : s;
+  }
+
   function applyFiltersAndRender() {
     const q = String(qState.searchQuery || "").trim().toLowerCase();
     const onlySol = Boolean(qState.onlyWithSolution);
@@ -494,9 +507,10 @@
       return hay.indexOf(q) !== -1;
     });
 
-    const totalPages = Math.max(1, Math.ceil(qState.filteredItems.length / PAGE_SIZE));
-    if (qState.currentPage > totalPages) qState.currentPage = totalPages;
-    if (qState.currentPage < 1) qState.currentPage = 1;
+    if (qState.currentIndex >= qState.filteredItems.length) {
+      qState.currentIndex = Math.max(0, qState.filteredItems.length - 1);
+    }
+    if (qState.currentIndex < 0) qState.currentIndex = 0;
 
     const solCount = qState.allItems.filter(function (x) {
       return x.s && x.s.length > 0;
@@ -514,263 +528,259 @@
         solCount +
         " ข้อ)" +
         showingText +
-        " • กดปุ่ม “ดูเฉลย” เพื่อเปิดดูวิธีทำรายข้อได้ทันที";
+        " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
     }
 
-    renderCurrentPage();
+    renderCurrentQuestion();
   }
 
-  function renderPaginationControls(containerId, totalPages) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-    if (totalPages <= 1) {
-      el.innerHTML = "";
-      return;
-    }
-    const cur = qState.currentPage;
-    const pages = [];
-    const addPage = function (p) {
-      if (pages.indexOf(p) === -1) pages.push(p);
-    };
-    addPage(1);
-    for (let p = Math.max(2, cur - 2); p <= Math.min(totalPages - 1, cur + 2); p++) {
-      addPage(p);
-    }
-    addPage(totalPages);
-    pages.sort(function (a, b) {
-      return a - b;
-    });
-
-    let html =
-      '<button type="button" class="btn btn-secondary btn-sm qbank-pg-btn" data-pg="' +
-      (cur - 1) +
-      '"' +
-      (cur <= 1 ? " disabled" : "") +
-      ">← ก่อนหน้า</button><div class=\"qbank-pg-numbers\">";
-
-    let prevP = 0;
-    pages.forEach(function (p) {
-      if (prevP && p - prevP > 1) {
-        html += '<span class="qbank-pg-ellipsis">…</span>';
+  function renderPalette() {
+    const items = qState.filteredItems || [];
+    const total = items.length;
+    let solOpenedCnt = 0;
+    let seenOnlyCnt = 0;
+    items.forEach(function (it) {
+      if (qState.openSolutions[it.id]) {
+        solOpenedCnt++;
+      } else if (qState.visitedIds[it.id]) {
+        seenOnlyCnt++;
       }
-      html +=
-        '<button type="button" class="qbank-pg-num' +
-        (p === cur ? " active" : "") +
-        '" data-pg="' +
-        p +
-        '">' +
-        p +
-        "</button>";
-      prevP = p;
     });
+    const unseenCnt = Math.max(0, total - solOpenedCnt - seenOnlyCnt);
 
-    html +=
-      '</div><button type="button" class="btn btn-secondary btn-sm qbank-pg-btn" data-pg="' +
-      (cur + 1) +
-      '"' +
-      (cur >= totalPages ? " disabled" : "") +
-      ">ถัดไป →</button>";
+    const elSol = document.getElementById("qbank-stat-sol");
+    const elSeen = document.getElementById("qbank-stat-seen");
+    const elUnseen = document.getElementById("qbank-stat-unseen");
+    if (elSol) elSol.textContent = String(solOpenedCnt);
+    if (elSeen) elSeen.textContent = String(seenOnlyCnt);
+    if (elUnseen) elUnseen.textContent = String(unseenCnt);
 
-    el.innerHTML = html;
-    el.querySelectorAll("[data-pg]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const target = Number(btn.getAttribute("data-pg"));
-        if (target >= 1 && target <= totalPages && target !== qState.currentPage) {
-          qState.currentPage = target;
-          renderCurrentPage();
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }
+    const capEl = document.getElementById("qbank-palette-caption");
+    if (capEl) capEl.textContent = "เลือกข้อในบทนี้ (ทั้งหมด " + total + " ข้อ)";
+
+    const mobPos = document.getElementById("qbank-mob-pos-text");
+    if (mobPos) mobPos.textContent = total > 0 ? (qState.currentIndex + 1) + "/" + total : "0/0";
+
+    const buildGridHtml = function () {
+      if (total === 0) {
+        return '<div style="grid-column:1/-1;text-align:center;color:var(--ink-muted);font-size:13px;padding:12px;">ไม่มีข้อสอบ</div>';
+      }
+      let html = "";
+      for (let i = 0; i < total; i++) {
+        const it = items[i];
+        const isCur = i === qState.currentIndex;
+        const isSol = Boolean(qState.openSolutions[it.id]);
+        const isSeen = !isSol && Boolean(qState.visitedIds[it.id]);
+        const sub = shortSourceLabel(it.src);
+        const cls =
+          "qbank-pal-btn" +
+          (isSol ? " is-sol" : isSeen ? " is-seen" : "") +
+          (isCur ? " is-current" : "");
+        html +=
+          '<button type="button" class="' +
+          cls +
+          '" data-qbank-idx="' +
+          i +
+          '" title="ข้อที่ ' +
+          (i + 1) +
+          (it.src ? " • " + escapeHtml(it.src) : "") +
+          '">' +
+          '<span class="qbank-pal-no">' +
+          (i + 1) +
+          "</span>" +
+          (sub ? '<span class="qbank-pal-sub">' + escapeHtml(sub) + "</span>" : "") +
+          "</button>";
+      }
+      return html;
+    };
+
+    const gridHtml = buildGridHtml();
+    ["qbank-palette-grid", "qbank-mob-palette-grid"].forEach(function (gridId) {
+      const g = document.getElementById(gridId);
+      if (!g) return;
+      g.innerHTML = gridHtml;
+      g.querySelectorAll("[data-qbank-idx]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const idx = Number(btn.getAttribute("data-qbank-idx"));
+          if (!isNaN(idx) && idx >= 0 && idx < qState.filteredItems.length) {
+            qState.currentIndex = idx;
+            const mobModal = document.getElementById("modal-qbank-palette");
+            if (mobModal) mobModal.classList.add("hidden");
+            renderCurrentQuestion();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        });
       });
+      // เลื่อนให้ปุ่มข้อปัจจุบันอยู่ในมุมมองของแถบเลือกข้อ
+      const curBtn = g.querySelector(".qbank-pal-btn.is-current");
+      if (curBtn && typeof curBtn.scrollIntoView === "function") {
+        try {
+          curBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+        } catch (_) {}
+      }
     });
   }
 
-  function renderCurrentPage() {
+  function preloadNextQuestionPdf(nextIdx) {
+    const items = qState.filteredItems || [];
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    const nextItem = items[nextIdx];
+    if (!nextItem || !nextItem.b || !nextItem.q || !nextItem.q.length) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const desiredScale = Math.min(2.4, Math.max(1.6, 1.8 * dpr));
+    getCachedRenderedPage(nextItem.b, nextItem.q[0][0], desiredScale).catch(function () {});
+  }
+
+  function renderCurrentQuestion() {
     qState.renderToken += 1;
     const token = qState.renderToken;
-    if (qState.observer) {
-      qState.observer.disconnect();
-      qState.observer = null;
-    }
-
     const listEl = document.getElementById("qbank-questions-list");
+    const navFooter = document.getElementById("qbank-nav-footer");
     if (!listEl) return;
 
     const total = qState.filteredItems.length;
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    renderPaginationControls("qbank-pagination-top", totalPages);
-    renderPaginationControls("qbank-pagination-bottom", totalPages);
-
     if (total === 0) {
       listEl.innerHTML =
         '<div class="card" style="text-align:center;padding:32px;color:var(--ink-secondary);">ไม่พบโจทย์ที่ตรงกับเงื่อนไขการค้นหา</div>';
+      if (navFooter) navFooter.classList.add("hidden");
+      renderPalette();
       return;
     }
 
-    const startIdx = (qState.currentPage - 1) * PAGE_SIZE;
-    const pageItems = qState.filteredItems.slice(startIdx, startIdx + PAGE_SIZE);
+    const idx = Math.max(0, Math.min(qState.currentIndex, total - 1));
+    qState.currentIndex = idx;
+    const item = qState.filteredItems[idx];
+    qState.visitedIds[item.id] = true;
+
+    const displayNo = idx + 1;
+    const hasSol = Boolean(item.s && item.s.length > 0);
+    const isOpen = Boolean(qState.openSolutions[item.id]);
     const chInfo = getChapterInfo(qState.currentChapter);
+    const srcBadge = item.src
+      ? '<span class="qbank-src-pill">' + escapeHtml(item.src) + "</span>"
+      : "";
+    const bookMeta =
+      qState.indexData && qState.indexData.books && qState.indexData.books[item.b];
+    const refHint =
+      "รหัส " + escapeHtml(item.id) + (bookMeta ? " • " + escapeHtml(bookMeta.label) : "");
 
-    let html = "";
-    pageItems.forEach(function (item, i) {
-      const displayNo = startIdx + i + 1;
-      const hasSol = Boolean(item.s && item.s.length > 0);
-      const isOpen = Boolean(qState.openSolutions[item.id]);
-      const srcBadge = item.src
-        ? '<span class="qbank-src-pill">' + escapeHtml(item.src) + "</span>"
-        : "";
-      const bookMeta =
-        qState.indexData && qState.indexData.books && qState.indexData.books[item.b];
-      const refHint =
-        "รหัส " + escapeHtml(item.id) + (bookMeta ? " • " + escapeHtml(bookMeta.label) : "");
+    listEl.innerHTML =
+      '<article class="card qbank-question-card" data-qid="' +
+      escapeHtml(item.id) +
+      '">' +
+      '<div class="qbank-card-header">' +
+      '<div class="qbank-card-title-row">' +
+      '<span class="qbank-num-pill">ข้อที่ ' +
+      displayNo +
+      " / " +
+      total +
+      "</span>" +
+      srcBadge +
+      '<span class="qbank-ref-code">' +
+      refHint +
+      "</span>" +
+      "</div>" +
+      '<button type="button" class="btn-report-question qbank-report-btn" id="btn-qbank-report-cur" title="แจ้งโจทย์ผิดหรือเฉลยคลาดเคลื่อน">🚩 แจ้งโจทย์ผิด</button>' +
+      "</div>" +
+      '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-q-canvas">' +
+      '<div class="qbank-skeleton">กำลังดึงโจทย์อย่างปลอดภัย ข้อที่ ' +
+      displayNo +
+      "...</div>" +
+      "</div>" +
+      '<div class="qbank-card-actions">' +
+      (hasSol
+        ? '<button type="button" class="btn ' +
+          (isOpen ? "btn-secondary" : "btn-primary") +
+          ' qbank-toggle-sol-btn" id="btn-qbank-toggle-cur-sol" aria-expanded="' +
+          (isOpen ? "true" : "false") +
+          '">' +
+          (isOpen ? "🙈 ซ่อนเฉลย" : "👁️ ดูเฉลยข้อนี้") +
+          "</button>"
+        : '<span class="qbank-no-sol-badge">ข้อนี้ยังไม่มีเฉลยในเอกสารต้นฉบับ</span>') +
+      "</div>" +
+      (hasSol
+        ? '<div class="qbank-solution-box' +
+          (isOpen ? "" : " hidden") +
+          '" id="qbank-cur-sol-box">' +
+          '<div class="qbank-solution-head">เฉลยละเอียด • ข้อที่ ' +
+          displayNo +
+          "</div>" +
+          '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-s-canvas">' +
+          '<div class="qbank-skeleton">กำลังโหลดเฉลย...</div>' +
+          "</div>" +
+          "</div>"
+        : "") +
+      "</article>";
 
-      html +=
-        '<article class="card qbank-question-card" data-qid="' +
-        escapeHtml(item.id) +
-        '">' +
-        '<div class="qbank-card-header">' +
-        '<div class="qbank-card-title-row">' +
-        '<span class="qbank-num-pill">ข้อที่ ' +
-        displayNo +
-        "</span>" +
-        srcBadge +
-        '<span class="qbank-ref-code">' +
-        refHint +
-        "</span>" +
-        "</div>" +
-        '<button type="button" class="btn-report-question qbank-report-btn" data-report-idx="' +
-        i +
-        '" title="แจ้งโจทย์ผิดหรือเฉลยคลาดเคลื่อน">🚩 แจ้งโจทย์ผิด</button>' +
-        "</div>" +
-        '<div class="qbank-canvas-wrap qbank-canvas-loading" data-q-canvas="' +
-        i +
-        '">' +
-        '<div class="qbank-skeleton">กำลังดึงโจทย์อย่างปลอดภัย ข้อที่ ' +
-        displayNo +
-        "...</div>" +
-        "</div>" +
-        '<div class="qbank-card-actions">' +
-        (hasSol
-          ? '<button type="button" class="btn ' +
-            (isOpen ? "btn-secondary" : "btn-primary") +
-            ' qbank-toggle-sol-btn" data-sol-idx="' +
-            i +
-            '" aria-expanded="' +
-            (isOpen ? "true" : "false") +
-            '">' +
-            (isOpen ? "🙈 ซ่อนเฉลย" : "👁️ ดูเฉลยข้อนี้") +
-            "</button>"
-          : '<span class="qbank-no-sol-badge">ข้อนี้ยังไม่มีเฉลยในเอกสารต้นฉบับ</span>') +
-        "</div>" +
-        (hasSol
-          ? '<div class="qbank-solution-box' +
-            (isOpen ? "" : " hidden") +
-            '" data-sol-box="' +
-            i +
-            '">' +
-            '<div class="qbank-solution-head">เฉลยละเอียด • ข้อที่ ' +
-            displayNo +
-            "</div>" +
-            '<div class="qbank-canvas-wrap qbank-canvas-loading" data-s-canvas="' +
-            i +
-            '">' +
-            '<div class="qbank-skeleton">กำลังโหลดเฉลย...</div>' +
-            "</div>" +
-            "</div>"
-          : "") +
-        "</article>";
-    });
+    // Render question canvas immediately
+    const qWrap = document.getElementById("qbank-cur-q-canvas");
+    if (qWrap) {
+      renderRegionsIntoContainer(qWrap, item.b, item.q, token);
+    }
 
-    listEl.innerHTML = html;
-
-    // Bind toggle solution & report buttons
-    pageItems.forEach(function (item, i) {
-      const toggleBtn = listEl.querySelector('[data-sol-idx="' + i + '"]');
-      const solBox = listEl.querySelector('[data-sol-box="' + i + '"]');
-      const sCanvasWrap = listEl.querySelector('[data-s-canvas="' + i + '"]');
-      if (toggleBtn && solBox && sCanvasWrap) {
-        if (qState.openSolutions[item.id]) {
-          renderRegionsIntoContainer(sCanvasWrap, item.b, item.s, token);
+    // Bind solution toggle
+    const toggleBtn = document.getElementById("btn-qbank-toggle-cur-sol");
+    const solBox = document.getElementById("qbank-cur-sol-box");
+    const sWrap = document.getElementById("qbank-cur-s-canvas");
+    if (toggleBtn && solBox && sWrap) {
+      if (isOpen) {
+        renderRegionsIntoContainer(sWrap, item.b, item.s, token);
+      }
+      toggleBtn.addEventListener("click", function () {
+        const nowOpen = solBox.classList.toggle("hidden") === false;
+        if (nowOpen) {
+          qState.openSolutions[item.id] = true;
+          toggleBtn.textContent = "🙈 ซ่อนเฉลย";
+          toggleBtn.classList.remove("btn-primary");
+          toggleBtn.classList.add("btn-secondary");
+          toggleBtn.setAttribute("aria-expanded", "true");
+          renderRegionsIntoContainer(sWrap, item.b, item.s, token);
+        } else {
+          delete qState.openSolutions[item.id];
+          toggleBtn.textContent = "👁️ ดูเฉลยข้อนี้";
+          toggleBtn.classList.remove("btn-secondary");
+          toggleBtn.classList.add("btn-primary");
+          toggleBtn.setAttribute("aria-expanded", "false");
         }
-        toggleBtn.addEventListener("click", function () {
-          const nowOpen = solBox.classList.toggle("hidden") === false;
-          if (nowOpen) {
-            qState.openSolutions[item.id] = true;
-            toggleBtn.textContent = "🙈 ซ่อนเฉลย";
-            toggleBtn.classList.remove("btn-primary");
-            toggleBtn.classList.add("btn-secondary");
-            toggleBtn.setAttribute("aria-expanded", "true");
-            renderRegionsIntoContainer(sCanvasWrap, item.b, item.s, token);
-          } else {
-            delete qState.openSolutions[item.id];
-            toggleBtn.textContent = "👁️ ดูเฉลยข้อนี้";
-            toggleBtn.classList.remove("btn-secondary");
-            toggleBtn.classList.add("btn-primary");
-            toggleBtn.setAttribute("aria-expanded", "false");
-          }
-        });
-      }
-
-      const repBtn = listEl.querySelector('[data-report-idx="' + i + '"]');
-      if (repBtn) {
-        repBtn.addEventListener("click", function () {
-          if (
-            typeof window.__openQuestionReportModal === "function") {
-            window.__openQuestionReportModal({
-              questionId: item.id,
-              questionOrder: startIdx + i + 1,
-              qNo: startIdx + i + 1,
-              setId: "QBANK_CH" + String(qState.currentChapter).padStart(2, "0"),
-              setTitle: "คลังข้อสอบ • บทที่ " + chInfo.no + " " + chInfo.name,
-              chapter: "บทที่ " + chInfo.no + " " + chInfo.name,
-              attemptId: "",
-              sourceView: "QBANK",
-            });
-          }
-        });
-      }
-    });
-
-    // Lazy-render question canvases when near viewport
-    const qWraps = Array.from(listEl.querySelectorAll("[data-q-canvas]"));
-    if ("IntersectionObserver" in window) {
-      qState.observer = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            const wrap = entry.target;
-            const idx = Number(wrap.getAttribute("data-q-canvas"));
-            const item = pageItems[idx];
-            if (item) {
-              renderRegionsIntoContainer(wrap, item.b, item.q, token);
-            }
-            if (qState.observer) qState.observer.unobserve(wrap);
-          });
-        },
-        { rootMargin: "450px 0px" }
-      );
-      qWraps.forEach(function (w) {
-        qState.observer.observe(w);
-      });
-    } else {
-      qWraps.forEach(function (w) {
-        const idx = Number(w.getAttribute("data-q-canvas"));
-        const item = pageItems[idx];
-        if (item) renderRegionsIntoContainer(w, item.b, item.q, token);
+        renderPalette();
       });
     }
-  }
 
-  function toggleAllSolutionsOnPage(openAll) {
-    const startIdx = (qState.currentPage - 1) * PAGE_SIZE;
-    const pageItems = qState.filteredItems.slice(startIdx, startIdx + PAGE_SIZE);
-    pageItems.forEach(function (item) {
-      if (openAll && item.s && item.s.length > 0) {
-        qState.openSolutions[item.id] = true;
-      } else {
-        delete qState.openSolutions[item.id];
-      }
-    });
-    renderCurrentPage();
+    // Bind report button
+    const repBtn = document.getElementById("btn-qbank-report-cur");
+    if (repBtn) {
+      repBtn.addEventListener("click", function () {
+        if (typeof window.__openQuestionReportModal === "function") {
+          window.__openQuestionReportModal({
+            questionId: item.id,
+            questionOrder: displayNo,
+            qNo: displayNo,
+            setId: "QBANK_CH" + String(qState.currentChapter).padStart(2, "0"),
+            setTitle: "คลังข้อสอบ • บทที่ " + chInfo.no + " " + chInfo.name,
+            chapter: "บทที่ " + chInfo.no + " " + chInfo.name,
+            attemptId: "",
+            sourceView: "QBANK",
+          });
+        }
+      });
+    }
+
+    // Update footer prev/next controls
+    if (navFooter) {
+      navFooter.classList.remove("hidden");
+      const prevBtn = document.getElementById("btn-qbank-prev");
+      const nextBtn = document.getElementById("btn-qbank-next");
+      const cntEl = document.getElementById("qbank-nav-counter");
+      if (prevBtn) prevBtn.disabled = idx <= 0;
+      if (nextBtn) nextBtn.disabled = idx >= total - 1;
+      if (cntEl) cntEl.textContent = "ข้อที่ " + displayNo + " / " + total;
+    }
+
+    renderPalette();
+    // แอบโหลดหน้าถัดไปล่วงหน้าให้กดข้อถัดไปขึ้นทันที
+    setTimeout(function () {
+      if (token === qState.renderToken) preloadNextQuestionPdf(idx + 1);
+    }, 350);
   }
 
   function initEvents() {
@@ -809,7 +819,7 @@
         clearTimeout(timer);
         timer = setTimeout(function () {
           qState.searchQuery = searchInp.value || "";
-          qState.currentPage = 1;
+          qState.currentIndex = 0;
           applyFiltersAndRender();
         }, 180);
       });
@@ -819,7 +829,7 @@
     if (onlySolChk) {
       onlySolChk.addEventListener("change", function () {
         qState.onlyWithSolution = Boolean(onlySolChk.checked);
-        qState.currentPage = 1;
+        qState.currentIndex = 0;
         applyFiltersAndRender();
       });
     }
@@ -830,16 +840,9 @@
       if (!jumpInp) return;
       const n = Number(jumpInp.value);
       if (!n || n < 1 || n > qState.filteredItems.length) return;
-      const targetPage = Math.ceil(n / PAGE_SIZE);
-      qState.currentPage = targetPage;
-      renderCurrentPage();
-      const targetItem = qState.filteredItems[n - 1];
-      setTimeout(function () {
-        const card = targetItem
-          ? document.querySelector('.qbank-question-card[data-qid="' + targetItem.id + '"]')
-          : null;
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 60);
+      qState.currentIndex = n - 1;
+      renderCurrentQuestion();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     };
     if (jumpBtn) jumpBtn.addEventListener("click", doJump);
     if (jumpInp) {
@@ -851,17 +854,61 @@
       });
     }
 
-    const showAllBtn = document.getElementById("btn-qbank-show-all-sol");
-    if (showAllBtn) {
-      showAllBtn.addEventListener("click", function () {
-        toggleAllSolutionsOnPage(true);
+    const prevBtn = document.getElementById("btn-qbank-prev");
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function () {
+        if (qState.currentIndex > 0) {
+          qState.currentIndex -= 1;
+          renderCurrentQuestion();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
       });
     }
 
-    const hideAllBtn = document.getElementById("btn-qbank-hide-all-sol");
-    if (hideAllBtn) {
-      hideAllBtn.addEventListener("click", function () {
-        toggleAllSolutionsOnPage(false);
+    const nextBtn = document.getElementById("btn-qbank-next");
+    if (nextBtn) {
+      nextBtn.addEventListener("click", function () {
+        if (qState.currentIndex < qState.filteredItems.length - 1) {
+          qState.currentIndex += 1;
+          renderCurrentQuestion();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+
+    const nextUnseenBtn = document.getElementById("btn-qbank-next-unseen");
+    if (nextUnseenBtn) {
+      nextUnseenBtn.addEventListener("click", function () {
+        const items = qState.filteredItems || [];
+        if (!items.length) return;
+        for (let offset = 1; offset <= items.length; offset++) {
+          const cand = (qState.currentIndex + offset) % items.length;
+          if (!qState.visitedIds[items[cand].id]) {
+            qState.currentIndex = cand;
+            renderCurrentQuestion();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+        }
+      });
+    }
+
+    const mobOpenBtn = document.getElementById("btn-qbank-open-mob-palette");
+    const mobCloseBtn = document.getElementById("btn-qbank-close-mob-palette");
+    const mobModal = document.getElementById("modal-qbank-palette");
+    if (mobOpenBtn && mobModal) {
+      mobOpenBtn.addEventListener("click", function () {
+        mobModal.classList.remove("hidden");
+      });
+    }
+    if (mobCloseBtn && mobModal) {
+      mobCloseBtn.addEventListener("click", function () {
+        mobModal.classList.add("hidden");
+      });
+    }
+    if (mobModal) {
+      mobModal.addEventListener("click", function (ev) {
+        if (ev.target === mobModal) mobModal.classList.add("hidden");
       });
     }
 

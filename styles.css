@@ -4727,3 +4727,261 @@ button, input, select, textarea {
     padding: 12px 10px;
   }
 }
+
+/* ==================== QBank Palette Workspace (v3.21.0) ==================== */
+.qbank-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+}
+
+.qbank-main-col {
+  min-width: 0;
+}
+
+.qbank-nav-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: var(--radius-md, 14px);
+}
+
+.qbank-nav-counter {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-secondary, #475569);
+}
+
+.qbank-palette-sidebar {
+  position: sticky;
+  top: 16px;
+}
+
+.qbank-palette-card {
+  padding: 18px;
+  border-radius: 18px;
+}
+
+.qbank-palette-title {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--brand-navy, #0f2557);
+}
+
+.qbank-palette-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.qbank-stat-box {
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+}
+
+.qbank-stat-box.is-sol {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.qbank-stat-box.is-seen {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.qbank-stat-box.is-unseen {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+
+.qbank-stat-num {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.qbank-stat-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.qbank-next-unseen-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--brand-navy, #0f2557);
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+  margin-bottom: 14px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.qbank-next-unseen-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.qbank-palette-caption {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 10px;
+}
+
+.qbank-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 3px;
+}
+
+.qbank-palette-grid-mob {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-height: 62vh;
+}
+
+.qbank-pal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.qbank-pal-btn:hover {
+  border-color: #0b5ed7;
+  background: #eff6ff;
+}
+
+.qbank-pal-btn.is-seen {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.qbank-pal-btn.is-sol {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+.qbank-pal-btn.is-current {
+  border: 2.5px solid #0b5ed7;
+  box-shadow: 0 0 0 2px rgba(11, 94, 215, 0.18);
+  font-weight: 800;
+}
+
+.qbank-pal-no {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.qbank-pal-sub {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.78;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.qbank-palette-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+}
+
+.qbank-palette-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qbank-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.qbank-dot.is-sol {
+  background: #10b981;
+}
+
+.qbank-dot.is-seen {
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+}
+
+.qbank-dot.is-current {
+  background: #eff6ff;
+  border: 2px solid #0b5ed7;
+}
+
+.qbank-dot.is-unseen {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+}
+
+.qbank-mob-palette-btn {
+  display: none;
+}
+
+.qbank-mob-palette-card {
+  width: min(94vw, 460px);
+  padding: 18px;
+}
+
+.qbank-mob-palette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 960px) {
+  .qbank-workspace {
+    grid-template-columns: 1fr;
+  }
+  .qbank-palette-sidebar {
+    display: none;
+  }
+  .qbank-mob-palette-btn {
+    display: inline-flex;
+  }
+}
