@@ -1,9 +1,9 @@
 /**
- * การตั้งค่าหน้าเว็บฝึกทำข้อสอบฟิสิกส์ (ซ่อมสอบ • ทบทวนบทเรียน • ทดลองทำข้อสอบแข่งขัน A-Level & วิชาสามัญ)
+ * การตั้งค่าหน้าเว็บฝึกทำข้อสอบฟิสิกส์ (ทบทวนบทเรียน • ทดลองทำข้อสอบแข่งขัน A-Level & วิชาสามัญ • คลังข้อสอบ สสวท.)
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.118.0",
+  ASSET_VERSION: "3.119.0",
 
   // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
@@ -14,19 +14,10 @@ window.APP_CONFIG = {
   EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที (ค่าเริ่มต้นสำหรับชุด A-Level / วิชาสามัญ)
 
   PORTAL_PILLARS: {
-    RETAKE: {
-      id: "RETAKE",
-      orderLabel: "01",
-      kicker: "หมวดที่ 1 / 4 • ซ่อมสอบ",
-      title: "ซ่อมสอบ",
-      subtitle: "สุ่มโจทย์แยกตามเรื่อง ทำซ้ำได้ไม่จำกัดจนกว่าจะผ่านเกณฑ์ พร้อมบันทึกคะแนนสูงสุดผูกกับบัญชี Gmail ของคุณ",
-      categories: ["RETAKE"],
-      defaultSub: "RETAKE"
-    },
     REVIEW: {
       id: "REVIEW",
-      orderLabel: "02",
-      kicker: "หมวดที่ 2 / 4 • ทบทวนบทเรียน",
+      orderLabel: "01",
+      kicker: "หมวดที่ 1 / 3 • ทบทวนบทเรียน",
       title: "ทบทวนบทเรียน",
       subtitle: "เลือกบทเรียนที่ต้องการทบทวน แยกตามเรื่องครบ 20 บทเรียนตามหลักสูตร สสวท.",
       categories: ["MIDTERM", "FINAL", "LESSON"],
@@ -34,8 +25,8 @@ window.APP_CONFIG = {
     },
     COMPETITION: {
       id: "COMPETITION",
-      orderLabel: "03",
-      kicker: "หมวดที่ 3 / 4 • ทดลองทำข้อสอบแข่งขัน",
+      orderLabel: "02",
+      kicker: "หมวดที่ 2 / 3 • ทดลองทำข้อสอบแข่งขัน",
       title: "ทดลองทำข้อสอบแข่งขัน",
       subtitle: "เลือกทำแบบแบ่งเป็นเรื่อง ๆ ตามหลักสูตร (เรียงตามปี ใหม่↔เก่า) หรือแบ่งเป็นปี ๆ A-Level / วิชาสามัญ พร้อมดูเฉลยรายข้อ",
       categories: ["ALEVEL", "SAMAN", "COMPETITION", "COMP_TOPIC"],
@@ -43,8 +34,8 @@ window.APP_CONFIG = {
     },
     QBANK: {
       id: "QBANK",
-      orderLabel: "04",
-      kicker: "หมวดที่ 4 / 4 • คลังข้อสอบ • เรียงจากง่ายไปยาก",
+      orderLabel: "03",
+      kicker: "หมวดที่ 3 / 3 • คลังข้อสอบ • เรียงจากง่ายไปยาก",
       title: "คลังข้อสอบ",
       subtitle: "รวมโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท เรียงจากง่ายไปยาก เปิดอ่านโจทย์และกดดูเฉลยละเอียดได้ทันที (ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา)",
       categories: ["QBANK"],
@@ -53,13 +44,6 @@ window.APP_CONFIG = {
   },
 
   EXAM_CATEGORIES: {
-    RETAKE: {
-      id: "RETAKE",
-      pillar: "RETAKE",
-      label: "ซ่อมสอบ",
-      shortLabel: "ซ่อมสอบ",
-      badgeClass: "cat-retake"
-    },
     MIDTERM: {
       id: "MIDTERM",
       pillar: "REVIEW",

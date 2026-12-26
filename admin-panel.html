@@ -41,15 +41,12 @@
           <label for="admin-filter-category">หมวดหมู่ข้อสอบ</label>
           <select id="admin-filter-category" class="form-select">
             <option value="ALL">ทุกหมวดหมู่</option>
-            <optgroup label="1. ซ่อมสอบ">
-              <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-            </optgroup>
-            <optgroup label="2. ทบทวนบทเรียน">
+            <optgroup label="1. ทบทวนบทเรียน">
               <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
               <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
               <option value="LESSON">แบบฝึกหัดทบทวนรายบท (LESSON)</option>
             </optgroup>
-            <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
+            <optgroup label="2. ทดลองทำข้อสอบแข่งขัน">
               <option value="ALEVEL">ข้อสอบ A-Level (2564–2569)</option>
               <option value="SAMAN">วิชาสามัญ (2556–2563)</option>
               <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
@@ -251,15 +248,12 @@
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <select id="admin-sets-cat-filter" class="form-select" style="width: auto; min-height: 40px;">
               <option value="ALL">ทุกหมวดหมู่ชุดข้อสอบ</option>
-              <optgroup label="1. ซ่อมสอบ">
-                <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-              </optgroup>
-              <optgroup label="2. ทบทวนบทเรียน">
+              <optgroup label="1. ทบทวนบทเรียน">
                 <option value="LESSON">ทบทวนบทเรียน — แบ่งตามเรื่อง (LESSON)</option>
                 <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
                 <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
               </optgroup>
-              <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
+              <optgroup label="2. ทดลองทำข้อสอบแข่งขัน">
                 <option value="ALEVEL">ข้อสอบ A-Level (2564–2569)</option>
                 <option value="SAMAN">วิชาสามัญ (2556–2563)</option>
                 <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
@@ -277,24 +271,24 @@
 
         <div id="admin-sheets-guide-box" class="sets-guide-box hidden">
           <h3 style="margin: 0 0 8px 0; font-size: 15.5px; color: var(--brand-navy);">
-            คู่มือเพิ่มชุดโจทย์ซ่อมสอบ / ทบทวนบทเรียน / กลางภาค–ปลายภาคจำนวนมากผ่าน Google Sheets
+            คู่มือเพิ่มชุดโจทย์ทบทวนบทเรียน / กลางภาค–ปลายภาคจำนวนมากผ่าน Google Sheets
           </h3>
           <p style="margin: 0 0 10px 0; font-size: 13.5px; line-height: 1.65;">
             คุณครูสามารถเตรียมโจทย์ล่วงหน้าหรือวางทีละหลายข้อลงในแท็บ <strong><code>Questions_Bank</code></strong> ของ Google Sheets ได้โดยตรง (และหากเพิ่มจากหน้าเว็บหรือ Sheets แล้ว กดปุ่ม <strong>“ล้างแคชคลังข้อสอบบน Server”</strong> ในแท็บตั้งค่า หรือรีเฟรชหน้า Admin เพื่อให้เห็นโจทย์ทันที):
           </p>
           <ul style="margin: 0 0 10px 18px; padding: 0; font-size: 13.5px; line-height: 1.7;">
-            <li><strong>คอลัมน์ A (<code>Question_ID</code>):</strong> รหัสข้อที่ไม่ซ้ำกัน เช่น <code>RETAKE_M4_T1_01</code>, <code>MID_M4_T1_01</code>, <code>LESSON_M4_01</code></li>
+            <li><strong>คอลัมน์ A (<code>Question_ID</code>):</strong> รหัสข้อที่ไม่ซ้ำกัน เช่น <code>MID_M4_T1_01</code>, <code>LESSON_M4_01</code></li>
             <li><strong>คอลัมน์ E (<code>Question_Type</code>):</strong> <code>MC</code> (ปรนัย 4 หรือ 5 ตัวเลือก) หรือ <code>NUM</code> (เติมคำตอบตัวเลข)</li>
             <li><strong>คอลัมน์ K–O (<code>Choice_1..5</code>):</strong> หากเป็นปรนัย 4 ตัวเลือก ให้เว้นช่อง <code>Choice_5</code> ว่างไว้ (ระบบจะซ่อนตัวเลือกที่ 5 ให้อัตโนมัติ)</li>
-            <li><strong>คอลัมน์ P (<code>Correct_Answer</code>) สำหรับอัตนัย:</strong> หมวดซ่อมสอบ/ทบทวน (สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) รองรับหลายค่าที่ถูกในช่องเดียวโดยคั่นด้วย <code>|</code> (เช่น <code>9.8 | 10</code>) และหลายช่องย่อยโดยคั่นด้วย <code>;</code> (เช่น <code>10; 2.5</code> หรือ <code>9.8|10; 2.45|2.5</code>)</li>
-            <li><strong>คอลัมน์ S (<code>Set_ID</code>):</strong> ใส่รหัสชุดให้ตรงกับแท็บ <code>Exam_Sets</code> เช่น <code>RETAKE_M4_T1</code>, <code>MID_M4_T1</code>, <code>LESSON_M4</code></li>
+            <li><strong>คอลัมน์ P (<code>Correct_Answer</code>) สำหรับอัตนัย:</strong> หมวดทบทวนบทเรียน (สูงสุด 8 หลัก ทศนิยม 3 ตำแหน่ง) รองรับหลายค่าที่ถูกในช่องเดียวโดยคั่นด้วย <code>|</code> (เช่น <code>9.8 | 10</code>) และหลายช่องย่อยโดยคั่นด้วย <code>;</code> (เช่น <code>10; 2.5</code> หรือ <code>9.8|10; 2.45|2.5</code>)</li>
+            <li><strong>คอลัมน์ S (<code>Set_ID</code>):</strong> ใส่รหัสชุดให้ตรงกับแท็บ <code>Exam_Sets</code> เช่น <code>MID_M4_T1</code>, <code>LESSON_M4</code></li>
             <li><strong>คอลัมน์ T (<code>Question_Order</code>):</strong> ลำดับข้อ <code>1, 2, 3...</code> (ใช้สำหรับชุดเรียงตามลำดับที่ตั้ง <code>Sample_Count = 0</code>)</li>
             <li><strong>คอลัมน์ U (<code>Points</code>):</strong> คะแนนเฉพาะข้อ (ถ้าเว้นว่าง ระบบจะใช้คะแนนมาตรฐาน <code>MC_Points</code>/<code>NUM_Points</code> ของชุดนั้น)</li>
             <li><strong>คอลัมน์ V–Z (<code>Choice_1_Image..Choice_5_Image</code>):</strong> ลิงก์รูปภาพของแต่ละตัวเลือก (ถ้าโจทย์หรือตัวเลือกเป็นรูปภาพ รองรับลิงก์ https:// หรือลิงก์ Google Drive)</li>
             <li><strong>คอลัมน์ AA (<code>Solution_Video_URL</code>):</strong> ลิงก์คลิปวิดีโอเฉลยจาก YouTube (ไม่บังคับ รองรับลิงก์ <code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, <code>shorts/...</code> หรือระบุเวลาเริ่ม เช่น <code>?t=1m30s</code>)</li>
             <li><strong>คอลัมน์ AB (<code>Answer_Labels</code>):</strong> ป้ายกำกับชื่อช่องคำตอบย่อยของอัตนัย (คั่นด้วย <code>;</code> เช่น <code>ก) ความเร็ว (m/s); ข) ความเร่ง (m/s^2)</code> — ไม่บังคับ)</li>
-            <li><strong>ตั้งค่าซ่อมสอบสุ่มโจทย์ใน <code>Exam_Sets</code>:</strong> คอลัมน์ O (<code>Sample_Count</code>) ใส่จำนวนข้อที่สุ่มต่อครั้ง (เช่น <code>10</code> หรือ <code>0</code> ถ้าไม่สุ่ม), คอลัมน์ P (<code>Pass_Score_Percent</code>) ใส่เกณฑ์ผ่าน % (เช่น <code>60</code>), และ <code>Duration_Minutes</code> ใส่ <code>0</code> เพื่อให้ทำได้ไม่จำกัดเวลา</li>
-            <li><strong>แยกชีตข้อสอบเฉพาะเรื่อง (<code>Source_Sheet</code> คอลัมน์ Q):</strong> หากสร้างแท็บใหม่ในรูปแบบ 11 คอลัมน์ (<code>โจทย์, รูปโจทย์, ตัวเลือก 1, รูปตัวเลือก 1, ..., ตัวเลือก 4, รูปตัวเลือก 4, เฉลย</code> เช่น <code>ซ่อมสอบ_คลื่น</code>) สามารถใส่ชื่อแท็บในคอลัมน์ Q หรือเลือกจากช่อง <strong>ชีตแหล่งข้อมูลโจทย์</strong> ในหน้าต่างสร้าง/แก้ไขชุดข้อสอบได้ทันที โดยไม่ต้องคัดลอกมาไว้ใน <code>Questions_Bank</code></li>
+            <li><strong>ตั้งค่าการสุ่มโจทย์ใน <code>Exam_Sets</code>:</strong> คอลัมน์ O (<code>Sample_Count</code>) ใส่จำนวนข้อที่สุ่มต่อครั้ง (เช่น <code>10</code> หรือ <code>0</code> ถ้าไม่สุ่ม), คอลัมน์ P (<code>Pass_Score_Percent</code>) ใส่เกณฑ์ผ่าน % (เช่น <code>60</code>), และ <code>Duration_Minutes</code> ใส่ <code>0</code> เพื่อให้ทำได้ไม่จำกัดเวลา</li>
+            <li><strong>แยกชีตข้อสอบเฉพาะเรื่อง (<code>Source_Sheet</code> คอลัมน์ Q):</strong> หากสร้างแท็บใหม่ในรูปแบบ 11 คอลัมน์ (<code>โจทย์, รูปโจทย์, ตัวเลือก 1, รูปตัวเลือก 1, ..., ตัวเลือก 4, รูปตัวเลือก 4, เฉลย</code> เช่น <code>คลัง_คลื่น</code>) สามารถใส่ชื่อแท็บในคอลัมน์ Q หรือเลือกจากช่อง <strong>ชีตแหล่งข้อมูลโจทย์</strong> ในหน้าต่างสร้าง/แก้ไขชุดข้อสอบได้ทันที โดยไม่ต้องคัดลอกมาไว้ใน <code>Questions_Bank</code></li>
           </ul>
           <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">
             เมื่อเพิ่มโจทย์ครบแล้ว เปลี่ยนสถานะ (<code>Status</code>) ของชุดนั้นเป็น <strong><code>OPEN</code></strong> ได้จากตารางด้านล่างทันทีครับ
@@ -483,21 +477,18 @@
       <form id="form-admin-set-editor" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
         <div class="form-group">
           <label for="seted-id" class="form-label">รหัสชุดข้อสอบ (Set_ID) *</label>
-          <input id="seted-id" type="text" class="form-input" required placeholder="เช่น RETAKE_LIGHT หรือ REVIEW_WAVE" pattern="[A-Za-z0-9_-]{2,40}" />
+          <input id="seted-id" type="text" class="form-input" required placeholder="เช่น LESSON_LIGHT หรือ REVIEW_WAVE" pattern="[A-Za-z0-9_-]{2,40}" />
           <span style="font-size: 12px; color: var(--ink-muted);">ใช้อักษรอังกฤษ ตัวเลข _ หรือ - (ห้ามเว้นวรรค)</span>
         </div>
         <div class="form-group">
           <label for="seted-category" class="form-label">หมวดหมู่ *</label>
           <select id="seted-category" class="form-select" required>
-            <optgroup label="1. ซ่อมสอบ">
-              <option value="RETAKE">ซ่อมสอบ (RETAKE)</option>
-            </optgroup>
-            <optgroup label="2. ทบทวนบทเรียน">
+            <optgroup label="1. ทบทวนบทเรียน">
               <option value="LESSON">ทบทวนบทเรียน — แบ่งตามเรื่อง (LESSON)</option>
               <option value="MIDTERM">ทบทวนก่อนสอบกลางภาค (MIDTERM)</option>
               <option value="FINAL">ทบทวนก่อนสอบปลายภาค (FINAL)</option>
             </optgroup>
-            <optgroup label="3. ทดลองทำข้อสอบแข่งขัน">
+            <optgroup label="2. ทดลองทำข้อสอบแข่งขัน">
               <option value="ALEVEL">ข้อสอบ A-Level (ALEVEL)</option>
               <option value="SAMAN">ข้อสอบวิชาสามัญ (SAMAN)</option>
               <option value="COMPETITION">ข้อสอบแข่งขันอื่น ๆ (COMPETITION)</option>
@@ -507,7 +498,7 @@
 
         <div class="form-group" style="grid-column: 1 / -1;">
           <label for="seted-title" class="form-label">ชื่อเรื่อง / ชุดข้อสอบ *</label>
-          <input id="seted-title" type="text" class="form-input" required placeholder="เช่น ซ่อมสอบ : เรื่องแสง หรือ ทบทวน : เรื่องไฟฟ้ากระแสตรง" />
+          <input id="seted-title" type="text" class="form-input" required placeholder="เช่น ทบทวน : เรื่องแสง หรือ ทบทวน : เรื่องไฟฟ้ากระแสตรง" />
         </div>
 
         <div class="form-group" style="grid-column: 1 / -1;">
@@ -558,7 +549,7 @@
         <div class="form-group">
           <label for="seted-sample-count" class="form-label">จำนวนข้อที่สุ่มต่อครั้ง (0 = ทำทุกข้อเรียงตามลำดับ)</label>
           <input id="seted-sample-count" type="number" min="0" max="300" class="form-input" value="0" />
-          <span style="font-size: 12px; color: var(--ink-muted);">สำหรับซ่อมสอบนิยมใส่ 10 เพื่อสุ่มจากคลังทุกครั้งที่กดทำ</span>
+          <span style="font-size: 12px; color: var(--ink-muted);">ใส่จำนวนข้อที่ต้องการสุ่ม เช่น 10 หรือใส่ 0 เพื่อทำทุกข้อเรียงตามลำดับ</span>
         </div>
         <div class="form-group">
           <label for="seted-pass-percent" class="form-label">เกณฑ์ผ่าน % (0 = ไม่กำหนดเกณฑ์)</label>
@@ -571,7 +562,7 @@
           <select id="seted-source-sheet" class="form-select">
             <option value="">Questions_Bank (คลังข้อสอบรวมมาตรฐาน)</option>
           </select>
-          <span style="font-size: 12px; color: var(--ink-muted);">หากสร้างแท็บใหม่แยกตามเรื่อง (รูปแบบ 11 คอลัมน์: โจทย์, รูป, ตัวเลือก 1–4, รูปตัวเลือก, เฉลย เช่น <code>ซ่อมสอบ_คลื่น</code>, <code>ซ่อมสอบ_แสง</code>) สามารถเลือกชื่อชีตที่นี่เพื่อดึงโจทย์มาสุ่มหรือทำสอบได้ทันที</span>
+          <span style="font-size: 12px; color: var(--ink-muted);">หากสร้างแท็บใหม่แยกตามเรื่อง (รูปแบบ 11 คอลัมน์: โจทย์, รูป, ตัวเลือก 1–4, รูปตัวเลือก, เฉลย เช่น <code>คลัง_คลื่น</code>, <code>คลัง_แสง</code>) สามารถเลือกชื่อชีตที่นี่เพื่อดึงโจทย์มาสุ่มหรือทำสอบได้ทันที</span>
         </div>
 
         <div class="form-group" style="grid-column: 1 / -1;">

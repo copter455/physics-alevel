@@ -1,5 +1,5 @@
 /**
- * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.118.0)
+ * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.119.0)
  * แสดงโจทย์แยกตามบทเรียน เรียงจากง่ายไปยาก พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
  * ใช้ PDF.js เรนเดอร์โจทย์และเฉลยแบบคมชัดระดับเวกเตอร์บน Safari (iPad/iPhone/Mac) และคอมพิวเตอร์
  */
@@ -67,7 +67,7 @@
   function loadIndex() {
     if (qState.indexData) return Promise.resolve(qState.indexData);
     if (qState.indexPromise) return qState.indexPromise;
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.118.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.119.0";
     qState.indexPromise = fetch("data/qbank/index.json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดข้อมูลคลังข้อสอบไม่สำเร็จ (HTTP " + res.status + ")");
@@ -89,7 +89,7 @@
     const key = String(chNo);
     if (qState.chapterCache[key]) return Promise.resolve(qState.chapterCache[key]);
     const pad = String(chNo).padStart(2, "0");
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.118.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.119.0";
     return fetch("data/qbank/ch" + pad + ".json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดโจทย์บทที่ " + chNo + " ไม่สำเร็จ");

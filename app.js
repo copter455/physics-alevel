@@ -439,6 +439,9 @@
     if (c === "LEGACY_RANDOM") {
       return { id: "LEGACY_RANDOM", label: "ประวัติระบบเดิม", shortLabel: "ระบบเดิม", badgeClass: "cat-legacy" };
     }
+    if (c === "RETAKE") {
+      return { id: "RETAKE", label: "ซ่อมสอบ (เดิม)", shortLabel: "ระบบเดิม", badgeClass: "cat-legacy" };
+    }
     return { id: c || "OTHER", label: c || "อื่นๆ", shortLabel: c || "อื่นๆ", badgeClass: "cat-alevel" };
   }
 
@@ -1264,13 +1267,23 @@
 
     const bs = state.bankSummary;
     const bankEl = document.getElementById("bank-status-text");
-    if (bankEl && bs && bs.totalQuestions > 0) {
+    const activePortalSets = (state.examSets || []).filter(function (s) {
+      return s.category !== "RETAKE";
+    });
+    const activePortalQCount = activePortalSets.reduce(function (acc, s) {
+      return acc + Number(s.questionCount || 0);
+    }, 0);
+    const displayQCount =
+      activePortalSets.length > 0
+        ? activePortalQCount
+        : Math.max(0, Number((bs && bs.totalQuestions) || 0) - Number((bs && bs.retakeQuestionCount) || 0));
+    if (bankEl && displayQCount > 0) {
       bankEl.textContent =
         "คลังข้อสอบพร้อมใช้งาน " +
-        (state.examSets.length || bs.totalSets || 0) +
+        activePortalSets.length +
         " ชุด (" +
-        bs.totalQuestions +
-        " ข้อ) • เลือกทำข้อสอบตามปีหรือชุดทบทวนก่อนสอบได้ทันที";
+        displayQCount +
+        " ข้อ) • เลือกทำข้อสอบตามปีหรือชุดทบทวนบทเรียนได้ทันที";
     }
 
     // System closed status enforcement
@@ -1304,7 +1317,11 @@
         ? [state.activeAttempt]
         : [];
     const validActives = rawActiveList.filter(function (att) {
-      return att && (att.isUntimed || Number(att.remainingSeconds || 0) > 0);
+      return (
+        att &&
+        String(att.category || "").toUpperCase() !== "RETAKE" &&
+        (att.isUntimed || Number(att.remainingSeconds || 0) > 0)
+      );
     });
     if (validActives.length > 0 && (isSystemOpen || state.isAdmin)) {
       if (activeListEl) {
@@ -1444,16 +1461,14 @@
   }
 
   function openPortalPillar(pillarId) {
-    if (!pillarId) return;
+    if (!pillarId || pillarId === "RETAKE") return;
     state.portalPillar = pillarId;
     state.portalTopicSearch = "";
     state.portalGroupFilter = "ALL";
     const sInp = document.getElementById("portal-topic-search");
     if (sInp) sInp.value = "";
 
-    if (pillarId === "RETAKE") {
-      state.portalCategory = "RETAKE";
-    } else if (pillarId === "REVIEW") {
+    if (pillarId === "REVIEW") {
       state.portalCategory = "ALL";
     } else if (pillarId === "QBANK") {
       state.portalCategory = "QBANK";
@@ -1462,8 +1477,8 @@
       state.portalCategory = "ALEVEL";
     }
 
-    if (state.isAdmin && (pillarId === "RETAKE" || pillarId === "REVIEW")) {
-      const pillarCats = pillarId === "RETAKE" ? ["RETAKE"] : ["LESSON", "MIDTERM", "FINAL"];
+    if (state.isAdmin && pillarId === "REVIEW") {
+      const pillarCats = ["LESSON", "MIDTERM", "FINAL"];
       const hasVisible = (state.examSets || []).some(function (s) {
         return pillarCats.indexOf(s.category) !== -1 && s.status !== "HIDDEN";
       });
@@ -1485,9 +1500,9 @@
 
   function updatePortalPillarSummaries(sets) {
     const pillars = (window.APP_CONFIG && window.APP_CONFIG.PORTAL_PILLARS) || {
-      RETAKE: { categories: ["RETAKE"] },
       REVIEW: { categories: ["MIDTERM", "FINAL", "LESSON"] },
       COMPETITION: { categories: ["ALEVEL", "SAMAN", "COMPETITION"] },
+      QBANK: { categories: ["QBANK"] },
     };
     const hasV3 = String(state.apiVersion || "").startsWith("3.");
 
@@ -1527,7 +1542,7 @@
         }
       });
 
-      const isTopicMode = pid === "RETAKE" || pid === "REVIEW";
+      const isTopicMode = pid === "REVIEW";
       const unitLabel = isTopicMode ? "เรื่อง" : "ชุด";
       let summaryText = "";
       if (openReadySets > 0) {
@@ -1589,9 +1604,7 @@
     if (bannerEl) {
       bannerEl.className =
         "portal-detail-banner " +
-        (pillarId === "RETAKE"
-          ? "banner-retake"
-          : pillarId === "REVIEW"
+        (pillarId === "REVIEW"
           ? "banner-review"
           : pillarId === "QBANK"
           ? "banner-qbank"
@@ -1665,12 +1678,12 @@
       return;
     }
 
-    if (pillarId === "RETAKE" || pillarId === "REVIEW") {
+    if (pillarId === "REVIEW") {
       if (compChooserEl) compChooserEl.classList.add("hidden");
       if (compSwitchEl) compSwitchEl.classList.add("hidden");
       if (compSortBarEl) compSortBarEl.classList.add("hidden");
       if (grid) grid.classList.remove("hidden");
-      const pillarCats = pillarId === "RETAKE" ? ["RETAKE"] : ["LESSON", "MIDTERM", "FINAL"];
+      const pillarCats = ["LESSON", "MIDTERM", "FINAL"];
       const poolSets = sets.filter(function (s) {
         return pillarCats.indexOf(s.category) !== -1 && (state.isAdmin || s.status !== "HIDDEN");
       });
@@ -2020,7 +2033,7 @@
           ? qStr
             ? 'ไม่พบบทเรียนที่ตรงกับคำค้น "' + escapeHtml(state.portalTopicSearch.trim()) + '"'
             : "ไม่พบบทเรียนในกลุ่มสาระที่เลือก"
-          : pillarId === "RETAKE" || pillarId === "REVIEW"
+          : pillarId === "REVIEW"
           ? qStr
             ? 'ไม่พบเรื่องที่ตรงกับคำค้น "' + escapeHtml(state.portalTopicSearch.trim()) + '"'
             : state.isAdmin
@@ -2057,7 +2070,6 @@
             : poolCount
         );
         const isRandomSet = sampleCount > 0;
-        const isRetake = s.category === "RETAKE";
         const hasPassed = Boolean(
           s.myPassed || (passThreshold > 0 && isDone && Number(s.myBestPercent || 0) >= passThreshold)
         );
@@ -2211,9 +2223,9 @@
         let btnClass = isDone ? "btn btn-secondary" : "btn btn-primary";
         let disabledAttr = "";
 
-        if (isRetake || isRandomSet) {
+        if (isRandomSet) {
           if (isDone && passThreshold > 0 && !hasPassed) {
-            btnLabel = "สุ่มสอบซ่อมรอบใหม่";
+            btnLabel = "สุ่มทำรอบใหม่";
             btnClass = "btn btn-primary";
           } else if (isDone) {
             btnLabel = "สุ่มทำซ้ำอีกครั้ง";
@@ -3078,7 +3090,7 @@
   }
 
   function canToggleExamTimerMode() {
-    // ล็อกบังคับจับเวลาเฉพาะชุด "ซ่อมสอบ" ที่ครูกำหนดเวลาจำกัดไว้เท่านั้น
+    // ล็อกบังคับจับเวลาเฉพาะชุดที่ครูกำหนดบังคับเวลาจำกัดไว้เท่านั้น
     const cat = String(state.exam.category || "").toUpperCase();
     if (cat === "REMEDIAL" && !state.exam.isUntimed && Number(state.exam.durationLimitSeconds || 0) > 0) {
       return false;
@@ -3118,7 +3130,7 @@
 
   function toggleExamTimerMode() {
     if (!canToggleExamTimerMode()) {
-      showToast("ชุดซ่อมสอบนี้กำหนดเวลาจำกัด ไม่สามารถปิดการจับเวลาได้", "warn", 3500);
+      showToast("ชุดข้อสอบนี้กำหนดเวลาจำกัด ไม่สามารถปิดการจับเวลาได้", "warn", 3500);
       return;
     }
     const now = Date.now();
@@ -4293,12 +4305,12 @@
   }
 
   /* ==========================================================================
-     6. Numeric Input Widget (_ _ _ _ . _ _ & Retake/Review 8.3 + Multi-Answer)
+     6. Numeric Input Widget (_ _ _ _ . _ _ & Review 8.3 + Multi-Answer)
      ========================================================================== */
 
   function isReviewNumericCategory(category) {
     const cat = String(category || "").trim().toUpperCase();
-    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL" || cat === "RETAKE";
+    return cat === "LESSON" || cat === "MIDTERM" || cat === "FINAL" || cat === "RETAKE"; // รองรับประวัติเก่า
   }
 
   function getNumericFormatSpec(category) {
@@ -4492,7 +4504,7 @@
   }
 
   function formatReadableNumericKey(raw, spec) {
-    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const activeSpec = spec || getNumericFormatSpec("LESSON");
     const parsed = parseClientNumericAnswerKey(raw, { ...activeSpec, allowMulti: true }, false);
     return parsed.slots
       .map(function (alts) {
@@ -5653,7 +5665,7 @@
             : "";
         if (rAttemptPassed) {
           passBanner.innerHTML =
-            "<strong>🎉 ผ่านเกณฑ์สอบซ่อมแล้ว!</strong> รอบนี้ทำได้ " +
+            "<strong>🎉 ผ่านเกณฑ์แล้ว!</strong> รอบนี้ทำได้ " +
             rPercent +
             "% (เกณฑ์ผ่าน " +
             rPassThreshold +
@@ -5693,7 +5705,7 @@
         (!rSetObj || rSetObj.isOpen !== false);
       retryBtn.classList.toggle("hidden", !canRetry);
       retryBtn.setAttribute("data-set-id", rTargetSetId);
-      const isRetakeStyle = rSampleCount > 0 || (s.category || (rSetObj && rSetObj.category)) === "RETAKE";
+      const isRandomRetry = rSampleCount > 0;
       if (isInProgress) {
         retryBtn.setAttribute("data-resume-only", "1");
         retryBtn.textContent =
@@ -5702,7 +5714,7 @@
             : "▶ กลับไปทำข้อที่เหลือต่อ";
       } else {
         retryBtn.removeAttribute("data-resume-only");
-        retryBtn.textContent = isRetakeStyle ? "↻ สุ่มทำสอบซ่อมรอบใหม่" : "↻ ทำชุดข้อสอบนี้อีกครั้ง";
+        retryBtn.textContent = isRandomRetry ? "↻ สุ่มทำรอบใหม่" : "↻ ทำชุดข้อสอบนี้อีกครั้ง";
       }
     }
 

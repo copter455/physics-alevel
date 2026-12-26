@@ -305,6 +305,7 @@
       const setMap = {};
       const setList = [];
       (data.examSets || []).forEach(function (s) {
+        if (s.category === "RETAKE") return;
         if (curCat !== "ALL" && s.category !== curCat) return;
         setMap[s.setId] = s.title;
         setList.push({ id: s.setId, title: s.title });
@@ -1517,7 +1518,7 @@
 
     const catFilter = state.admin.setsCatFilter || "ALL";
     const sets = (data.examSets || []).filter(function (s) {
-      return catFilter === "ALL" || s.category === catFilter;
+      return s.category !== "RETAKE" && (catFilter === "ALL" || s.category === catFilter);
     });
 
     if (sets.length === 0) {
@@ -1679,7 +1680,7 @@
         ? state.admin.setsCatFilter
         : "LESSON";
     const defaultDur =
-      defaultCat === "RETAKE" || defaultCat === "LESSON"
+      defaultCat === "LESSON"
         ? 0
         : defaultCat === "ALEVEL" || defaultCat === "SAMAN" || defaultCat === "COMPETITION"
         ? 90
@@ -1695,8 +1696,8 @@
     document.getElementById("seted-num-pts").value = isNew ? 2 : setObj.numPoints;
     document.getElementById("seted-status").value = isNew ? "OPEN" : setObj.status;
     document.getElementById("seted-sort").value = isNew ? 350 : setObj.sortOrder;
-    document.getElementById("seted-sample-count").value = isNew ? (defaultCat === "RETAKE" ? 10 : 0) : Number(setObj.sampleCount || 0);
-    document.getElementById("seted-pass-percent").value = isNew ? (defaultCat === "RETAKE" ? 60 : 0) : Number(setObj.passScorePercent || 0);
+    document.getElementById("seted-sample-count").value = isNew ? 0 : Number(setObj.sampleCount || 0);
+    document.getElementById("seted-pass-percent").value = isNew ? 0 : Number(setObj.passScorePercent || 0);
     const sourceSel = document.getElementById("seted-source-sheet");
     if (sourceSel) {
       const currentVal = isNew ? "" : String(setObj.sourceSheet || "").trim();
@@ -2300,7 +2301,7 @@
 
   function updateAddQuestionNumSlotPreview(row, spec) {
     if (!row) return;
-    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const activeSpec = spec || getNumericFormatSpec("LESSON");
     const valsInp = row.querySelector(".addq-slot-vals-input");
     const prevEl = row.querySelector(".addq-num-slot-preview");
     if (!valsInp || !prevEl) return;
@@ -2332,7 +2333,7 @@
   }
 
   function createAddQuestionNumSlotRow(labelVal, valsStr, spec) {
-    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const activeSpec = spec || getNumericFormatSpec("LESSON");
     const row = document.createElement("div");
     row.className = "addq-num-slot-row";
 
@@ -2411,7 +2412,7 @@
   function populateAddQuestionNumBuilder(correctAnswer, answerLabels, spec) {
     const listEl = document.getElementById("addq-num-slots-list");
     if (!listEl) return;
-    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const activeSpec = spec || getNumericFormatSpec("LESSON");
     listEl.innerHTML = "";
     const parsed = parseClientNumericAnswerKey(correctAnswer, { ...activeSpec, allowMulti: true }, false);
     const labels = Array.isArray(answerLabels) ? answerLabels : [];
@@ -2434,7 +2435,7 @@
     if (!rows.length || rows.length > 6) {
       return { ok: false, error: "คำตอบอัตนัยต้องมีตั้งแต่ 1 ถึง 6 ช่องคำตอบ" };
     }
-    const activeSpec = spec || getNumericFormatSpec("RETAKE");
+    const activeSpec = spec || getNumericFormatSpec("LESSON");
     const slotCanonicals = [];
     const labels = [];
 
@@ -2480,10 +2481,9 @@
     const sel = document.getElementById("addq-target-set");
     if (!sel) return;
     const allSets = getAllExamSetsList().filter(function (item) {
-      return !item.sourceSheet || item.sourceSheet === "Questions_Bank";
+      return item.category !== "RETAKE" && (!item.sourceSheet || item.sourceSheet === "Questions_Bank");
     });
     const catLabels = {
-      RETAKE: "ซ่อมสอบ",
       LESSON: "ทบทวนบทเรียน",
       MIDTERM: "กลางภาค",
       FINAL: "ปลายภาค",
@@ -4056,11 +4056,7 @@
     document.getElementById("seted-category").addEventListener("change", function (ev) {
       if (state.admin.editingSetOriginalId) return;
       const val = ev.target.value;
-      if (val === "RETAKE") {
-        document.getElementById("seted-duration").value = 0;
-        document.getElementById("seted-sample-count").value = 10;
-        document.getElementById("seted-pass-percent").value = 60;
-      } else if (val === "LESSON") {
+      if (val === "LESSON") {
         document.getElementById("seted-duration").value = 0;
         document.getElementById("seted-sample-count").value = 0;
         document.getElementById("seted-pass-percent").value = 0;

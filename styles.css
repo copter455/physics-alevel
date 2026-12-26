@@ -2336,7 +2336,7 @@ button, input, select, textarea {
 
 .pillar-hub-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -2376,16 +2376,6 @@ button, input, select, textarea {
 .pillar-card:focus-visible {
   outline: 3px solid var(--brand-blue);
   outline-offset: 2px;
-}
-
-.pillar-card.pillar-retake {
-  background: linear-gradient(180deg, hsl(14, 92%, 97.5%) 0%, var(--bg-surface) 44%);
-}
-.pillar-card.pillar-retake::before {
-  background: hsl(14, 80%, 48%);
-}
-.pillar-card.pillar-retake:hover {
-  border-color: hsl(14, 78%, 54%);
 }
 
 .pillar-card.pillar-review {
@@ -2434,11 +2424,6 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.pillar-retake .pillar-icon-box {
-  background: hsl(14, 90%, 92%);
-  color: hsl(14, 80%, 42%);
 }
 
 .pillar-review .pillar-icon-box {
@@ -2505,9 +2490,6 @@ button, input, select, textarea {
   color: var(--brand-navy);
 }
 
-.pillar-retake .pillar-cta-text {
-  color: hsl(14, 80%, 40%);
-}
 .pillar-review .pillar-cta-text {
   color: hsl(172, 74%, 26%);
 }
@@ -2564,11 +2546,6 @@ button, input, select, textarea {
   margin-bottom: 16px;
 }
 
-.portal-detail-banner.banner-retake {
-  border-left-color: hsl(14, 80%, 48%);
-  background: hsl(14, 92%, 97.5%);
-}
-
 .portal-detail-banner.banner-review {
   border-left-color: hsl(172, 72%, 30%);
   background: hsl(170, 68%, 96.5%);
@@ -2586,11 +2563,6 @@ button, input, select, textarea {
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-bottom: 4px;
-}
-
-.set-cat-badge.cat-retake {
-  background: hsl(14, 92%, 93%);
-  color: hsl(12, 78%, 36%);
 }
 
 .set-cat-badge.cat-lesson {
