@@ -3,7 +3,7 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.94.0",
+  ASSET_VERSION: "3.95.0",
 
   // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
