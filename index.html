@@ -22,7 +22,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.117.0" />
+  <link rel="stylesheet" href="styles.css?v=3.118.0" />
 </head>
 <body>
 
@@ -413,8 +413,9 @@
                 </span>
               </div>
               <h3 class="pillar-title" style="margin-top: 14px;">คลังข้อสอบ</h3>
-              <p class="pillar-desc">คลังโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท อ่านโจทย์และเปิดดูเฉลยละเอียดได้ทันที ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา</p>
+              <p class="pillar-desc">คลังโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท เรียงโจทย์จากง่ายไปยาก อ่านโจทย์และเปิดดูเฉลยละเอียดได้ทันที ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา</p>
               <div class="pillar-preview-tags">
+                <span class="pillar-preview-chip qbank-diff-chip">📶 เรียงจากง่ายไปยาก</span>
                 <span class="pillar-preview-chip">20 บทเรียน สสวท.</span>
                 <span class="pillar-preview-chip">เปิดดูเฉลยรายข้อ</span>
                 <span class="pillar-preview-chip">ไม่จับเวลา • ไม่มีคะแนน</span>
@@ -536,13 +537,20 @@
     </div>
 
     <section class="card qbank-header-card">
-      <div class="qbank-header-kicker">หมวดที่ 4 • คลังข้อสอบ สสวท. (ไม่มีตัวเลือก • ไม่มีคะแนน • ไม่จับเวลา)</div>
+      <div class="qbank-header-kicker">หมวดที่ 4 • คลังข้อสอบ สสวท. • เรียงจากง่ายไปยาก (ไม่มีตัวเลือก • ไม่มีคะแนน • ไม่จับเวลา)</div>
       <h1 id="qbank-view-title" class="card-title" style="margin: 4px 0 6px 0;">คลังข้อสอบ</h1>
+      <div class="qbank-order-banner" role="note">📶 เรียงจากง่ายไปยาก • ไล่ระดับตั้งแต่ข้อพื้นฐาน (ง่าย) → ปานกลาง → ท้าทาย (ยาก)</div>
       <p id="qbank-view-subtitle" class="card-subtitle" style="margin: 0;">กำลังโหลด...</p>
 
       <div class="qbank-toolbar">
         <div class="qbank-search-box">
           <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, PAT2, โควตา)..." />
+        </div>
+        <div id="qbank-diff-filter" class="qbank-diff-filter" role="group" aria-label="กรองตามระดับความยาก">
+          <button type="button" class="qbank-diff-btn active" data-qbank-diff="ALL">ทั้งหมด</button>
+          <button type="button" class="qbank-diff-btn is-d1" data-qbank-diff="1">ง่าย</button>
+          <button type="button" class="qbank-diff-btn is-d2" data-qbank-diff="2">ปานกลาง</button>
+          <button type="button" class="qbank-diff-btn is-d3" data-qbank-diff="3">ยาก</button>
         </div>
         <div class="qbank-jump-box">
           <input id="qbank-jump-input" type="number" min="1" class="form-input qbank-jump-input" placeholder="ไปข้อที่..." aria-label="ข้ามไปข้อที่" />
@@ -587,7 +595,7 @@
             ไปข้อที่ยังไม่เปิดดูถัดไป →
           </button>
 
-          <div id="qbank-palette-caption" class="qbank-palette-caption">เลือกข้อในบทนี้ (0 ข้อ)</div>
+          <div id="qbank-palette-caption" class="qbank-palette-caption">เลือกข้อในบทนี้ • เรียงจากง่ายไปยาก (0 ข้อ)</div>
           <div id="qbank-palette-grid" class="qbank-palette-grid" role="list"></div>
 
           <div class="qbank-palette-legend">
@@ -604,7 +612,7 @@
     <div id="modal-qbank-palette" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="เลือกข้อในคลังข้อสอบ">
       <div class="modal-card qbank-mob-palette-card">
         <div class="qbank-mob-palette-head">
-          <h3 style="margin:0; font-size:17px;">เลือกข้อในบทนี้</h3>
+          <h3 style="margin:0; font-size:17px;">เลือกข้อในบทนี้ • เรียงจากง่ายไปยาก</h3>
           <button id="btn-qbank-close-mob-palette" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
         </div>
         <div id="qbank-mob-palette-grid" class="qbank-palette-grid qbank-palette-grid-mob"></div>
@@ -1060,8 +1068,8 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.117.0"></script>
-  <script src="qbank.js?v=3.117.0"></script>
-  <script src="app.js?v=3.117.0"></script>
+  <script src="config.js?v=3.118.0"></script>
+  <script src="qbank.js?v=3.118.0"></script>
+  <script src="app.js?v=3.118.0"></script>
 </body>
 </html>

@@ -4985,3 +4985,102 @@ button, input, select, textarea {
     display: inline-flex;
   }
 }
+
+/* QBank Difficulty Ordering & Badges (v3.118.0) */
+.qbank-diff-chip {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+  font-weight: 700 !important;
+}
+.qbank-order-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #ecfdf5 0%, #fffbeb 52%, #fff1f2 100%);
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+.qbank-ch-order-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+.qbank-diff-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+.qbank-diff-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary, #475569);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.qbank-diff-btn:hover {
+  background: #ffffff;
+  color: var(--ink-primary, #0f172a);
+}
+.qbank-diff-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+.qbank-diff-btn.is-d1.active {
+  background: #059669;
+  color: #ffffff;
+}
+.qbank-diff-btn.is-d2.active {
+  background: #d97706;
+  color: #ffffff;
+}
+.qbank-diff-btn.is-d3.active {
+  background: #e11d48;
+  color: #ffffff;
+}
+.qbank-diff-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.qbank-diff-pill.diff-1 {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.qbank-diff-pill.diff-2 {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.qbank-diff-pill.diff-3 {
+  background: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+

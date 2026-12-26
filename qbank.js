@@ -1,6 +1,6 @@
 /**
- * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.117.0)
- * แสดงโจทย์แยกตามบทเรียน พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
+ * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.118.0)
+ * แสดงโจทย์แยกตามบทเรียน เรียงจากง่ายไปยาก พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
  * ใช้ PDF.js เรนเดอร์โจทย์และเฉลยแบบคมชัดระดับเวกเตอร์บน Safari (iPad/iPhone/Mac) และคอมพิวเตอร์
  */
 (function () {
@@ -23,6 +23,7 @@
     allItems: [],
     filteredItems: [],
     searchQuery: "",
+    difficultyFilter: "ALL",
     onlyWithSolution: false,
     currentIndex: 0,
     visitedIds: {},
@@ -30,6 +31,13 @@
     observer: null,
     renderToken: 0,
   };
+
+  function getDifficultyMeta(d) {
+    const level = Number(d);
+    if (level === 1) return { level: 1, short: "ง่าย", label: "ระดับ: ง่าย", cls: "diff-1" };
+    if (level === 3) return { level: 3, short: "ยาก", label: "ระดับ: ยาก", cls: "diff-3" };
+    return { level: 2, short: "ปานกลาง", label: "ระดับ: ปานกลาง", cls: "diff-2" };
+  }
 
   function escapeHtml(str) {
     return String(str == null ? "" : str)
@@ -59,7 +67,7 @@
   function loadIndex() {
     if (qState.indexData) return Promise.resolve(qState.indexData);
     if (qState.indexPromise) return qState.indexPromise;
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.117.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.118.0";
     qState.indexPromise = fetch("data/qbank/index.json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดข้อมูลคลังข้อสอบไม่สำเร็จ (HTTP " + res.status + ")");
@@ -81,7 +89,7 @@
     const key = String(chNo);
     if (qState.chapterCache[key]) return Promise.resolve(qState.chapterCache[key]);
     const pad = String(chNo).padStart(2, "0");
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.117.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.118.0";
     return fetch("data/qbank/ch" + pad + ".json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดโจทย์บทที่ " + chNo + " ไม่สำเร็จ");
@@ -373,6 +381,7 @@
           '<span class="qbank-ch-sol-pill">มีเฉลย ' +
           Number(meta.solCount).toLocaleString("th-TH") +
           " ข้อ</span>" +
+          '<span class="qbank-ch-order-pill">📶 ง่าย→ยาก</span>' +
           '<span class="qbank-ch-cta">เปิดดูโจทย์ →</span>' +
           "</div>" +
           "</button>";
@@ -428,9 +437,18 @@
       .join("");
   }
 
+  function syncDiffFilterButtons() {
+    const wrap = document.getElementById("qbank-diff-filter");
+    if (!wrap) return;
+    wrap.querySelectorAll("[data-qbank-diff]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-qbank-diff") === qState.difficultyFilter);
+    });
+  }
+
   function openChapter(chNo) {
     qState.currentChapter = Number(chNo);
     qState.searchQuery = "";
+    qState.difficultyFilter = "ALL";
     qState.onlyWithSolution = false;
     qState.currentIndex = 0;
     qState.visitedIds = {};
@@ -438,6 +456,7 @@
 
     const searchInp = document.getElementById("qbank-search-input");
     if (searchInp) searchInp.value = "";
+    syncDiffFilterButtons();
     const solOnlyChk = document.getElementById("qbank-only-sol");
     if (solOnlyChk) solOnlyChk.checked = false;
     const jumpInp = document.getElementById("qbank-jump-input");
@@ -447,7 +466,7 @@
     const titleEl = document.getElementById("qbank-view-title");
     const subEl = document.getElementById("qbank-view-subtitle");
     if (titleEl) titleEl.textContent = "บทที่ " + chInfo.no + " • " + chInfo.name;
-    if (subEl) subEl.textContent = "กำลังโหลดรายการโจทย์และเฉลย...";
+    if (subEl) subEl.textContent = "เรียงจากง่ายไปยาก • กำลังโหลดรายการโจทย์และเฉลย...";
 
     const bridge = window.__PHYSICS_APP_BRIDGE__;
     if (bridge && typeof bridge.showView === "function") {
@@ -499,10 +518,13 @@
   function applyFiltersAndRender() {
     const q = String(qState.searchQuery || "").trim().toLowerCase();
     const onlySol = Boolean(qState.onlyWithSolution);
+    const diffFilter = String(qState.difficultyFilter || "ALL");
 
     qState.filteredItems = qState.allItems.filter(function (item, idx) {
       if (onlySol && (!item.s || !item.s.length)) return false;
+      if (diffFilter !== "ALL" && String(item.d || 2) !== diffFilter) return false;
       if (!q) return true;
+      const dMeta = getDifficultyMeta(item.d);
       const hay = (
         "ข้อ " +
         (idx + 1) +
@@ -510,6 +532,8 @@
         (item.id || "") +
         " " +
         (item.src || "") +
+        " " +
+        dMeta.short +
         " " +
         (item.p || "")
       ).toLowerCase();
@@ -531,7 +555,7 @@
           ? " • แสดงตามตัวกรอง " + qState.filteredItems.length + " ข้อ"
           : "";
       subEl.textContent =
-        "ทั้งหมด " +
+        "เรียงจากง่ายไปยาก • ทั้งหมด " +
         qState.allItems.length +
         " ข้อ (มีเฉลย " +
         solCount +
@@ -565,7 +589,7 @@
     if (elUnseen) elUnseen.textContent = String(unseenCnt);
 
     const capEl = document.getElementById("qbank-palette-caption");
-    if (capEl) capEl.textContent = "เลือกข้อในบทนี้ (ทั้งหมด " + total + " ข้อ)";
+    if (capEl) capEl.textContent = "เลือกข้อในบทนี้ • เรียงจากง่ายไปยาก (ทั้งหมด " + total + " ข้อ)";
 
     const mobPos = document.getElementById("qbank-mob-pos-text");
     if (mobPos) mobPos.textContent = total > 0 ? (qState.currentIndex + 1) + "/" + total : "0/0";
@@ -581,6 +605,7 @@
         const isSol = Boolean(qState.openSolutions[it.id]);
         const isSeen = !isSol && Boolean(qState.visitedIds[it.id]);
         const sub = shortSourceLabel(it.src);
+        const dMeta = getDifficultyMeta(it.d);
         const cls =
           "qbank-pal-btn" +
           (isSol ? " is-sol" : isSeen ? " is-seen" : "") +
@@ -592,6 +617,8 @@
           i +
           '" title="ข้อที่ ' +
           (i + 1) +
+          " • " +
+          dMeta.label +
           (it.src ? " • " + escapeHtml(it.src) : "") +
           '">' +
           '<span class="qbank-pal-no">' +
@@ -665,6 +692,13 @@
     const hasSol = Boolean(item.s && item.s.length > 0);
     const isOpen = Boolean(qState.openSolutions[item.id]);
     const chInfo = getChapterInfo(qState.currentChapter);
+    const dMeta = getDifficultyMeta(item.d);
+    const diffBadge =
+      '<span class="qbank-diff-pill ' +
+      dMeta.cls +
+      '">' +
+      escapeHtml(dMeta.label) +
+      "</span>";
     const srcBadge = item.src
       ? '<span class="qbank-src-pill">' + escapeHtml(item.src) + "</span>"
       : "";
@@ -684,6 +718,7 @@
       " / " +
       total +
       "</span>" +
+      diffBadge +
       srcBadge +
       '<span class="qbank-ref-code">' +
       refHint +
@@ -840,6 +875,20 @@
         qState.onlyWithSolution = Boolean(onlySolChk.checked);
         qState.currentIndex = 0;
         applyFiltersAndRender();
+      });
+    }
+
+    const diffFilterWrap = document.getElementById("qbank-diff-filter");
+    if (diffFilterWrap) {
+      diffFilterWrap.querySelectorAll("[data-qbank-diff]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const nextDiff = btn.getAttribute("data-qbank-diff") || "ALL";
+          if (nextDiff === qState.difficultyFilter) return;
+          qState.difficultyFilter = nextDiff;
+          syncDiffFilterButtons();
+          qState.currentIndex = 0;
+          applyFiltersAndRender();
+        });
       });
     }
 

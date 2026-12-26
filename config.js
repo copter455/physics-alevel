@@ -3,7 +3,7 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.117.0",
+  ASSET_VERSION: "3.118.0",
 
   // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
@@ -44,9 +44,9 @@ window.APP_CONFIG = {
     QBANK: {
       id: "QBANK",
       orderLabel: "04",
-      kicker: "หมวดที่ 4 / 4 • คลังข้อสอบ",
+      kicker: "หมวดที่ 4 / 4 • คลังข้อสอบ • เรียงจากง่ายไปยาก",
       title: "คลังข้อสอบ",
-      subtitle: "รวมโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท เปิดอ่านโจทย์และกดดูเฉลยละเอียดได้ทันที (ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา)",
+      subtitle: "รวมโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท เรียงจากง่ายไปยาก เปิดอ่านโจทย์และกดดูเฉลยละเอียดได้ทันที (ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา)",
       categories: ["QBANK"],
       defaultSub: "QBANK"
     }
