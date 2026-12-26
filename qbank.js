@@ -1,6 +1,6 @@
 /**
- * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน (v3.119.0)
- * แสดงโจทย์แยกตามบทเรียน เรียงจากง่ายไปยาก พร้อมปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ (ไม่มีตัวเลือกกดตอบ ไม่มีคะแนน ไม่มีจับเวลา)
+ * คลังข้อสอบฟิสิกส์ สสวท. 20 บทเรียน + 2 บทเสริม (v3.120.0)
+ * แสดงโจทย์แยกตามบทเรียน เรียงจากง่ายไปยาก พร้อมตัวกรองแหล่งโจทย์ (ชุดเดิม / Absolute Physics) และปุ่มเปิด-ซ่อนเฉลยละเอียดรายข้อ
  * ใช้ PDF.js เรนเดอร์โจทย์และเฉลยแบบคมชัดระดับเวกเตอร์บน Safari (iPad/iPhone/Mac) และคอมพิวเตอร์
  */
 (function () {
@@ -24,6 +24,7 @@
     filteredItems: [],
     searchQuery: "",
     difficultyFilter: "ALL",
+    sourceFilter: "ALL",
     onlyWithSolution: false,
     currentIndex: 0,
     visitedIds: {},
@@ -31,6 +32,19 @@
     observer: null,
     renderToken: 0,
   };
+
+  function isAbsItem(item) {
+    if (!item) return false;
+    return (
+      String(item.b || "").indexOf("abs_") === 0 ||
+      String(item.id || "").indexOf("ABS-") === 0
+    );
+  }
+
+  function getChapterBadge(ch) {
+    if (ch && ch.badgeLabel) return ch.badgeLabel;
+    return "บทที่ " + (ch && ch.no != null ? ch.no : "");
+  }
 
   function getDifficultyMeta(d) {
     const level = Number(d);
@@ -49,7 +63,9 @@
   }
 
   function getChaptersConfig() {
-    return (window.APP_CONFIG && window.APP_CONFIG.CHAPTERS) || [];
+    const base = (window.APP_CONFIG && window.APP_CONFIG.CHAPTERS) || [];
+    const extra = (window.APP_CONFIG && window.APP_CONFIG.QBANK_EXTRA_CHAPTERS) || [];
+    return base.concat(extra);
   }
 
   function getGroupsConfig() {
@@ -67,7 +83,7 @@
   function loadIndex() {
     if (qState.indexData) return Promise.resolve(qState.indexData);
     if (qState.indexPromise) return qState.indexPromise;
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.119.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.120.0";
     qState.indexPromise = fetch("data/qbank/index.json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดข้อมูลคลังข้อสอบไม่สำเร็จ (HTTP " + res.status + ")");
@@ -89,7 +105,7 @@
     const key = String(chNo);
     if (qState.chapterCache[key]) return Promise.resolve(qState.chapterCache[key]);
     const pad = String(chNo).padStart(2, "0");
-    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.119.0";
+    const v = (window.APP_CONFIG && window.APP_CONFIG.ASSET_VERSION) || "3.120.0";
     return fetch("data/qbank/ch" + pad + ".json?v=" + encodeURIComponent(v))
       .then(function (res) {
         if (!res.ok) throw new Error("โหลดโจทย์บทที่ " + chNo + " ไม่สำเร็จ");
@@ -143,7 +159,10 @@
         if (!res || !res.ok || !res.base64) {
           const msg = (res && res.error) || "โหลดไฟล์คลังข้อสอบจาก Google Drive ไม่สำเร็จ";
           if (msg.indexOf("getQBankPdf") !== -1) {
-            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.17 ก่อนใช้งานคลังข้อสอบ");
+            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.22.0 ก่อนใช้งานคลังข้อสอบ");
+          }
+          if (msg.indexOf("ไม่พบชุดคลังข้อสอบที่ระบุ") !== -1 && String(bookId).indexOf("abs_") === 0) {
+            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.22.0 1 ครั้ง เพื่อให้ระบบดึงไฟล์โจทย์ Absolute Physics จาก Google Drive ได้");
           }
           throw new Error(msg);
         }
@@ -278,18 +297,18 @@
     if (!el) return;
     if (qState.indexData) {
       el.textContent =
-        "ครบ 20 บท สสวท. • " +
+        "20 บท สสวท. + 2 บทเสริม • " +
         Number(qState.indexData.totalQuestions || 0).toLocaleString("th-TH") +
         " ข้อ";
     } else {
-      el.textContent = "ครบ 20 บท สสวท.";
+      el.textContent = "20 บท สสวท. + 2 บทเสริม";
     }
   }
 
   function getSummaryText() {
     if (qState.indexData) {
       return (
-        "ครบ 20 บท สสวท. • " +
+        "20 บท สสวท. + 2 บทเสริม • " +
         Number(qState.indexData.totalQuestions || 0).toLocaleString("th-TH") +
         " ข้อ"
       );
@@ -334,7 +353,8 @@
       const chInGrp = chapters.filter(function (ch) {
         if (Number(ch.groupNo) !== Number(grp.groupNo)) return false;
         if (!q) return true;
-        const label = ("บทที่ " + ch.no + " " + ch.name).toLowerCase();
+        const badge = getChapterBadge(ch);
+        const label = (badge + " บทที่ " + ch.no + " " + ch.name + (ch.isExtra ? " เสริม absolute" : "")).toLowerCase();
         return label.indexOf(q) !== -1;
       });
       if (!chInGrp.length) return;
@@ -361,14 +381,21 @@
 
       chInGrp.forEach(function (ch) {
         totalShown += 1;
-        const meta = countMap[ch.no] || { count: 0, solCount: 0 };
+        const meta = countMap[ch.no] || { count: 0, solCount: 0, absCount: 0 };
+        const isExtra = Boolean(ch.isExtra);
+        const badgeText = getChapterBadge(ch);
+        const absCount = Number(meta.absCount || 0);
         html +=
-          '<button type="button" class="qbank-chapter-card" data-qbank-ch="' +
+          '<button type="button" class="qbank-chapter-card' +
+          (isExtra ? " is-extra" : "") +
+          '" data-qbank-ch="' +
           ch.no +
           '">' +
           '<div class="qbank-ch-top">' +
-          '<span class="qbank-ch-badge">บทที่ ' +
-          ch.no +
+          '<span class="qbank-ch-badge' +
+          (isExtra ? " is-extra" : "") +
+          '">' +
+          escapeHtml(badgeText) +
           "</span>" +
           '<span class="qbank-ch-count">' +
           Number(meta.count).toLocaleString("th-TH") +
@@ -378,9 +405,16 @@
           escapeHtml(ch.name) +
           "</div>" +
           '<div class="qbank-ch-foot">' +
-          '<span class="qbank-ch-sol-pill">มีเฉลย ' +
-          Number(meta.solCount).toLocaleString("th-TH") +
-          " ข้อ</span>" +
+          (Number(meta.solCount || 0) > 0
+            ? '<span class="qbank-ch-sol-pill">มีเฉลย ' +
+              Number(meta.solCount).toLocaleString("th-TH") +
+              " ข้อ</span>"
+            : '<span class="qbank-ch-abs-pill">รอเฉลย PDF</span>') +
+          (absCount > 0 && !isExtra
+            ? '<span class="qbank-ch-abs-pill">+Abs ' +
+              absCount.toLocaleString("th-TH") +
+              "</span>"
+            : "") +
           '<span class="qbank-ch-order-pill">📶 ง่าย→ยาก</span>' +
           '<span class="qbank-ch-cta">เปิดดูโจทย์ →</span>' +
           "</div>" +
@@ -426,8 +460,8 @@
           ch.no +
           '"' +
           selected +
-          ">บทที่ " +
-          ch.no +
+          ">" +
+          escapeHtml(getChapterBadge(ch)) +
           ": " +
           escapeHtml(ch.name) +
           cnt +
@@ -445,10 +479,34 @@
     });
   }
 
+  function syncSourceFilterButtons() {
+    const wrap = document.getElementById("qbank-source-filter");
+    if (!wrap) return;
+    const total = qState.allItems.length;
+    let absCnt = 0;
+    qState.allItems.forEach(function (it) {
+      if (isAbsItem(it)) absCnt++;
+    });
+    const origCnt = total - absCnt;
+    const showGroup = absCnt > 0 && origCnt > 0;
+    wrap.classList.toggle("hidden", !showGroup);
+    if (!showGroup && qState.sourceFilter !== "ALL") {
+      qState.sourceFilter = "ALL";
+    }
+    wrap.querySelectorAll("[data-qbank-src]").forEach(function (btn) {
+      const code = btn.getAttribute("data-qbank-src");
+      btn.classList.toggle("active", code === qState.sourceFilter);
+      if (code === "ALL") btn.textContent = "ทุกชุด (" + total + ")";
+      if (code === "ORIG") btn.textContent = "ชุดเดิม (" + origCnt + ")";
+      if (code === "ABS") btn.textContent = "Absolute (" + absCnt + ")";
+    });
+  }
+
   function openChapter(chNo) {
     qState.currentChapter = Number(chNo);
     qState.searchQuery = "";
     qState.difficultyFilter = "ALL";
+    qState.sourceFilter = "ALL";
     qState.onlyWithSolution = false;
     qState.currentIndex = 0;
     qState.visitedIds = {};
@@ -465,7 +523,7 @@
     const chInfo = getChapterInfo(chNo);
     const titleEl = document.getElementById("qbank-view-title");
     const subEl = document.getElementById("qbank-view-subtitle");
-    if (titleEl) titleEl.textContent = "บทที่ " + chInfo.no + " • " + chInfo.name;
+    if (titleEl) titleEl.textContent = getChapterBadge(chInfo) + " • " + chInfo.name;
     if (subEl) subEl.textContent = "เรียงจากง่ายไปยาก • กำลังโหลดรายการโจทย์และเฉลย...";
 
     const bridge = window.__PHYSICS_APP_BRIDGE__;
@@ -482,8 +540,8 @@
     const listEl = document.getElementById("qbank-questions-list");
     if (listEl) {
       listEl.innerHTML =
-        '<div class="card" style="text-align:center;padding:36px;">กำลังโหลดโจทย์บทที่ ' +
-        chNo +
+        '<div class="card" style="text-align:center;padding:36px;">กำลังโหลดโจทย์' +
+        escapeHtml(getChapterBadge(chInfo)) +
         "...</div>";
     }
 
@@ -492,6 +550,7 @@
         const chData = res[1];
         populateChapterSwitcher(chNo);
         qState.allItems = (chData && chData.items) || [];
+        syncSourceFilterButtons();
         applyFiltersAndRender();
       })
       .catch(function (err) {
@@ -504,7 +563,10 @@
       });
   }
 
-  function shortSourceLabel(src) {
+  function shortSourceLabel(src, item) {
+    if (item && isAbsItem(item)) {
+      return "Abs " + item.n;
+    }
     const s = String(src || "").trim();
     if (!s) return "";
     // ย่อป้ายที่มาให้พอดีช่องปุ่ม เช่น "PAT2 มี.ค. 52" -> "PAT2 52", "Ent'31" -> "Ent'31"
@@ -519,9 +581,12 @@
     const q = String(qState.searchQuery || "").trim().toLowerCase();
     const onlySol = Boolean(qState.onlyWithSolution);
     const diffFilter = String(qState.difficultyFilter || "ALL");
+    const srcFilter = String(qState.sourceFilter || "ALL");
 
     qState.filteredItems = qState.allItems.filter(function (item, idx) {
       if (onlySol && (!item.s || !item.s.length)) return false;
+      if (srcFilter === "ORIG" && isAbsItem(item)) return false;
+      if (srcFilter === "ABS" && !isAbsItem(item)) return false;
       if (diffFilter !== "ALL" && String(item.d || 2) !== diffFilter) return false;
       if (!q) return true;
       const dMeta = getDifficultyMeta(item.d);
@@ -532,6 +597,8 @@
         (item.id || "") +
         " " +
         (item.src || "") +
+        " " +
+        (isAbsItem(item) ? "absolute abs ข้อเดิม " + item.n : "ชุดเดิม") +
         " " +
         dMeta.short +
         " " +
@@ -604,7 +671,7 @@
         const isCur = i === qState.currentIndex;
         const isSol = Boolean(qState.openSolutions[it.id]);
         const isSeen = !isSol && Boolean(qState.visitedIds[it.id]);
-        const sub = shortSourceLabel(it.src);
+        const sub = shortSourceLabel(it.src, it);
         const dMeta = getDifficultyMeta(it.d);
         const cls =
           "qbank-pal-btn" +
@@ -619,7 +686,7 @@
           (i + 1) +
           " • " +
           dMeta.label +
-          (it.src ? " • " + escapeHtml(it.src) : "") +
+          (isAbsItem(it) ? " • Absolute Physics (ข้อเดิม " + it.n + ")" : it.src ? " • " + escapeHtml(it.src) : "") +
           '">' +
           '<span class="qbank-pal-no">' +
           (i + 1) +
@@ -689,6 +756,7 @@
     qState.visitedIds[item.id] = true;
 
     const displayNo = idx + 1;
+    const isAbs = isAbsItem(item);
     const hasSol = Boolean(item.s && item.s.length > 0);
     const isOpen = Boolean(qState.openSolutions[item.id]);
     const chInfo = getChapterInfo(qState.currentChapter);
@@ -700,12 +768,20 @@
       escapeHtml(dMeta.label) +
       "</span>";
     const srcBadge = item.src
-      ? '<span class="qbank-src-pill">' + escapeHtml(item.src) + "</span>"
+      ? '<span class="qbank-src-pill' +
+        (isAbs ? " is-abs" : "") +
+        '">' +
+        escapeHtml(item.src) +
+        "</span>"
       : "";
     const bookMeta =
       qState.indexData && qState.indexData.books && qState.indexData.books[item.b];
-    const refHint =
-      "รหัส " + escapeHtml(item.id) + (bookMeta ? " • " + escapeHtml(bookMeta.label) : "");
+    const refHint = isAbs
+      ? "รหัส " + escapeHtml(item.id) + " • ข้อเดิม " + escapeHtml(item.n)
+      : "รหัส " + escapeHtml(item.id) + (bookMeta ? " • " + escapeHtml(bookMeta.label) : "");
+    const noSolText = isAbs
+      ? "รออัปโหลดไฟล์เฉลย PDF จากครูผู้สอน"
+      : "ข้อนี้ยังไม่มีเฉลยในเอกสารต้นฉบับ";
 
     listEl.innerHTML =
       '<article class="card qbank-question-card" data-qid="' +
@@ -740,7 +816,7 @@
           '">' +
           (isOpen ? "🙈 ซ่อนเฉลย" : "👁️ ดูเฉลยข้อนี้") +
           "</button>"
-        : '<span class="qbank-no-sol-badge">ข้อนี้ยังไม่มีเฉลยในเอกสารต้นฉบับ</span>') +
+        : '<span class="qbank-no-sol-badge">' + noSolText + "</span>") +
       "</div>" +
       (hasSol
         ? '<div class="qbank-solution-box' +
@@ -762,13 +838,14 @@
       renderRegionsIntoContainer(qWrap, item.b, item.q, token);
     }
 
-    // Bind solution toggle
+    // Bind solution toggle (รองรับแยกไฟล์เฉลย PDF ในอนาคตผ่าน item.sb)
+    const solBookId = item.sb || item.b;
     const toggleBtn = document.getElementById("btn-qbank-toggle-cur-sol");
     const solBox = document.getElementById("qbank-cur-sol-box");
     const sWrap = document.getElementById("qbank-cur-s-canvas");
     if (toggleBtn && solBox && sWrap) {
       if (isOpen) {
-        renderRegionsIntoContainer(sWrap, item.b, item.s, token);
+        renderRegionsIntoContainer(sWrap, solBookId, item.s, token);
       }
       toggleBtn.addEventListener("click", function () {
         const nowOpen = solBox.classList.toggle("hidden") === false;
@@ -778,7 +855,7 @@
           toggleBtn.classList.remove("btn-primary");
           toggleBtn.classList.add("btn-secondary");
           toggleBtn.setAttribute("aria-expanded", "true");
-          renderRegionsIntoContainer(sWrap, item.b, item.s, token);
+          renderRegionsIntoContainer(sWrap, solBookId, item.s, token);
         } else {
           delete qState.openSolutions[item.id];
           toggleBtn.textContent = "👁️ ดูเฉลยข้อนี้";
@@ -800,8 +877,8 @@
             questionOrder: displayNo,
             qNo: displayNo,
             setId: "QBANK_CH" + String(qState.currentChapter).padStart(2, "0"),
-            setTitle: "คลังข้อสอบ • บทที่ " + chInfo.no + " " + chInfo.name,
-            chapter: "บทที่ " + chInfo.no + " " + chInfo.name,
+            setTitle: "คลังข้อสอบ • " + getChapterBadge(chInfo) + " " + chInfo.name,
+            chapter: getChapterBadge(chInfo) + " " + chInfo.name,
             attemptId: "",
             sourceView: "QBANK",
           });
@@ -886,6 +963,20 @@
           if (nextDiff === qState.difficultyFilter) return;
           qState.difficultyFilter = nextDiff;
           syncDiffFilterButtons();
+          qState.currentIndex = 0;
+          applyFiltersAndRender();
+        });
+      });
+    }
+
+    const srcFilterWrap = document.getElementById("qbank-source-filter");
+    if (srcFilterWrap) {
+      srcFilterWrap.querySelectorAll("[data-qbank-src]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const nextSrc = btn.getAttribute("data-qbank-src") || "ALL";
+          if (nextSrc === qState.sourceFilter) return;
+          qState.sourceFilter = nextSrc;
+          syncSourceFilterButtons();
           qState.currentIndex = 0;
           applyFiltersAndRender();
         });

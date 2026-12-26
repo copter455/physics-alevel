@@ -1647,7 +1647,7 @@
       if (groupChipsEl) {
         groupChipsEl.classList.remove("hidden");
         const qGroupDefs = [
-          { val: "ALL", label: "ทุกกลุ่มสาระ (20 บท)" },
+          { val: "ALL", label: "ทุกกลุ่มสาระ (20 บท + 2 เสริม)" },
           { val: "1", label: "1. กลศาสตร์" },
           { val: "2", label: "2. คลื่นและแสง" },
           { val: "3", label: "3. ไฟฟ้าและแม่เหล็ก" },

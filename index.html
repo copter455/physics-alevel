@@ -22,7 +22,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.119.0" />
+  <link rel="stylesheet" href="styles.css?v=3.120.0" />
 </head>
 <body>
 
@@ -386,10 +386,10 @@
                 </span>
               </div>
               <h3 class="pillar-title" style="margin-top: 14px;">คลังข้อสอบ</h3>
-              <p class="pillar-desc">คลังโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท เรียงโจทย์จากง่ายไปยาก อ่านโจทย์และเปิดดูเฉลยละเอียดได้ทันที ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา</p>
+              <p class="pillar-desc">คลังโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท + 2 บทเสริม (รวมชุด Absolute Physics) เรียงโจทย์จากง่ายไปยาก อ่านโจทย์และเปิดดูเฉลยละเอียดได้ทันที ไม่มีตัวเลือก ไม่มีคะแนน ไม่มีจับเวลา</p>
               <div class="pillar-preview-tags">
                 <span class="pillar-preview-chip qbank-diff-chip">📶 เรียงจากง่ายไปยาก</span>
-                <span class="pillar-preview-chip">20 บทเรียน สสวท.</span>
+                <span class="pillar-preview-chip">20 บท + 2 บทเสริม</span>
                 <span class="pillar-preview-chip">เปิดดูเฉลยรายข้อ</span>
                 <span class="pillar-preview-chip">ไม่จับเวลา • ไม่มีคะแนน</span>
               </div>
@@ -516,7 +516,12 @@
 
       <div class="qbank-toolbar">
         <div class="qbank-search-box">
-          <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, PAT2, โควตา)..." />
+          <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ, ที่มา หรือรหัสข้อ (เช่น Ent, PAT2, ABS-02-001)..." />
+        </div>
+        <div id="qbank-source-filter" class="qbank-source-filter hidden" role="group" aria-label="กรองตามแหล่งโจทย์">
+          <button type="button" class="qbank-src-btn active" data-qbank-src="ALL">ทุกชุด</button>
+          <button type="button" class="qbank-src-btn is-orig" data-qbank-src="ORIG">ชุดเดิม (มีเฉลย)</button>
+          <button type="button" class="qbank-src-btn is-abs" data-qbank-src="ABS">Absolute Physics</button>
         </div>
         <div id="qbank-diff-filter" class="qbank-diff-filter" role="group" aria-label="กรองตามระดับความยาก">
           <button type="button" class="qbank-diff-btn active" data-qbank-diff="ALL">ทั้งหมด</button>
@@ -1040,8 +1045,8 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.119.0"></script>
-  <script src="qbank.js?v=3.119.0"></script>
-  <script src="app.js?v=3.119.0"></script>
+  <script src="config.js?v=3.120.0"></script>
+  <script src="qbank.js?v=3.120.0"></script>
+  <script src="app.js?v=3.120.0"></script>
 </body>
 </html>
