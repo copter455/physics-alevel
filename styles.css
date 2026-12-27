@@ -6011,3 +6011,16 @@ button, input, select, textarea {
 [data-theme="dark"] .lightbox-backdrop img {
   filter: brightness(0.91) contrast(1.03);
 }
+
+/* Fix Google Sign-In iframe opaque white box artifact under color-scheme: dark */
+#google-signin-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+[data-theme="dark"] #google-signin-section,
+[data-theme="dark"] #google-signin-button,
+[data-theme="dark"] #google-signin-button iframe {
+  color-scheme: light;
+  background: transparent !important;
+}

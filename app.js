@@ -586,7 +586,7 @@
       theme: getCurrentTheme() === "dark" ? "filled_black" : "outline",
       size: "large",
       text: "signin_with",
-      shape: "rectangular",
+      shape: "pill",
       logo_alignment: "left",
       width: 320,
     });
