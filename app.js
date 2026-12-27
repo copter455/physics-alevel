@@ -28,7 +28,7 @@
     apiVersion: "",
     currentView: "view-auth",
     profileReturnView: "view-portal",
-    systemStatus: { isOpen: true, closedMessage: "" },
+    systemStatus: { isOpen: true, closedMessage: "", allowQuestionDownload: true },
     googleHint: { firstName: "", lastName: "" },
     isRegistered: false,
     profile: null,
@@ -525,8 +525,15 @@
         state.systemStatus = {
           isOpen: res.systemOpen,
           closedMessage: res.closedMessage || "",
+          allowQuestionDownload:
+            typeof res.allowQuestionDownload === "boolean"
+              ? res.allowQuestionDownload
+              : state.systemStatus.allowQuestionDownload !== false,
         };
         renderAuthClosedBanner();
+        if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+          window.QuestionDownloader.syncVisibility();
+        }
       }
     } catch (_) {}
   }
@@ -961,7 +968,14 @@
       state.systemStatus = {
         isOpen: data.systemStatus.isOpen !== false,
         closedMessage: data.systemStatus.closedMessage || "",
+        allowQuestionDownload:
+          typeof data.systemStatus.allowQuestionDownload === "boolean"
+            ? data.systemStatus.allowQuestionDownload
+            : !state.systemStatus || state.systemStatus.allowQuestionDownload !== false,
       };
+      if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+        window.QuestionDownloader.syncVisibility();
+      }
     }
     const prof = data.profile || null;
     const hasAll7ProfileFields = Boolean(
@@ -3500,6 +3514,9 @@
 
     updateProgressCounter();
     persistLocalExamProgress();
+    if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+      window.QuestionDownloader.syncVisibility();
+    }
   }
 
   function renderMcChoices(q) {
@@ -6524,6 +6541,57 @@
       pendingReportContext = null;
     }
 
+    const buildSanitizedExamItems = function () {
+      return (state.exam.questions || []).map(function (q) {
+        return {
+          questionText: q.questionText || "",
+          questionImageUrl: q.questionImageUrl || "",
+          questionType: q.questionType || "MC",
+          choices: Array.isArray(q.choices) ? q.choices.slice() : [],
+          choiceImages: Array.isArray(q.choiceImages) ? q.choiceImages.slice() : [],
+          numericSubCount: q.numericSubCount || 1,
+          numericSubLabels: Array.isArray(q.numericSubLabels) ? q.numericSubLabels.slice() : [],
+          sourceLabel: q.sourceLabel || "",
+          points: q.points || 0,
+          isOutOfScope: Boolean(q.isOutOfScope),
+        };
+      });
+    };
+
+    const btnDlExamCur = document.getElementById("btn-exam-download-cur");
+    if (btnDlExamCur) {
+      btnDlExamCur.addEventListener("click", function () {
+        if (!window.QuestionDownloader || typeof window.QuestionDownloader.openModal !== "function") return;
+        const items = buildSanitizedExamItems();
+        const title = state.exam.setTitle || "ชุดข้อสอบฟิสิกส์";
+        window.QuestionDownloader.openModal({
+          mode: "EXAM",
+          title: title,
+          filePrefix: title,
+          items: items,
+          currentIndex: state.exam.currentIndex || 0,
+          defaultScope: "SINGLE",
+        });
+      });
+    }
+
+    const btnDlExamSet = document.getElementById("btn-exam-download-set");
+    if (btnDlExamSet) {
+      btnDlExamSet.addEventListener("click", function () {
+        if (!window.QuestionDownloader || typeof window.QuestionDownloader.openModal !== "function") return;
+        const items = buildSanitizedExamItems();
+        const title = state.exam.setTitle || "ชุดข้อสอบฟิสิกส์";
+        window.QuestionDownloader.openModal({
+          mode: "EXAM",
+          title: title,
+          filePrefix: title,
+          items: items,
+          currentIndex: state.exam.currentIndex || 0,
+          defaultScope: "ALL",
+        });
+      });
+    }
+
     const btnReportExam = document.getElementById("btn-report-question");
     if (btnReportExam) {
       btnReportExam.addEventListener("click", function () {
@@ -6926,6 +6994,10 @@
     formatReadableNumericKey: formatReadableNumericKey,
     formatDisplayAlternatives: formatDisplayAlternatives,
     loadPastAttemptReview: loadPastAttemptReview,
+    isDownloadAllowed: function () {
+      if (state.isAdmin) return true;
+      return !state.systemStatus || state.systemStatus.allowQuestionDownload !== false;
+    },
   };
 
   window.addEventListener("DOMContentLoaded", boot);

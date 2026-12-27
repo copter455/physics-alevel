@@ -742,7 +742,10 @@
       refHint +
       "</span>" +
       "</div>" +
+      '<div class="qbank-card-head-actions">' +
+      '<button type="button" class="btn-report-question qbank-download-btn qdl-trigger-btn" id="btn-qbank-download-cur" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้เป็น PDF หรือรูปภาพ">⬇ โหลดข้อนี้</button>' +
       '<button type="button" class="btn-report-question qbank-report-btn" id="btn-qbank-report-cur" title="แจ้งโจทย์ผิดหรือเฉลยคลาดเคลื่อน">🚩 แจ้งโจทย์ผิด</button>' +
+      "</div>" +
       "</div>" +
       '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-q-canvas">' +
       '<div class="qbank-skeleton">กำลังดึงโจทย์อย่างปลอดภัย ข้อที่ ' +
@@ -809,6 +812,26 @@
       });
     }
 
+    // Bind single-question download button (Question-ONLY: never passes solutions)
+    const dlCurBtn = document.getElementById("btn-qbank-download-cur");
+    if (dlCurBtn) {
+      dlCurBtn.addEventListener("click", function () {
+        if (window.QuestionDownloader && typeof window.QuestionDownloader.openModal === "function") {
+          const chBadge = getChapterBadge(chInfo);
+          window.QuestionDownloader.openModal({
+            mode: "QBANK",
+            title: "คลังข้อสอบ • " + chBadge + " " + chInfo.name,
+            filePrefix: "คลังข้อสอบ_" + chBadge,
+            items: qState.filteredItems,
+            currentIndex: idx,
+            defaultScope: "SINGLE",
+            getQBankPdfDoc: loadPdfDocument,
+            qbankChapterLabel: chBadge + " " + chInfo.name,
+          });
+        }
+      });
+    }
+
     // Bind report button
     const repBtn = document.getElementById("btn-qbank-report-cur");
     if (repBtn) {
@@ -840,6 +863,9 @@
     }
 
     renderPalette();
+    if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+      window.QuestionDownloader.syncVisibility();
+    }
     // แอบโหลดหน้าถัดไปล่วงหน้าให้กดข้อถัดไปขึ้นทันที
     setTimeout(function () {
       if (token === qState.renderToken) preloadNextQuestionPdf(idx + 1);
@@ -967,6 +993,25 @@
             return;
           }
         }
+      });
+    }
+
+    const dlSetBtn = document.getElementById("btn-qbank-download-set");
+    if (dlSetBtn) {
+      dlSetBtn.addEventListener("click", function () {
+        if (!window.QuestionDownloader || typeof window.QuestionDownloader.openModal !== "function") return;
+        const chInfo = getChapterInfo(qState.currentChapter);
+        const chBadge = getChapterBadge(chInfo);
+        window.QuestionDownloader.openModal({
+          mode: "QBANK",
+          title: "คลังข้อสอบ • " + chBadge + " " + chInfo.name,
+          filePrefix: "คลังข้อสอบ_" + chBadge,
+          items: qState.filteredItems,
+          currentIndex: qState.currentIndex,
+          defaultScope: "RANGE",
+          getQBankPdfDoc: loadPdfDocument,
+          qbankChapterLabel: chBadge + " " + chInfo.name,
+        });
       });
     }
 

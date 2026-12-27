@@ -23,9 +23,13 @@
 
       <div class="system-power-box">
         <div id="admin-system-status-pill" class="status-pill-open">🟢 เปิดระบบให้นักเรียนสอบอยู่</div>
+        <div id="admin-download-status-pill" class="status-pill-open status-pill-sub">📥 เปิดดาวน์โหลดโจทย์อยู่</div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button id="btn-admin-toggle-system" type="button" class="btn btn-danger btn-sm">
             ปิดระบบชั่วคราว
+          </button>
+          <button id="btn-admin-toggle-download" type="button" class="btn btn-secondary btn-sm">
+            ปิดดาวน์โหลดโจทย์
           </button>
           <button id="btn-admin-refresh" type="button" class="btn btn-secondary btn-sm">
             ↻ รีเฟรชข้อมูล
@@ -355,6 +359,16 @@
                 </button>
               </div>
             </div>
+
+            <label class="admin-download-setting-card" for="setting-allow-download">
+              <input id="setting-allow-download" type="checkbox" checked />
+              <div>
+                <div style="font-weight: 600; font-size: 14.5px; color: var(--ink-primary);">อนุญาตให้นักเรียนดาวน์โหลดโจทย์ (PDF / รูปภาพ)</div>
+                <div style="font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; line-height: 1.55;">
+                  ระบบส่งออกเฉพาะตัวโจทย์เท่านั้น (ไม่รวมเฉลย 100%) และใส่ลายน้ำอีเมลผู้โหลดทุกหน้า บัญชีแอดมินยังสามารถทดสอบดาวน์โหลดได้เสมอ
+                </div>
+              </div>
+            </label>
 
             <button id="btn-save-admin-settings" type="submit" class="btn btn-primary btn-lg">
               บันทึกการตั้งค่าระบบ

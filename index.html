@@ -22,7 +22,7 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.121.0" />
+  <link rel="stylesheet" href="styles.css?v=3.122.0" />
 </head>
 <body>
 
@@ -503,6 +503,9 @@
         <label for="qbank-chapter-select" class="sr-only">เปลี่ยนบทเรียน</label>
         <select id="qbank-chapter-select" class="form-input qbank-chapter-select" aria-label="เลือกบทเรียน สสวท."></select>
       </div>
+      <button id="btn-qbank-download-set" type="button" class="btn btn-secondary btn-sm qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์เป็น PDF หรือรูปภาพ (เฉพาะโจทย์ ไม่มีเฉลย)">
+        ⬇ โหลดโจทย์
+      </button>
       <button id="btn-qbank-open-mob-palette" type="button" class="btn btn-primary btn-sm qbank-mob-palette-btn">
         เลือกข้อ (<span id="qbank-mob-pos-text">1/1</span>)
       </button>
@@ -617,6 +620,9 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+          <button id="btn-exam-download-set" type="button" class="topbar-btn qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์ชุดนี้ (เฉพาะโจทย์ ไม่มีเฉลย)">
+            ⬇ โหลดโจทย์
+          </button>
           <button id="btn-open-constants" type="button" class="topbar-btn">
             ค่าคงตัวฟิสิกส์
           </button>
@@ -656,6 +662,9 @@
             <span id="q-outscope-pill" class="q-outscope-tag hidden">นอกหลักสูตร 2560</span>
           </div>
           <div class="q-meta-actions">
+            <button id="btn-exam-download-cur" type="button" class="report-btn qdl-inline-btn qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้ (เฉพาะโจทย์ ไม่มีเฉลย)">
+              ⬇ โหลดข้อนี้
+            </button>
             <button id="btn-report-question" type="button" class="report-btn" title="แจ้งโจทย์ ตัวเลือก หรือรูปภาพผิดพลาด">
               🚩 แจ้งโจทย์ผิด
             </button>
@@ -1037,11 +1046,85 @@
     </div>
   </div>
 
+  <!-- ====================================================================
+       MODAL ดาวน์โหลดโจทย์ (เฉพาะโจทย์เท่านั้น ไม่มีเฉลย 100%)
+       ==================================================================== -->
+  <div id="modal-question-download" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qdl-modal-title">
+    <div class="modal-panel qdl-modal-panel">
+      <div class="modal-header" style="margin-bottom: 10px;">
+        <div>
+          <h3 id="qdl-modal-title" style="margin: 0; font-size: 18px;">⬇ ดาวน์โหลดโจทย์</h3>
+          <p id="qdl-modal-subtitle" style="margin: 3px 0 0 0; font-size: 13px; color: var(--ink-secondary);">—</p>
+        </div>
+        <button id="btn-qdl-close" type="button" class="btn btn-secondary btn-sm">ปิด ✕</button>
+      </div>
+
+      <div class="qdl-security-banner" role="note">
+        🔒 <strong>เฉพาะตัวโจทย์เท่านั้น (ไม่มีเฉลยติดไปในไฟล์)</strong> • ใส่ลายน้ำจาง ๆ อีเมลผู้โหลด (<code id="qdl-watermark-email">—</code>) อัตโนมัติ
+      </div>
+
+      <div id="qdl-controls-wrap">
+        <div class="qdl-section-label">1. เลือกขอบเขตข้อสอบ</div>
+        <div class="qdl-option-grid qdl-scope-grid" role="group" aria-label="ขอบเขตข้อสอบที่ต้องการดาวน์โหลด">
+          <button type="button" class="qdl-option-card active" data-qdl-scope="SINGLE">
+            <span class="qdl-opt-title">เฉพาะข้อนี้</span>
+            <span id="qdl-scope-single-sub" class="qdl-opt-sub">ข้อที่ 1</span>
+          </button>
+          <button type="button" class="qdl-option-card" data-qdl-scope="RANGE">
+            <span class="qdl-opt-title">เลือกช่วงข้อ</span>
+            <span class="qdl-opt-sub">ระบุช่วงเองได้</span>
+          </button>
+          <button type="button" class="qdl-option-card" data-qdl-scope="ALL">
+            <span class="qdl-opt-title">ทั้งชุด / ทั้งบท</span>
+            <span id="qdl-scope-all-sub" class="qdl-opt-sub">ข้อที่ 1–1</span>
+          </button>
+        </div>
+
+        <div id="qdl-range-panel" class="qdl-range-panel hidden">
+          <div class="qdl-range-row">
+            <label for="qdl-range-from">ตั้งแต่ข้อที่</label>
+            <input id="qdl-range-from" type="number" min="1" class="form-input qdl-num-inp" value="1" />
+            <label for="qdl-range-to">ถึงข้อที่</label>
+            <input id="qdl-range-to" type="number" min="1" class="form-input qdl-num-inp" value="10" />
+          </div>
+          <div id="qdl-range-chips" class="qdl-chip-row hidden"></div>
+        </div>
+
+        <div class="qdl-section-label" style="margin-top: 14px;">2. เลือกรูปแบบไฟล์</div>
+        <div class="qdl-option-grid" role="group" aria-label="รูปแบบไฟล์ที่ต้องการดาวน์โหลด">
+          <button type="button" class="qdl-option-card active" data-qdl-format="PDF">
+            <span class="qdl-opt-title">📄 ไฟล์ PDF (A4)</span>
+            <span class="qdl-opt-sub">จัดหน้าพร้อมพิมพ์ / เขียนใน GoodNotes</span>
+          </button>
+          <button type="button" class="qdl-option-card" data-qdl-format="IMAGE">
+            <span class="qdl-opt-title">🖼️ ไฟล์รูปภาพ PNG</span>
+            <span id="qdl-format-image-sub" class="qdl-opt-sub">ได้ไฟล์ภาพ .png คมชัด 1 ไฟล์</span>
+          </button>
+        </div>
+
+        <div id="qdl-memory-warn" class="qdl-memory-warn hidden" role="alert"></div>
+      </div>
+
+      <div id="qdl-progress-wrap" class="qdl-progress-wrap hidden">
+        <div id="qdl-progress-text" class="qdl-progress-text">กำลังเตรียมข้อมูล...</div>
+        <div class="qdl-progress-bar">
+          <div id="qdl-progress-fill" class="qdl-progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="qdl-modal-footer">
+        <button id="btn-qdl-cancel" type="button" class="btn btn-secondary">ปิดหน้าต่าง</button>
+        <button id="btn-qdl-start" type="button" class="btn btn-primary">⬇ ดาวน์โหลด</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.121.0"></script>
-  <script src="qbank.js?v=3.121.0"></script>
-  <script src="app.js?v=3.121.0"></script>
+  <script src="config.js?v=3.122.0"></script>
+  <script src="qdownload.js?v=3.122.0"></script>
+  <script src="qbank.js?v=3.122.0"></script>
+  <script src="app.js?v=3.122.0"></script>
 </body>
 </html>

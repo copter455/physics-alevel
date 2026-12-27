@@ -226,7 +226,14 @@
         state.systemStatus = {
           isOpen: res.systemStatus.isOpen !== false,
           closedMessage: res.systemStatus.closedMessage || "",
+          allowQuestionDownload:
+            typeof res.systemStatus.allowQuestionDownload === "boolean"
+              ? res.systemStatus.allowQuestionDownload
+              : !state.systemStatus || state.systemStatus.allowQuestionDownload !== false,
         };
+        if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+          window.QuestionDownloader.syncVisibility();
+        }
       }
       if (!state.admin.filters.autoInitializedExclude) {
         const hasNonAdminScored = (res.attempts || []).some(function (a) {
@@ -261,8 +268,11 @@
 
   function renderAdminHeroAndSystemStatus() {
     const isOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
+    const isDlOpen = !state.systemStatus || state.systemStatus.allowQuestionDownload !== false;
     const pill = document.getElementById("admin-system-status-pill");
     const toggleBtn = document.getElementById("btn-admin-toggle-system");
+    const dlPill = document.getElementById("admin-download-status-pill");
+    const dlToggleBtn = document.getElementById("btn-admin-toggle-download");
     const subEl = document.getElementById("admin-subtitle");
 
     if (pill) {
@@ -272,6 +282,14 @@
     if (toggleBtn) {
       toggleBtn.className = isOpen ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm";
       toggleBtn.textContent = isOpen ? "ปิดระบบชั่วคราว" : "เปิดระบบให้นักเรียนสอบ";
+    }
+    if (dlPill) {
+      dlPill.className = isDlOpen ? "status-pill-open status-pill-sub" : "status-pill-closed status-pill-sub";
+      dlPill.textContent = isDlOpen ? "📥 เปิดดาวน์โหลดโจทย์อยู่" : "🚫 ปิดดาวน์โหลดโจทย์ชั่วคราว";
+    }
+    if (dlToggleBtn) {
+      dlToggleBtn.className = isDlOpen ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
+      dlToggleBtn.textContent = isDlOpen ? "ปิดดาวน์โหลดโจทย์" : "เปิดดาวน์โหลดโจทย์";
     }
     if (subEl && state.admin.data) {
       const bs = state.admin.data.bankSummary || state.bankSummary || {};
@@ -3698,15 +3716,70 @@
     const pinStatusEl = document.getElementById("setting-pin-status");
     const secTip = document.getElementById("admin-security-tip");
     const clearPinBtn = document.getElementById("btn-clear-admin-pin");
+    const allowDlEl = document.getElementById("setting-allow-download");
 
     if (msgEl) msgEl.value = ss.closedMessage || "";
     if (emailsEl) emailsEl.value = (ss.adminEmails || []).join(", ");
+    if (allowDlEl) allowDlEl.checked = ss.allowQuestionDownload !== false;
     if (pinStatusEl) {
       pinStatusEl.textContent = ss.hasAdminPasscode ? "🔒 ตั้งรหัส PIN ไว้แล้ว" : "⚠️ ยังไม่ได้ตั้งรหัส PIN";
       pinStatusEl.style.color = ss.hasAdminPasscode ? "var(--status-success)" : "var(--status-warn)";
     }
     if (clearPinBtn) clearPinBtn.classList.toggle("hidden", !ss.hasAdminPasscode);
     if (secTip) secTip.classList.toggle("hidden", state.authMethod === "google" || ss.hasAdminPasscode);
+  }
+
+  function applyAdminSystemStatusUpdate(rawStatus) {
+    if (!rawStatus) return;
+    state.systemStatus = {
+      isOpen: rawStatus.isOpen !== false,
+      closedMessage: rawStatus.closedMessage || "",
+      allowQuestionDownload:
+        typeof rawStatus.allowQuestionDownload === "boolean"
+          ? rawStatus.allowQuestionDownload
+          : !state.systemStatus || state.systemStatus.allowQuestionDownload !== false,
+    };
+    if (state.admin.data) {
+      state.admin.data.systemStatus = Object.assign({}, rawStatus, {
+        allowQuestionDownload: state.systemStatus.allowQuestionDownload,
+      });
+    }
+    if (window.QuestionDownloader && typeof window.QuestionDownloader.syncVisibility === "function") {
+      window.QuestionDownloader.syncVisibility();
+    }
+  }
+
+  function handleAdminToggleDownload() {
+    if (state.admin.needsBackendUpgrade) {
+      showToast("กรุณาอัปเดตโค้ด Google Apps Script เป็นเวอร์ชัน v3.23.0 ก่อน", "warn");
+      return;
+    }
+    const isCurrentlyAllowed = !state.systemStatus || state.systemStatus.allowQuestionDownload !== false;
+    const nextAllow = !isCurrentlyAllowed;
+    const msg = nextAllow
+      ? "ต้องการ <strong>เปิดปุ่มดาวน์โหลดโจทย์</strong> (PDF / รูปภาพ แบบมีลายน้ำอีเมล) ให้นักเรียนทุกคนใช่หรือไม่?"
+      : "ต้องการ <strong>ปิดปุ่มดาวน์โหลดโจทย์ชั่วคราว</strong> สำหรับนักเรียนทั่วไปใช่หรือไม่?<br><span style='font-size:13px; color:var(--ink-muted);'>(บัญชี Admin ของคุณยังสามารถทดสอบดาวน์โหลดได้ตามปกติ)</span>";
+
+    openAdminConfirmModal(
+      nextAllow ? "เปิดดาวน์โหลดโจทย์ให้นักเรียน" : "ปิดดาวน์โหลดโจทย์ชั่วคราว",
+      msg,
+      nextAllow ? "เปิดดาวน์โหลดทันที" : "ปิดดาวน์โหลดชั่วคราว",
+      nextAllow ? "btn-primary" : "btn-danger",
+      async function () {
+        const res = await callApi("adminUpdateSettings", {
+          sessionToken: state.sessionToken,
+          allowQuestionDownload: nextAllow,
+        });
+        if (!res.systemStatus || typeof res.systemStatus.allowQuestionDownload !== "boolean") {
+          showToast("กรุณาอัปเดตและ Deploy Google Apps Script เป็น v3.23.0 เพื่อเปิดใช้สวิตช์ดาวน์โหลดโจทย์", "warn", 6500);
+          return;
+        }
+        applyAdminSystemStatusUpdate(res.systemStatus);
+        renderAdminHeroAndSystemStatus();
+        renderAdminSettingsTab();
+        showToast(nextAllow ? "เปิดดาวน์โหลดโจทย์ให้นักเรียนเรียบร้อยแล้ว" : "ปิดดาวน์โหลดโจทย์ชั่วคราวเรียบร้อยแล้ว");
+      }
+    );
   }
 
   function handleAdminToggleSystem() {
@@ -3731,13 +3804,7 @@
           systemOpen: nextOpen,
         });
         if (res.systemStatus) {
-          state.systemStatus = {
-            isOpen: res.systemStatus.isOpen !== false,
-            closedMessage: res.systemStatus.closedMessage || "",
-          };
-          if (state.admin.data) {
-            state.admin.data.systemStatus = res.systemStatus;
-          }
+          applyAdminSystemStatusUpdate(res.systemStatus);
         }
         renderAdminHeroAndSystemStatus();
         renderPortalDashboard();
@@ -3814,12 +3881,14 @@
     const closedMsg = document.getElementById("setting-closed-message").value.trim();
     const adminEmails = document.getElementById("setting-admin-emails").value.trim();
     const pinVal = document.getElementById("setting-admin-pin").value.trim();
+    const allowDlEl = document.getElementById("setting-allow-download");
 
     const payload = {
       sessionToken: state.sessionToken,
       closedMessage: closedMsg,
       adminEmails: adminEmails,
     };
+    if (allowDlEl) payload.allowQuestionDownload = Boolean(allowDlEl.checked);
     if (pinVal) payload.adminPasscode = pinVal;
 
     btn.disabled = true;
@@ -3827,19 +3896,17 @@
     try {
       const res = await callApi("adminUpdateSettings", payload);
       if (res.systemStatus) {
-        state.systemStatus = {
-          isOpen: res.systemStatus.isOpen !== false,
-          closedMessage: res.systemStatus.closedMessage || "",
-        };
-        if (state.admin.data) {
-          state.admin.data.systemStatus = res.systemStatus;
-        }
+        applyAdminSystemStatusUpdate(res.systemStatus);
       }
       document.getElementById("setting-admin-pin").value = "";
       renderAdminHeroAndSystemStatus();
       renderAdminSettingsTab();
       renderPortalDashboard();
-      showToast("บันทึกการตั้งค่าระบบเรียบร้อยแล้ว");
+      if (allowDlEl && (!res.systemStatus || typeof res.systemStatus.allowQuestionDownload !== "boolean")) {
+        showToast("บันทึกค่าหลักแล้ว (อัปเดต Apps Script v3.23.0 เพื่อเปิดใช้สวิตช์ดาวน์โหลดโจทย์)", "warn", 6500);
+      } else {
+        showToast("บันทึกการตั้งค่าระบบเรียบร้อยแล้ว");
+      }
     } catch (err) {
       showToast(err.message, "danger");
     } finally {
@@ -3948,6 +4015,8 @@
 
     // Admin Dashboard Controls & Filters
     document.getElementById("btn-admin-toggle-system").addEventListener("click", handleAdminToggleSystem);
+    const dlToggleBtnEl = document.getElementById("btn-admin-toggle-download");
+    if (dlToggleBtnEl) dlToggleBtnEl.addEventListener("click", handleAdminToggleDownload);
     document.getElementById("btn-admin-refresh").addEventListener("click", function () {
       openAdminDashboard(true);
     });
@@ -4186,8 +4255,8 @@
             sessionToken: state.sessionToken,
             clearAdminPasscode: true,
           });
-          if (state.admin.data && res.systemStatus) {
-            state.admin.data.systemStatus = res.systemStatus;
+          if (res.systemStatus) {
+            applyAdminSystemStatusUpdate(res.systemStatus);
           }
           renderAdminSettingsTab();
           showToast("ลบรหัส PIN แอดมินออกเรียบร้อยแล้ว");
