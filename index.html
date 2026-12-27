@@ -22,7 +22,18 @@
   <!-- Google Identity Services (Sign in with Google) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=3.123.0" />
+  <meta name="theme-color" id="meta-theme-color" content="#0e131e" />
+  <script>
+    (function () {
+      var t = "dark";
+      try {
+        var saved = localStorage.getItem("phys_alevel_theme_v1");
+        if (saved === "light" || saved === "dark") t = saved;
+      } catch (_) {}
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3.124.0" />
 </head>
 <body>
 
@@ -52,6 +63,9 @@
       </div>
 
       <div class="header-actions">
+        <button id="btn-theme-toggle" type="button" class="btn btn-secondary btn-sm btn-theme-toggle" aria-label="สลับโหมดมืดและโหมดสว่าง" title="สลับโหมดมืด / โหมดสว่าง">
+          ☀️ โหมดสว่าง
+        </button>
         <button id="btn-nav-admin" type="button" class="btn btn-primary btn-sm hidden">
           แดชบอร์ดครู (Admin)
         </button>
@@ -632,6 +646,9 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+          <button id="btn-exam-theme-toggle" type="button" class="topbar-btn topbar-btn-theme" aria-label="สลับโหมดมืดและโหมดสว่าง" title="สลับโหมดมืด / โหมดสว่าง">
+            ☀️ สว่าง
+          </button>
           <button id="btn-exam-download-set" type="button" class="topbar-btn qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์ชุดนี้ (เฉพาะโจทย์ ไม่มีเฉลย)">
             ⬇ โหลดโจทย์
           </button>
@@ -807,7 +824,7 @@
         <div id="side-palette-legend-std" class="palette-legend">
           <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
           <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
-          <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
+          <span><i class="legend-dot" style="background: var(--bg-surface); border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
           <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
         </div>
 
@@ -936,7 +953,7 @@
       <div id="mob-palette-legend-std" class="palette-legend">
         <span><i class="legend-dot" style="background: var(--status-success);"></i>ตอบแล้ว</span>
         <span><i class="legend-dot" style="background: hsl(38, 100%, 92%); border: 1.5px solid hsl(32, 90%, 46%);"></i>ข้ามมา (ยังไม่ตอบ)</span>
-        <span><i class="legend-dot" style="background: #fff; border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
+        <span><i class="legend-dot" style="background: var(--bg-surface); border: 1.5px solid var(--border-strong);"></i>ยังไม่ถึง</span>
         <span><i class="legend-dot" style="background: hsl(38, 95%, 50%); border-radius: 50%;"></i>ติดธงทบทวน</span>
       </div>
 
@@ -1134,9 +1151,9 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.123.0"></script>
-  <script src="qdownload.js?v=3.123.0"></script>
-  <script src="qbank.js?v=3.123.0"></script>
-  <script src="app.js?v=3.123.0"></script>
+  <script src="config.js?v=3.124.0"></script>
+  <script src="qdownload.js?v=3.124.0"></script>
+  <script src="qbank.js?v=3.124.0"></script>
+  <script src="app.js?v=3.124.0"></script>
 </body>
 </html>

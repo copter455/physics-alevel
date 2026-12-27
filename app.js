@@ -17,6 +17,7 @@
     GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v2",
     CLIENT_ID_OVERRIDE: "phys_alevel_client_id_override_v2",
     EXAM_PREFIX: "phys_alevel_attempt_cache_",
+    THEME: "phys_alevel_theme_v1",
   };
 
   const state = {
@@ -582,7 +583,7 @@
       itp_support: true,
     });
     window.google.accounts.id.renderButton(target, {
-      theme: "outline",
+      theme: getCurrentTheme() === "dark" ? "filled_black" : "outline",
       size: "large",
       text: "signin_with",
       shape: "rectangular",
@@ -6931,7 +6932,49 @@
     });
   }
 
+  function getCurrentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+
+  function applyTheme(theme, persist) {
+    const next = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, next);
+      } catch (_) {}
+    }
+    const metaTheme = document.getElementById("meta-theme-color");
+    if (metaTheme) {
+      metaTheme.setAttribute("content", next === "dark" ? "#0e131e" : "#f5f7fa");
+    }
+    const btnMain = document.getElementById("btn-theme-toggle");
+    if (btnMain) {
+      btnMain.textContent = next === "dark" ? "☀️ โหมดสว่าง" : "🌙 โหมดมืด";
+      btnMain.setAttribute("aria-pressed", String(next === "dark"));
+    }
+    const btnExam = document.getElementById("btn-exam-theme-toggle");
+    if (btnExam) {
+      btnExam.textContent = next === "dark" ? "☀️ สว่าง" : "🌙 มืด";
+      btnExam.setAttribute("aria-pressed", String(next === "dark"));
+    }
+  }
+
+  function toggleTheme() {
+    const next = getCurrentTheme() === "dark" ? "light" : "dark";
+    applyTheme(next, true);
+    if (state.currentView === "view-auth" && !state.sessionToken) {
+      refreshAuthScreenState();
+    }
+  }
+
   async function boot() {
+    applyTheme(getCurrentTheme(), false);
+    const btnTheme = document.getElementById("btn-theme-toggle");
+    if (btnTheme) btnTheme.addEventListener("click", toggleTheme);
+    const btnExamTheme = document.getElementById("btn-exam-theme-toggle");
+    if (btnExamTheme) btnExamTheme.addEventListener("click", toggleTheme);
+
     ingestUrlQueryOverrides();
     bindEvents();
     refreshAuthScreenState();
