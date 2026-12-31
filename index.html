@@ -31,9 +31,16 @@
         if (saved === "light" || saved === "dark") t = saved;
       } catch (_) {}
       document.documentElement.setAttribute("data-theme", t);
+      try {
+        var hasLs = Boolean(localStorage.getItem("phys_alevel_session_token_v1"));
+        var hasCk = (document.cookie || "").indexOf("phys_alevel_st_v1=") !== -1;
+        if (hasLs || hasCk) {
+          document.documentElement.classList.add("has-saved-session");
+        }
+      } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=3.129.0" />
+  <link rel="stylesheet" href="styles.css?v=3.130.0" />
 </head>
 <body>
 
@@ -86,6 +93,15 @@
   </header>
 
   <main id="app-main">
+  <!-- Minimal Splash shown only when token exists without local portal cache -->
+  <section id="session-restore-splash" class="container session-restore-splash hidden" aria-live="polite">
+    <div class="card session-restore-card">
+      <div class="session-restore-spinner" aria-hidden="true"></div>
+      <p class="session-restore-title">กำลังเข้าสู่ระบบของคุณ...</p>
+      <p class="session-restore-sub">กรุณารอสักครู่</p>
+    </div>
+  </section>
+
   <!-- ====================================================================
        VIEW 1: AUTH / LANDING SCREEN
        ==================================================================== -->
@@ -1200,10 +1216,10 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.129.0"></script>
-  <script src="qdownload.js?v=3.129.0"></script>
-  <script src="qbank.js?v=3.129.0"></script>
-  <script src="lineask.js?v=3.129.0"></script>
-  <script src="app.js?v=3.129.0"></script>
+  <script src="config.js?v=3.130.0"></script>
+  <script src="qdownload.js?v=3.130.0"></script>
+  <script src="qbank.js?v=3.130.0"></script>
+  <script src="lineask.js?v=3.130.0"></script>
+  <script src="app.js?v=3.130.0"></script>
 </body>
 </html>

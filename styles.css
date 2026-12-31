@@ -6483,3 +6483,48 @@ button, input, select, textarea {
   color: #fca5a5;
 }
 
+/* ==========================================================================
+   Instant 0ms Session Entry: Zero-Flash Auth Hide & Restore Splash (v3.130.0)
+   ========================================================================== */
+html.has-saved-session #view-auth {
+  display: none !important;
+}
+.session-restore-splash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52vh;
+  padding: 24px 16px;
+}
+.session-restore-card {
+  width: min(360px, 100%);
+  padding: 32px 24px;
+  text-align: center;
+}
+.session-restore-spinner {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--brand-blue);
+  animation: phys-spin 0.72s linear infinite;
+}
+@keyframes phys-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.session-restore-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.session-restore-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+

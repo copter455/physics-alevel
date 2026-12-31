@@ -14,6 +14,7 @@
   const STORAGE_KEYS = {
     SESSION_TOKEN: "phys_alevel_session_token_v1",
     SESSION_EMAIL: "phys_alevel_session_email_v1",
+    PORTAL_CACHE: "phys_alevel_portal_cache_v1",
     GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v2",
     CLIENT_ID_OVERRIDE: "phys_alevel_client_id_override_v2",
     EXAM_PREFIX: "phys_alevel_attempt_cache_",
@@ -22,6 +23,7 @@
 
   const SESSION_COOKIE_NAME = "phys_alevel_st_v1";
   const EXPLICIT_LOGOUT_KEY = "phys_explicit_logout_v1";
+  const PORTAL_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   let gsiAutoPrompted = false;
 
   function readCookieValue(name) {
@@ -79,6 +81,72 @@
       document.cookie =
         SESSION_COOKIE_NAME + "=; path=/; max-age=0; SameSite=Lax" + secureFlag;
     } catch (_) {}
+  }
+
+  function readPortalCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.PORTAL_CACHE);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== "object") return null;
+      const savedAt = Number(obj.savedAt || 0);
+      if (!savedAt || Date.now() - savedAt > PORTAL_CACHE_TTL_MS) return null;
+      const curEmail = String(state.email || "").trim().toLowerCase();
+      const cacheEmail = String(obj.email || "").trim().toLowerCase();
+      if (curEmail && cacheEmail && curEmail !== cacheEmail) return null;
+      return obj;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function savePortalCache(data) {
+    if (!data || typeof data !== "object") return;
+    try {
+      const snapshot = {
+        savedAt: Date.now(),
+        email: data.email || state.email || "",
+        isAdmin: typeof data.isAdmin === "boolean" ? data.isAdmin : Boolean(state.isAdmin),
+        adminRequiresPin:
+          typeof data.adminRequiresPin === "boolean"
+            ? data.adminRequiresPin
+            : Boolean(state.adminRequiresPin),
+        authMethod: data.authMethod || state.authMethod || "google",
+        apiVersion: data.apiVersion !== undefined ? data.apiVersion : state.apiVersion || "",
+        systemStatus: data.systemStatus || state.systemStatus || null,
+        isRegistered:
+          typeof data.isRegistered === "boolean" ? data.isRegistered : Boolean(state.isRegistered),
+        profile: data.profile !== undefined ? data.profile : state.profile || null,
+        attempts: Array.isArray(data.attempts) ? data.attempts : state.attempts || [],
+        activeAttempt:
+          data.activeAttempt !== undefined ? data.activeAttempt : state.activeAttempt || null,
+        activeAttempts: Array.isArray(data.activeAttempts)
+          ? data.activeAttempts
+          : state.activeAttempts || [],
+        activeAttemptsBySet:
+          data.activeAttemptsBySet && typeof data.activeAttemptsBySet === "object"
+            ? data.activeAttemptsBySet
+            : state.activeAttemptsBySet || {},
+        chapterStats: data.chapterStats || null,
+        examSets: Array.isArray(data.examSets) ? data.examSets : state.examSets || [],
+        competitionTopicSets: Array.isArray(data.competitionTopicSets)
+          ? data.competitionTopicSets
+          : state.competitionTopicSets || [],
+        bankSummary: data.bankSummary || state.bankSummary || null,
+      };
+      localStorage.setItem(STORAGE_KEYS.PORTAL_CACHE, JSON.stringify(snapshot));
+    } catch (_) {}
+  }
+
+  function clearPortalCache() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.PORTAL_CACHE);
+    } catch (_) {}
+  }
+
+  function setSplashVisible(visible) {
+    const el = document.getElementById("session-restore-splash");
+    if (el) el.classList.toggle("hidden", !visible);
   }
 
   function isSessionAuthError(err) {
@@ -450,6 +518,10 @@
 
   function showView(viewName) {
     state.currentView = viewName;
+    setSplashVisible(false);
+    if (viewName === "view-auth") {
+      document.documentElement.classList.remove("has-saved-session");
+    }
     const siteHeader = document.getElementById("site-header");
     const views = ["view-auth", "view-profile", "view-portal", "view-qbank", "view-exam", "view-review", "view-admin"];
     views.forEach(function (id) {
@@ -1066,10 +1138,14 @@
     };
   }
 
-  function applyPortalPayload(data) {
-    if (data && data.sessionToken) {
+  function applyPortalPayload(data, opts) {
+    const isFromCache = Boolean(opts && opts.fromCache);
+    if (data && data.sessionToken && !isFromCache) {
       state.sessionToken = data.sessionToken;
       persistSessionToken(data.sessionToken);
+    }
+    if (data && data.email) {
+      state.email = data.email;
     }
     if (typeof data.isAdmin === "boolean") state.isAdmin = data.isAdmin;
     if (typeof data.adminRequiresPin === "boolean") state.adminRequiresPin = data.adminRequiresPin;
@@ -1138,6 +1214,10 @@
       reviewQuestionCount: 0,
       retakeQuestionCount: 0,
     };
+
+    if (!isFromCache) {
+      savePortalCache(data);
+    }
 
     const upBanner = document.getElementById("portal-backend-upgrade-banner");
     if (upBanner) {
@@ -1327,6 +1407,8 @@
     state.admin.manageQuestionsLoading = false;
     state.admin.filters.autoInitializedExclude = false;
     clearPersistedSessionToken();
+    clearPortalCache();
+    document.documentElement.classList.remove("has-saved-session");
     localStorage.removeItem(STORAGE_KEYS.SESSION_EMAIL);
     try {
       sessionStorage.setItem(EXPLICIT_LOGOUT_KEY, "1");
@@ -7038,20 +7120,17 @@
 
     ingestUrlQueryOverrides();
     bindEvents();
-    refreshAuthScreenState();
 
     const { gasUrl } = getRuntimeConfig();
-    if (gasUrl && state.sessionToken) {
-      let restoreErr = null;
-      let res = null;
+
+    const fetchPortalWithRetry = async function () {
+      let lastErr = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          res = await callApi("getPortalData", { sessionToken: state.sessionToken });
-          restoreErr = null;
-          break;
+          return await callApi("getPortalData", { sessionToken: state.sessionToken });
         } catch (err) {
-          restoreErr = err;
-          if (isSessionAuthError(err)) break;
+          lastErr = err;
+          if (isSessionAuthError(err)) throw err;
           if (attempt === 0) {
             await new Promise(function (resolve) {
               setTimeout(resolve, 900);
@@ -7059,19 +7138,86 @@
           }
         }
       }
+      throw lastErr || new Error("Network error");
+    };
 
-      if (res) {
+    const routeToAuthFallback = function (clearSession, toastMsg) {
+      setSplashVisible(false);
+      if (clearSession) {
+        clearPersistedSessionToken();
+        clearPortalCache();
+        state.sessionToken = "";
+      }
+      document.documentElement.classList.remove("has-saved-session");
+      refreshAuthScreenState();
+      showView("view-auth");
+      refreshPublicSystemPing();
+      if (toastMsg) showToast(toastMsg, "warning", 5500);
+    };
+
+    const hasPendingAsk = function () {
+      return Boolean(
+        window.LineAskModule &&
+          typeof window.LineAskModule.hasPendingAsk === "function" &&
+          window.LineAskModule.hasPendingAsk()
+      );
+    };
+
+    if (gasUrl && state.sessionToken) {
+      const cachedPortal = readPortalCache();
+      if (cachedPortal) {
+        // Fast Path: 0ms instant entry from cached portal snapshot
+        state.portalPillar = null;
+        state.portalTopicSearch = "";
+        state.portalGroupFilter = "ALL";
+        applyPortalPayload(cachedPortal, { fromCache: true });
+
+        if (hasPendingAsk()) {
+          showView("view-portal");
+          window.LineAskModule.handlePendingAskDeepLink();
+        } else if (state.isAdmin) {
+          showView("view-portal");
+          ensureAdminModuleLoaded()
+            .then(function () {
+              // เปิดแดชบอร์ดครูอัตโนมัติเฉพาะถ้าผู้ใช้ยังอยู่ที่หน้าแรก (ไม่ได้กดเข้าหมวดอื่นไปก่อน)
+              if (state.isAdmin && state.currentView === "view-portal" && !state.portalPillar) {
+                invokeAdminDashboard(true);
+              }
+            })
+            .catch(function () {});
+        } else if (!state.isRegistered) {
+          openProfileView(true);
+        } else {
+          showView("view-portal");
+        }
+
+        // Silent background revalidation (does NOT block UI or reset current view)
+        fetchPortalWithRetry()
+          .then(function (res) {
+            if (res && state.sessionToken) {
+              applyPortalPayload(res);
+            }
+          })
+          .catch(function (err) {
+            if (isSessionAuthError(err)) {
+              routeToAuthFallback(true, "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
+            }
+          });
+        return;
+      }
+
+      // First-time path (token exists but no cached portal snapshot yet): show clean splash, never flash Login
+      setSplashVisible(true);
+      try {
+        const res = await fetchPortalWithRetry();
+        setSplashVisible(false);
         state.portalPillar = null;
         state.portalTopicSearch = "";
         state.portalGroupFilter = "ALL";
         applyPortalPayload(res);
         if (state.isAdmin) {
           await invokeAdminDashboard(true);
-          if (
-            window.LineAskModule &&
-            typeof window.LineAskModule.hasPendingAsk === "function" &&
-            window.LineAskModule.hasPendingAsk()
-          ) {
+          if (hasPendingAsk()) {
             window.LineAskModule.handlePendingAskDeepLink();
           }
           return;
@@ -7080,26 +7226,22 @@
           openProfileView(true);
         } else {
           showView("view-portal");
-          if (
-            window.LineAskModule &&
-            typeof window.LineAskModule.hasPendingAsk === "function" &&
-            window.LineAskModule.hasPendingAsk()
-          ) {
+          if (hasPendingAsk()) {
             window.LineAskModule.handlePendingAskDeepLink();
           }
         }
         return;
-      }
-
-      if (restoreErr && isSessionAuthError(restoreErr)) {
-        clearPersistedSessionToken();
-        state.sessionToken = "";
-      } else {
-        showToast("การเชื่อมต่อขัดข้องชั่วคราว กรุณารีเฟรชหน้าเว็บอีกครั้ง", "warning", 5500);
+      } catch (err) {
+        if (isSessionAuthError(err)) {
+          routeToAuthFallback(true, "");
+        } else {
+          routeToAuthFallback(false, "การเชื่อมต่อขัดข้องชั่วคราว กรุณารีเฟรชหน้าเว็บอีกครั้ง");
+        }
+        return;
       }
     }
-    showView("view-auth");
-    refreshPublicSystemPing();
+
+    routeToAuthFallback(false, "");
   }
 
   window.__PHYSICS_APP_BRIDGE__ = {
