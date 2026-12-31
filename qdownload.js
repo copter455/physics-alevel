@@ -1184,7 +1184,10 @@
       dlState.rangeFrom = 1;
       dlState.rangeTo = Math.min(total, 50);
     }
-    dlState.format = "PDF";
+    dlState.format =
+      ctxObj.defaultFormat === "IMAGE" || ctxObj.defaultFormat === "PDF"
+        ? ctxObj.defaultFormat
+        : "PDF";
 
     updateModalRunningUI(false);
     updateModalUI();

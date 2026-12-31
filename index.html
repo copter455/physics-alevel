@@ -33,7 +33,7 @@
       document.documentElement.setAttribute("data-theme", t);
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=3.126.0" />
+  <link rel="stylesheet" href="styles.css?v=3.127.0" />
 </head>
 <body>
 
@@ -123,6 +123,9 @@
       <aside class="login-card" aria-label="เข้าสู่ระบบสำหรับนักเรียน">
         <h2>เข้าสู่ระบบนักเรียน</h2>
         <p>ใช้อีเมล Gmail เพื่อบันทึกประวัติการสอบและสถิติความแม่นยำรายบทของคุณอย่างถาวร</p>
+
+        <!-- แบนเนอร์แจ้งเตือนเมื่อเปิดจากลิงก์คำถาม LINE (?ask=...) -->
+        <div id="auth-ask-banner" class="auth-ask-banner hidden" role="status"></div>
 
         <!-- แบนเนอร์แจ้งเตือนเมื่อครูผู้สอนปิดระบบสอบชั่วคราว -->
         <div id="system-closed-auth-banner" class="closed-system-banner hidden" role="status">
@@ -694,8 +697,8 @@
             <button id="btn-exam-download-cur" type="button" class="report-btn qdl-inline-btn qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้ (เฉพาะโจทย์ ไม่มีเฉลย)">
               ⬇ โหลดข้อนี้
             </button>
-            <button id="btn-report-question" type="button" class="report-btn" title="แจ้งโจทย์ ตัวเลือก หรือรูปภาพผิดพลาด">
-              🚩 แจ้งโจทย์ผิด
+            <button id="btn-report-question" type="button" class="report-btn lineask-btn" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)">
+              💬 ถามผู้สอน
             </button>
             <button id="btn-toggle-flag" type="button" class="flag-btn">
               ติดธงทบทวน
@@ -1016,48 +1019,82 @@
   </div>
 
   <!-- ====================================================================
-       MODAL แจ้งความผิดปกติของโจทย์ (Report Question)
+       MODAL ถามผู้สอนทาง LINE OA (@671lilio • Physics by K.C)
        ==================================================================== -->
-  <div id="modal-report-question" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-report-title">
-    <div class="modal-card" style="max-width: 520px;">
+  <div id="modal-ask-teacher" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-lineask-title">
+    <div class="modal-card" style="max-width: 560px;">
       <div class="modal-header">
-        <h3 id="modal-report-title" style="color: #b91c1c;">🚩 แจ้งความผิดปกติของโจทย์</h3>
-        <button id="btn-close-report-modal" type="button" class="btn btn-ghost btn-sm" aria-label="ปิดหน้าต่างแจ้งปัญหา">✕ ปิด</button>
+        <h3 id="modal-lineask-title" style="color: #058a3c;">💬 ถามผู้สอนทาง LINE • Physics by K.C</h3>
+        <button id="btn-close-lineask-modal" type="button" class="btn btn-ghost btn-sm" aria-label="ปิดหน้าต่างถามผู้สอน">✕ ปิด</button>
       </div>
-      <form id="form-report-question">
-        <div class="modal-body">
-          <div id="report-target-summary" class="report-target-box">—</div>
+      <div class="modal-body">
+        <div id="lineask-target-summary" class="lineask-target-box">—</div>
 
-          <div class="form-group" style="margin-top: 14px;">
-            <label for="report-issue-type" class="form-label">พบความผิดปกติแบบไหน? <span style="color:#dc2626;">*</span></label>
-            <select id="report-issue-type" class="form-input" required>
-              <option value="โจทย์พิมพ์ผิด / รูปโจทย์ไม่ขึ้น">โจทย์พิมพ์ผิด / รูปโจทย์ไม่ขึ้น / สมการเพี้ยน</option>
-              <option value="ตัวเลือกผิด / ซ้ำ / รูปตัวเลือกไม่ขึ้น">ตัวเลือกผิด / ตัวเลือกซ้ำ / รูปตัวเลือกไม่ขึ้น</option>
-              <option value="เฉลยคำตอบผิด">เฉลยคำตอบผิด / ตรวจคะแนนไม่ตรง</option>
-              <option value="ภาพเฉลย / คลิปเฉลยผิดข้อหรือเปิดไม่ได้">ภาพเฉลย / คลิปเฉลยผิดข้อ หรือเปิดไม่ได้</option>
-              <option value="อื่น ๆ">อื่น ๆ</option>
-            </select>
-          </div>
+        <div class="form-group" style="margin-top: 14px;">
+          <label for="lineask-note-input" class="form-label">สิ่งที่สงสัยเพิ่มเติม (ไม่บังคับ — พิมพ์ใน LINE ต่อก็ได้)</label>
+          <textarea
+            id="lineask-note-input"
+            class="form-input"
+            rows="2"
+            maxlength="300"
+            placeholder="เช่น งงขั้นตอนการแตกแรงครับ, ทำไมใช้สมการนี้แทนสมการนั้น หรือพบโจทย์ผิดตรง..."
+          ></textarea>
+        </div>
 
-          <div class="form-group" style="margin-top: 12px;">
-            <label for="report-detail-input" class="form-label">รายละเอียดเพิ่มเติม (ไม่บังคับ)</label>
-            <textarea
-              id="report-detail-input"
-              class="form-input"
-              rows="3"
-              maxlength="1000"
-              placeholder="เช่น ตัวเลขในโจทย์ไม่ตรงกับรูป, ช้อยส์ 3 ซ้ำกับช้อยส์ 4, หรือเฉลยควรตอบข้อ 2 เพราะ..."
-            ></textarea>
-          </div>
-          <p style="margin: 8px 0 0 0; font-size: 12.5px; color: var(--ink-muted);">
-            คำตอบที่คุณทำค้างไว้จะไม่หาย และระบบจะส่งแจ้งเตือนไปยังคุณครูโดยตรงทันที
-          </p>
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="lineask-msg-preview" class="form-label">ตัวอย่างข้อความที่จะส่งเข้า LINE (@671lilio)</label>
+          <textarea
+            id="lineask-msg-preview"
+            class="form-input lineask-preview-box"
+            rows="6"
+            readonly
+          ></textarea>
         </div>
-        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:14px 20px; border-top:1px solid var(--border-subtle);">
-          <button id="btn-cancel-report-modal" type="button" class="btn btn-secondary">ยกเลิก</button>
-          <button id="btn-submit-report-modal" type="submit" class="btn btn-report-submit">ส่งรายงานให้คุณครู</button>
+        <p style="margin: 8px 0 0 0; font-size: 12.5px; color: var(--ink-muted);">
+          ระบบจะแนบลิงก์เปิดโจทย์+เฉลยสำหรับครูให้โดยอัตโนมัติ (คำตอบที่ทำค้างไว้จะไม่หาย)
+        </p>
+      </div>
+      <div class="lineask-modal-footer">
+        <div class="lineask-footer-left">
+          <button id="btn-lineask-download-img" type="button" class="btn btn-secondary btn-sm hidden" title="บันทึกรูปภาพโจทย์ข้อนี้เผื่อแนบส่งในแชท LINE">
+            🖼️ บันทึกรูปโจทย์ข้อนี้
+          </button>
+          <button id="btn-lineask-copy-msg" type="button" class="btn btn-secondary btn-sm">
+            📋 คัดลอกข้อความ
+          </button>
         </div>
-      </form>
+        <div class="lineask-footer-right">
+          <button id="btn-cancel-lineask-modal" type="button" class="btn btn-secondary btn-sm">ยกเลิก</button>
+          <a
+            id="btn-lineask-open-line"
+            href="https://line.me/R/oaMessage/@671lilio/?"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-line-primary"
+          >
+            💬 เปิดแชท LINE ถามครู
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL แสดงโจทย์+เฉลยจากลิงก์คำถาม LINE (สำหรับบัญชีผู้สอนเท่านั้น)
+       ==================================================================== -->
+  <div id="modal-teacher-ask-viewer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tav-title">
+    <div class="modal-card tav-modal-card">
+      <div class="modal-header">
+        <div style="min-width: 0;">
+          <h3 id="tav-title" style="margin: 0;">🔍 โจทย์และเฉลยจากคำถาม LINE</h3>
+          <p id="tav-subtitle" style="margin: 4px 0 0 0; font-size: 13px; color: var(--ink-muted);">—</p>
+        </div>
+        <button id="btn-close-tav-modal" type="button" class="btn btn-ghost btn-sm" aria-label="ปิดหน้าต่างดูโจทย์และเฉลย">✕ ปิด</button>
+      </div>
+      <div id="tav-body" class="tav-body"></div>
+      <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:12px 20px; border-top:1px solid var(--border-subtle);">
+        <button id="btn-tav-close-footer" type="button" class="btn btn-secondary btn-sm">ปิดหน้าต่าง</button>
+      </div>
     </div>
   </div>
 
@@ -1151,9 +1188,10 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.126.0"></script>
-  <script src="qdownload.js?v=3.126.0"></script>
-  <script src="qbank.js?v=3.126.0"></script>
-  <script src="app.js?v=3.126.0"></script>
+  <script src="config.js?v=3.127.0"></script>
+  <script src="qdownload.js?v=3.127.0"></script>
+  <script src="qbank.js?v=3.127.0"></script>
+  <script src="lineask.js?v=3.127.0"></script>
+  <script src="app.js?v=3.127.0"></script>
 </body>
 </html>

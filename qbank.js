@@ -462,7 +462,8 @@
     });
   }
 
-  function openChapter(chNo) {
+  function openChapter(chNo, opts) {
+    const options = opts && typeof opts === "object" ? opts : {};
     qState.currentChapter = Number(chNo);
     qState.searchQuery = "";
     qState.difficultyFilter = "ALL";
@@ -509,6 +510,44 @@
         const chData = res[1];
         populateChapterSwitcher(chNo);
         qState.allItems = (chData && chData.items) || [];
+
+        if (options.questionId) {
+          const targetId = String(options.questionId).trim();
+          let foundIdx = -1;
+          for (let i = 0; i < qState.allItems.length; i++) {
+            if (String(qState.allItems[i].id || "").trim() === targetId) {
+              foundIdx = i;
+              break;
+            }
+          }
+          if (foundIdx !== -1) {
+            qState.currentIndex = foundIdx;
+            const foundItem = qState.allItems[foundIdx];
+            if (options.autoOpenSolution && foundItem.s && foundItem.s.length > 0) {
+              qState.openSolutions[foundItem.id] = true;
+              if (bridge && typeof bridge.showToast === "function") {
+                bridge.showToast(
+                  "💬 เปิดโจทย์จาก LINE พร้อมกางเฉลยให้แล้ว (" + foundItem.id + ")",
+                  "success",
+                  5000
+                );
+              }
+            } else if (bridge && typeof bridge.showToast === "function") {
+              bridge.showToast(
+                "💬 เปิดโจทย์คลังข้อสอบรหัส " + foundItem.id + " เรียบร้อย",
+                "info",
+                4500
+              );
+            }
+          } else if (bridge && typeof bridge.showToast === "function") {
+            bridge.showToast(
+              "ไม่พบรหัสโจทย์ " + targetId + " ในบทนี้ (แสดงข้อแรกแทน)",
+              "warning",
+              5500
+            );
+          }
+        }
+
         applyFiltersAndRender();
       })
       .catch(function (err) {
@@ -744,7 +783,7 @@
       "</div>" +
       '<div class="qbank-card-head-actions">' +
       '<button type="button" class="btn-report-question qbank-download-btn qdl-trigger-btn" id="btn-qbank-download-cur" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้เป็น PDF หรือรูปภาพ">⬇ โหลดข้อนี้</button>' +
-      '<button type="button" class="btn-report-question qbank-report-btn" id="btn-qbank-report-cur" title="แจ้งโจทย์ผิดหรือเฉลยคลาดเคลื่อน">🚩 แจ้งโจทย์ผิด</button>' +
+      '<button type="button" class="btn-report-question qbank-ask-btn lineask-btn" id="btn-qbank-report-cur" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)">💬 ถามผู้สอน</button>' +
       "</div>" +
       "</div>" +
       '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-q-canvas">' +
@@ -832,21 +871,41 @@
       });
     }
 
-    // Bind report button
+    // Bind Ask Teacher (LINE OA) button
     const repBtn = document.getElementById("btn-qbank-report-cur");
     if (repBtn) {
       repBtn.addEventListener("click", function () {
-        if (typeof window.__openQuestionReportModal === "function") {
-          window.__openQuestionReportModal({
-            questionId: item.id,
-            questionOrder: displayNo,
-            qNo: displayNo,
-            setId: "QBANK_CH" + String(qState.currentChapter).padStart(2, "0"),
-            setTitle: "คลังข้อสอบ • " + getChapterBadge(chInfo) + " " + chInfo.name,
-            chapter: getChapterBadge(chInfo) + " " + chInfo.name,
-            attemptId: "",
-            sourceView: "QBANK",
-          });
+        const chBadge = getChapterBadge(chInfo);
+        const ctx = {
+          questionId: item.id,
+          questionOrder: displayNo,
+          qNo: displayNo,
+          chapterNo: qState.currentChapter,
+          setId: "QBANK_CH" + String(qState.currentChapter).padStart(2, "0"),
+          setTitle: "คลังข้อสอบ • " + chBadge + " " + chInfo.name,
+          chapter: chBadge + " " + chInfo.name,
+          attemptId: "",
+          sourceView: "QBANK",
+          downloadTriggerFn: function () {
+            if (window.QuestionDownloader && typeof window.QuestionDownloader.openModal === "function") {
+              window.QuestionDownloader.openModal({
+                mode: "QBANK",
+                title: "คลังข้อสอบ • " + chBadge + " " + chInfo.name,
+                filePrefix: "คลังข้อสอบ_" + chBadge,
+                items: qState.filteredItems,
+                currentIndex: idx,
+                defaultScope: "SINGLE",
+                defaultFormat: "IMAGE",
+                getQBankPdfDoc: loadPdfDocument,
+                qbankChapterLabel: chBadge + " " + chInfo.name,
+              });
+            }
+          },
+        };
+        if (window.LineAskModule && typeof window.LineAskModule.openAskModal === "function") {
+          window.LineAskModule.openAskModal(ctx);
+        } else if (typeof window.__openQuestionReportModal === "function") {
+          window.__openQuestionReportModal(ctx);
         }
       });
     }

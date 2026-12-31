@@ -3,13 +3,20 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.126.0",
+  ASSET_VERSION: "3.127.0",
 
   // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
 
   // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
   GOOGLE_CLIENT_ID: "607778394685-gjc03hjpoe67oulnld26oq89a8h6d3ao.apps.googleusercontent.com",
+
+  // LINE Official Account สำหรับปุ่ม "ถามผู้สอน" พร้อมลิงก์เปิดโจทย์+เฉลยสำหรับครู
+  LINE_OA_CONFIG: {
+    BASIC_ID: "@671lilio",
+    DISPLAY_NAME: "Physics by K.C",
+    APP_BASE_URL: "https://copter455.github.io/physics-alevel/",
+  },
 
   EXAM_DURATION_SECONDS: 90 * 60, // 90 นาที (ค่าเริ่มต้นสำหรับชุด A-Level / วิชาสามัญ)
 

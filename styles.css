@@ -6024,3 +6024,293 @@ button, input, select, textarea {
   color-scheme: light;
   background: transparent !important;
 }
+
+/* ==========================================================================
+   Ask Teacher via LINE OA (@671lilio) & 1-Click Teacher Q+S Viewer (v3.127.0)
+   ========================================================================== */
+.lineask-btn {
+  border-color: rgba(6, 199, 85, 0.5) !important;
+  background: rgba(6, 199, 85, 0.08) !important;
+  color: #058a3c !important;
+}
+.lineask-btn:hover {
+  background: #06c755 !important;
+  border-color: #06c755 !important;
+  color: #ffffff !important;
+}
+.btn-line-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #06c755;
+  border: 1px solid #06c755;
+  color: #ffffff !important;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn-line-primary:hover {
+  background: #05b34c;
+  border-color: #05b34c;
+}
+.lineask-target-box {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(6, 199, 85, 0.09);
+  border: 1px solid rgba(6, 199, 85, 0.35);
+  color: #046b2f;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.lineask-preview-box {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  resize: vertical;
+}
+.lineask-modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+.lineask-footer-left,
+.lineask-footer-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.auth-ask-banner {
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(6, 199, 85, 0.11);
+  border: 1px solid rgba(6, 199, 85, 0.4);
+  color: #046b2f;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Teacher Ask Viewer Modal */
+.tav-modal-card {
+  width: min(860px, 96vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+.tav-body {
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tav-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tav-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+}
+.tav-chip.is-type {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+  border-color: transparent;
+}
+.tav-section {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.tav-section-head {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-bottom: 10px;
+  letter-spacing: 0.01em;
+}
+.tav-stem {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+.tav-figure {
+  margin: 12px 0 0 0;
+  cursor: zoom-in;
+}
+.tav-figure img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+}
+.tav-choices-grid {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tav-choice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+.tav-choice-row.is-correct {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: rgba(22, 163, 74, 0.09);
+}
+.tav-choice-num {
+  font-weight: 700;
+  color: var(--ink-secondary);
+  min-width: 28px;
+}
+.tav-choice-img {
+  margin-top: 6px;
+  cursor: zoom-in;
+}
+.tav-correct-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #15803d;
+  white-space: nowrap;
+}
+.tav-num-ans-box {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.08);
+  font-size: 14px;
+}
+.tav-num-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #15803d;
+}
+.tav-num-slot {
+  margin-top: 4px;
+}
+.tav-sol-box {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.05);
+}
+.tav-sol-note {
+  font-size: 14.5px;
+  line-height: 1.65;
+  margin-bottom: 10px;
+}
+.tav-sol-img-slot {
+  margin-top: 8px;
+}
+.tav-sol-img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  padding: 6px;
+  cursor: zoom-in;
+}
+.tav-sol-video {
+  margin-top: 12px;
+}
+.tav-loading {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 14.5px;
+}
+.tav-loading-inline {
+  padding: 16px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+}
+.tav-empty-note {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+.tav-error,
+.tav-error-inline {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #b91c1c;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+/* Dark Mode Overrides for LINE OA Ask & Teacher Viewer */
+[data-theme="dark"] .lineask-btn {
+  background: rgba(6, 199, 85, 0.14) !important;
+  border-color: rgba(34, 211, 108, 0.5) !important;
+  color: #6ee7a0 !important;
+}
+[data-theme="dark"] .lineask-btn:hover {
+  background: #06c755 !important;
+  border-color: #06c755 !important;
+  color: #062814 !important;
+}
+[data-theme="dark"] .lineask-target-box,
+[data-theme="dark"] .auth-ask-banner {
+  background: rgba(6, 199, 85, 0.14);
+  border-color: rgba(34, 211, 108, 0.4);
+  color: #86efac;
+}
+[data-theme="dark"] .tav-choice-row.is-correct,
+[data-theme="dark"] .tav-num-ans-box {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+[data-theme="dark"] .tav-correct-pill,
+[data-theme="dark"] .tav-num-val {
+  color: #86efac;
+}
+[data-theme="dark"] .tav-sol-box {
+  background: rgba(30, 58, 138, 0.18);
+  border-color: rgba(96, 165, 250, 0.38);
+}
+[data-theme="dark"] .tav-figure,
+[data-theme="dark"] .tav-choice-img,
+[data-theme="dark"] .tav-sol-img {
+  background: #eef2f7;
+  border-color: var(--border-strong);
+}
+[data-theme="dark"] .tav-sol-img {
+  filter: brightness(0.92) contrast(1.03);
+}
+[data-theme="dark"] .tav-error,
+[data-theme="dark"] .tav-error-inline {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+

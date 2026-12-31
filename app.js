@@ -149,6 +149,12 @@
 
   function ingestUrlQueryOverrides() {
     try {
+      if (
+        window.LineAskModule &&
+        typeof window.LineAskModule.captureAskParamFromUrl === "function"
+      ) {
+        window.LineAskModule.captureAskParamFromUrl();
+      }
       localStorage.removeItem("phys_alevel_gas_url_override_v1");
       const params = new URLSearchParams(window.location.search);
       const apiParam = params.get("api");
@@ -624,7 +630,18 @@
 
     if (state.isAdmin) {
       showView("view-portal");
-      invokeAdminDashboard(true);
+      const hasAsk = Boolean(
+        window.LineAskModule &&
+          typeof window.LineAskModule.hasPendingAsk === "function" &&
+          window.LineAskModule.hasPendingAsk()
+      );
+      if (hasAsk) {
+        invokeAdminDashboard(true).finally(function () {
+          window.LineAskModule.handlePendingAskDeepLink();
+        });
+      } else {
+        invokeAdminDashboard(true);
+      }
       showToast("เข้าสู่ระบบสิทธิ์ผู้ดูแลระบบ (" + state.email + ")");
       return;
     }
@@ -633,7 +650,15 @@
       openProfileView(true);
     } else {
       showView("view-portal");
-      showToast("ยินดีต้อนรับ " + state.profile.firstName + " " + state.profile.lastName);
+      if (
+        window.LineAskModule &&
+        typeof window.LineAskModule.hasPendingAsk === "function" &&
+        window.LineAskModule.hasPendingAsk()
+      ) {
+        window.LineAskModule.handlePendingAskDeepLink();
+      } else {
+        showToast("ยินดีต้อนรับ " + state.profile.firstName + " " + state.profile.lastName);
+      }
     }
   }
 
@@ -5817,7 +5842,7 @@
         "</span>" +
         "</div>" +
         '<div class="q-meta-actions">' +
-        '<button type="button" class="report-btn report-btn-sm btn-review-report" title="แจ้งโจทย์หรือเฉลยผิดพลาด">🚩 แจ้งโจทย์/เฉลยผิด</button>' +
+        '<button type="button" class="report-btn report-btn-sm lineask-btn btn-review-ask" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)">💬 ถามผู้สอน</button>' +
         '<span class="' +
         (item.isCorrect ? "review-badge-correct" : "review-badge-wrong") +
         '">' +
@@ -5829,18 +5854,23 @@
         "</span>" +
         "</div>";
       card.appendChild(head);
-      const revReportBtn = head.querySelector(".btn-review-report");
-      if (revReportBtn) {
-        revReportBtn.addEventListener("click", function () {
+      const revAskBtn = head.querySelector(".btn-review-ask");
+      if (revAskBtn) {
+        revAskBtn.addEventListener("click", function () {
           const revSummary = (state.review && state.review.summary) || {};
-          if (window.__openQuestionReportModal) window.__openQuestionReportModal({
+          const ctx = {
             setId: item.setId || revSummary.setId || "",
             setTitle: item.sourceTitle || revSummary.setTitle || item.setId || "",
             questionId: item.questionId || "",
             questionOrder: Number(item.questionOrder || item.seqNo || 0),
             seqNo: Number(item.seqNo || 0),
             sourceView: "REVIEW",
-          });
+          };
+          if (window.LineAskModule && typeof window.LineAskModule.openAskModal === "function") {
+            window.LineAskModule.openAskModal(ctx);
+          } else if (window.__openQuestionReportModal) {
+            window.__openQuestionReportModal(ctx);
+          }
         });
       }
 
@@ -6498,49 +6528,14 @@
       showView("view-auth");
     });
 
-    let pendingReportContext = null;
-
     function openQuestionReportModal(ctx) {
-      if (!ctx || !ctx.questionId) {
-        showToast("ไม่พบข้อมูลโจทย์ที่จะแจ้งปัญหา", "warning");
-        return;
+      if (window.LineAskModule && typeof window.LineAskModule.openAskModal === "function") {
+        window.LineAskModule.openAskModal(ctx);
+      } else {
+        showToast("ระบบถามผู้สอนทาง LINE กำลังโหลด กรุณาลองอีกครั้ง", "warning");
       }
-      if (state.exam && state.exam.isDemo && ctx.sourceView === "EXAM") {
-        showToast("โหมดตัวอย่าง (Demo) ไม่สามารถส่งรายงานได้ กรุณาเข้าสู่ระบบจริง", "warning");
-        return;
-      }
-      if (!state.sessionToken) {
-        showToast("กรุณาเข้าสู่ระบบด้วย Google ก่อนส่งรายงานปัญหาโจทย์", "warning");
-        return;
-      }
-      pendingReportContext = ctx;
-      const sumEl = document.getElementById("report-target-summary");
-      const qLabel = ctx.questionOrder > 0 ? "ข้อที่ " + ctx.questionOrder : (ctx.seqNo > 0 ? "ข้อที่ " + ctx.seqNo : ctx.questionId);
-      const setLabel = ctx.setTitle || ctx.setId || "ชุดข้อสอบ";
-      if (sumEl) {
-        sumEl.textContent = setLabel + " • " + qLabel + " (รหัส: " + ctx.questionId + ")";
-      }
-      const typeSel = document.getElementById("report-issue-type");
-      if (typeSel) {
-        typeSel.value = ctx.sourceView === "REVIEW" ? "เฉลยคำตอบผิด" : "โจทย์พิมพ์ผิด / รูปโจทย์ไม่ขึ้น";
-      }
-      const detailEl = document.getElementById("report-detail-input");
-      if (detailEl) detailEl.value = "";
-      const submitBtn = document.getElementById("btn-submit-report-modal");
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "ส่งรายงานให้คุณครู";
-      }
-      const modal = document.getElementById("modal-report-question");
-      if (modal) modal.classList.remove("hidden");
     }
     window.__openQuestionReportModal = openQuestionReportModal;
-
-    function closeQuestionReportModal() {
-      const modal = document.getElementById("modal-report-question");
-      if (modal) modal.classList.add("hidden");
-      pendingReportContext = null;
-    }
 
     const buildSanitizedExamItems = function () {
       return (state.exam.questions || []).map(function (q) {
@@ -6598,7 +6593,8 @@
       btnReportExam.addEventListener("click", function () {
         const qs = state.exam && state.exam.questions;
         if (!qs || !qs.length) return;
-        const q = qs[state.exam.currentIndex];
+        const curIdx = state.exam.currentIndex || 0;
+        const q = qs[curIdx];
         if (!q) return;
         openQuestionReportModal({
           setId: q.setId || state.exam.setId || "",
@@ -6607,54 +6603,21 @@
           questionOrder: Number(q.questionOrder || q.seqNo || 0),
           seqNo: Number(q.seqNo || 0),
           sourceView: "EXAM",
+          downloadTriggerFn: function () {
+            if (!window.QuestionDownloader || typeof window.QuestionDownloader.openModal !== "function") return;
+            const items = buildSanitizedExamItems();
+            const title = state.exam.setTitle || "ชุดข้อสอบฟิสิกส์";
+            window.QuestionDownloader.openModal({
+              mode: "EXAM",
+              title: title,
+              filePrefix: title,
+              items: items,
+              currentIndex: curIdx,
+              defaultScope: "SINGLE",
+              defaultFormat: "IMAGE",
+            });
+          },
         });
-      });
-    }
-
-    const btnCloseRpt = document.getElementById("btn-close-report-modal");
-    if (btnCloseRpt) btnCloseRpt.addEventListener("click", closeQuestionReportModal);
-    const btnCancelRpt = document.getElementById("btn-cancel-report-modal");
-    if (btnCancelRpt) btnCancelRpt.addEventListener("click", closeQuestionReportModal);
-    const modalRptEl = document.getElementById("modal-report-question");
-    if (modalRptEl) {
-      modalRptEl.addEventListener("click", function (ev) {
-        if (ev.target === modalRptEl) closeQuestionReportModal();
-      });
-    }
-
-    const formReportEl = document.getElementById("form-report-question");
-    if (formReportEl) {
-      formReportEl.addEventListener("submit", async function (ev) {
-        ev.preventDefault();
-        if (!pendingReportContext) return;
-        const issueType = (document.getElementById("report-issue-type") || {}).value || "";
-        const detail = ((document.getElementById("report-detail-input") || {}).value || "").trim();
-        const submitBtn = document.getElementById("btn-submit-report-modal");
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = "กำลังส่งรายงาน...";
-        }
-        try {
-          const res = await callApi("submitQuestionReport", {
-            sessionToken: state.sessionToken,
-            setId: pendingReportContext.setId,
-            setTitle: pendingReportContext.setTitle,
-            questionId: pendingReportContext.questionId,
-            questionOrder: pendingReportContext.questionOrder,
-            sourceView: pendingReportContext.sourceView,
-            issueType: issueType,
-            detail: detail,
-          });
-          closeQuestionReportModal();
-          showToast(res.message || "ส่งรายงานปัญหาโจทย์เรียบร้อย ขอบคุณที่ช่วยแจ้งครับ", "success", 5000);
-        } catch (err) {
-          const msg = String((err && err.message) || err || "ส่งรายงานไม่สำเร็จ");
-          showToast("ส่งรายงานไม่สำเร็จ: " + msg, "danger", 6000);
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = "ส่งรายงานให้คุณครู";
-          }
-        }
       });
     }
 
@@ -6989,12 +6952,26 @@
         applyPortalPayload(res);
         if (state.isAdmin) {
           await invokeAdminDashboard(true);
+          if (
+            window.LineAskModule &&
+            typeof window.LineAskModule.hasPendingAsk === "function" &&
+            window.LineAskModule.hasPendingAsk()
+          ) {
+            window.LineAskModule.handlePendingAskDeepLink();
+          }
           return;
         }
         if (!state.isRegistered) {
           openProfileView(true);
         } else {
           showView("view-portal");
+          if (
+            window.LineAskModule &&
+            typeof window.LineAskModule.hasPendingAsk === "function" &&
+            window.LineAskModule.hasPendingAsk()
+          ) {
+            window.LineAskModule.handlePendingAskDeepLink();
+          }
         }
         return;
       } catch (_) {
@@ -7037,6 +7014,7 @@
     formatReadableNumericKey: formatReadableNumericKey,
     formatDisplayAlternatives: formatDisplayAlternatives,
     loadPastAttemptReview: loadPastAttemptReview,
+    startOrResumeExam: startOrResumeExam,
     isDownloadAllowed: function () {
       if (state.isAdmin) return true;
       return !state.systemStatus || state.systemStatus.allowQuestionDownload !== false;
