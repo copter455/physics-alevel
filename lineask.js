@@ -127,8 +127,11 @@
     try {
       if (!window.history || !window.history.replaceState) return;
       const url = new URL(window.location.href);
-      if (!url.searchParams.has("ask")) return;
+      const hasAsk = url.searchParams.has("ask");
+      const hasExt = url.searchParams.has("openExternalBrowser");
+      if (!hasAsk && !hasExt) return;
       url.searchParams.delete("ask");
+      url.searchParams.delete("openExternalBrowser");
       const nextSearch = url.searchParams.toString();
       const nextUrl =
         url.origin + url.pathname + (nextSearch ? "?" + nextSearch : "") + url.hash;
@@ -177,7 +180,7 @@
         ":" +
         String((ctx && ctx.questionId) || "").trim();
     }
-    return base + "?ask=" + encodeURIComponent(token);
+    return base + "?ask=" + encodeURIComponent(token) + "&openExternalBrowser=1";
   }
 
   function getAskerDisplayLabel() {
@@ -226,7 +229,6 @@
       "สอบถามโจทย์ฟิสิกส์ครับ/ค่ะ",
       "👤 ผู้ถาม: " + asker,
       "📚 หมวด: " + setTitle + " — " + qLabel + " (รหัส " + qId + ")",
-      "🔗 เปิดดูโจทย์+เฉลย (สำหรับครู):",
       deepLink,
       "❓ สิ่งที่สงสัย: " + cleanNote,
     ].join("\n");

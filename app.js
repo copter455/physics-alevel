@@ -20,8 +20,74 @@
     THEME: "phys_alevel_theme_v1",
   };
 
+  const SESSION_COOKIE_NAME = "phys_alevel_st_v1";
+  const EXPLICIT_LOGOUT_KEY = "phys_explicit_logout_v1";
+  let gsiAutoPrompted = false;
+
+  function readCookieValue(name) {
+    try {
+      const target = name + "=";
+      const parts = String(document.cookie || "").split(";");
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i].trim();
+        if (part.indexOf(target) === 0) {
+          return decodeURIComponent(part.slice(target.length));
+        }
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function readPersistedSessionToken() {
+    try {
+      const lsToken = localStorage.getItem(STORAGE_KEYS.SESSION_TOKEN) || "";
+      if (lsToken) return lsToken;
+    } catch (_) {}
+    const ckToken = readCookieValue(SESSION_COOKIE_NAME);
+    if (ckToken) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, ckToken);
+      } catch (_) {}
+      return ckToken;
+    }
+    return "";
+  }
+
+  function persistSessionToken(token) {
+    const clean = String(token || "").trim();
+    if (!clean) return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, clean);
+    } catch (_) {}
+    try {
+      const secureFlag = window.location && window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie =
+        SESSION_COOKIE_NAME +
+        "=" +
+        encodeURIComponent(clean) +
+        "; path=/; max-age=2592000; SameSite=Lax" +
+        secureFlag;
+    } catch (_) {}
+  }
+
+  function clearPersistedSessionToken() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
+    } catch (_) {}
+    try {
+      const secureFlag = window.location && window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie =
+        SESSION_COOKIE_NAME + "=; path=/; max-age=0; SameSite=Lax" + secureFlag;
+    } catch (_) {}
+  }
+
+  function isSessionAuthError(err) {
+    const msg = String((err && err.message) || err || "");
+    return /เซสชัน|หมดอายุ|ลายเซ็น|ไม่ถูกต้อง|ไม่รองรับ|กรุณาเข้าสู่ระบบใหม่/i.test(msg);
+  }
+
   const state = {
-    sessionToken: localStorage.getItem(STORAGE_KEYS.SESSION_TOKEN) || "",
+    sessionToken: readPersistedSessionToken(),
     email: localStorage.getItem(STORAGE_KEYS.SESSION_EMAIL) || "",
     isAdmin: false,
     adminRequiresPin: false,
@@ -586,6 +652,7 @@
     window.google.accounts.id.initialize({
       client_id: clientId,
       callback: handleGoogleCredentialResponse,
+      auto_select: true,
       itp_support: true,
     });
     window.google.accounts.id.renderButton(target, {
@@ -596,6 +663,16 @@
       logo_alignment: "left",
       width: 320,
     });
+    let explicitLogout = false;
+    try {
+      explicitLogout = sessionStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1";
+    } catch (_) {}
+    if (!state.sessionToken && !explicitLogout && !gsiAutoPrompted) {
+      gsiAutoPrompted = true;
+      try {
+        window.google.accounts.id.prompt();
+      } catch (_) {}
+    }
   }
 
   async function handleGoogleCredentialResponse(response) {
@@ -612,9 +689,13 @@
   }
 
   function applyAuthenticatedSession(data) {
+    try {
+      sessionStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    } catch (_) {}
+    gsiAutoPrompted = false;
     if (data.sessionToken) {
       state.sessionToken = data.sessionToken;
-      localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, data.sessionToken);
+      persistSessionToken(data.sessionToken);
     }
     if (data.email) {
       state.email = data.email;
@@ -986,6 +1067,10 @@
   }
 
   function applyPortalPayload(data) {
+    if (data && data.sessionToken) {
+      state.sessionToken = data.sessionToken;
+      persistSessionToken(data.sessionToken);
+    }
     if (typeof data.isAdmin === "boolean") state.isAdmin = data.isAdmin;
     if (typeof data.adminRequiresPin === "boolean") state.adminRequiresPin = data.adminRequiresPin;
     if (data.authMethod) state.authMethod = data.authMethod;
@@ -1241,8 +1326,21 @@
     state.admin.manageQuestionsDirtyOrder = false;
     state.admin.manageQuestionsLoading = false;
     state.admin.filters.autoInitializedExclude = false;
-    localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
+    clearPersistedSessionToken();
     localStorage.removeItem(STORAGE_KEYS.SESSION_EMAIL);
+    try {
+      sessionStorage.setItem(EXPLICIT_LOGOUT_KEY, "1");
+    } catch (_) {}
+    try {
+      if (
+        window.google &&
+        window.google.accounts &&
+        window.google.accounts.id &&
+        typeof window.google.accounts.id.disableAutoSelect === "function"
+      ) {
+        window.google.accounts.id.disableAutoSelect();
+      }
+    } catch (_) {}
     state.admin.moduleMounted = false;
     adminModuleLoadPromise = null;
     const viewMount = document.getElementById("admin-view-mount");
@@ -6944,8 +7042,25 @@
 
     const { gasUrl } = getRuntimeConfig();
     if (gasUrl && state.sessionToken) {
-      try {
-        const res = await callApi("getPortalData", { sessionToken: state.sessionToken });
+      let restoreErr = null;
+      let res = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await callApi("getPortalData", { sessionToken: state.sessionToken });
+          restoreErr = null;
+          break;
+        } catch (err) {
+          restoreErr = err;
+          if (isSessionAuthError(err)) break;
+          if (attempt === 0) {
+            await new Promise(function (resolve) {
+              setTimeout(resolve, 900);
+            });
+          }
+        }
+      }
+
+      if (res) {
         state.portalPillar = null;
         state.portalTopicSearch = "";
         state.portalGroupFilter = "ALL";
@@ -6974,9 +7089,13 @@
           }
         }
         return;
-      } catch (_) {
-        localStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
+      }
+
+      if (restoreErr && isSessionAuthError(restoreErr)) {
+        clearPersistedSessionToken();
         state.sessionToken = "";
+      } else {
+        showToast("การเชื่อมต่อขัดข้องชั่วคราว กรุณารีเฟรชหน้าเว็บอีกครั้ง", "warning", 5500);
       }
     }
     showView("view-auth");
