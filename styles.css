@@ -6689,6 +6689,145 @@ html.has-saved-session #view-auth {
   display: block;
 }
 
+/* ==========================================================================
+   Per-Question Accuracy Analytics (Admin Tab 2 & Question Cards) (v3.136.0)
+   ========================================================================== */
+.admin-item-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px 0;
+}
+.admin-item-kpi-chip {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.admin-item-kpi-chip:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.admin-item-kpi-chip strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.admin-item-kpi-chip.active {
+  border-color: var(--brand-blue);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+}
+.admin-item-kpi-chip.is-low.active {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+.admin-item-kpi-chip.is-mid.active {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+.admin-item-kpi-chip.is-high.active {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+.admin-item-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) minmax(210px, 1.1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+@media (max-width: 820px) {
+  .admin-item-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-item-toolbar .form-input,
+.admin-item-toolbar .form-select {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+.btn-adm-view-q {
+  white-space: nowrap;
+  font-weight: 600;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.adm-q-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.adm-q-stat-pill.is-low {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+}
+.adm-q-stat-pill.is-mid {
+  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #b45309;
+}
+.adm-q-stat-pill.is-high {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+}
+.adm-q-stat-pill.is-empty {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-weight: 600;
+}
+
+/* Dark Mode Overrides for Per-Question Analytics */
+[data-theme="dark"] .admin-item-kpi-chip.active {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(96, 165, 250, 0.65);
+  color: #93c5fd;
+}
+[data-theme="dark"] .admin-item-kpi-chip.is-low.active,
+[data-theme="dark"] .adm-q-stat-pill.is-low {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+[data-theme="dark"] .admin-item-kpi-chip.is-mid.active,
+[data-theme="dark"] .adm-q-stat-pill.is-mid {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+[data-theme="dark"] .admin-item-kpi-chip.is-high.active,
+[data-theme="dark"] .adm-q-stat-pill.is-high {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #86efac;
+}
+
+
 
 
 

@@ -101,7 +101,7 @@
         ภาพรวมและกราฟ
       </button>
       <button id="admin-tab-btn-chapters" type="button" class="tab-btn" role="tab" data-admin-tab="chapters">
-        วิเคราะห์ 20 บท &amp; ข้อที่ผิดบ่อย
+        วิเคราะห์ 20 บท &amp; รายข้อ
       </button>
       <button id="admin-tab-btn-attempts" type="button" class="tab-btn" role="tab" data-admin-tab="attempts">
         จัดการการตอบกลับ <span id="admin-attempts-count-badge" class="tab-badge">0</span>
@@ -180,8 +180,32 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">15 อันดับข้อสอบที่นักเรียนตอบผิดบ่อยที่สุด (Item Analysis &amp; ช้อยส์ลวงยอดนิยม)</h2>
-        <p class="card-subtitle">ช่วยให้คุณครูเห็นว่าโจทย์ข้อใดมีอัตราตอบถูกต่ำ และนักเรียนมักหลงไปเลือกตัวเลือกใด</p>
+        <div style="margin-bottom: 6px;">
+          <h2 class="card-title" style="margin-bottom: 2px;">วิเคราะห์ความแม่นยำรายข้อทั้งหมด (ถูกกี่% • ผิดเยอะ / ผิดน้อย)</h2>
+          <p class="card-subtitle" style="margin: 0;">แสดงทุกข้อที่มีนักเรียนทำตามตัวกรองด้านบน กดเรียงจากผิดเยอะ → ผิดน้อย หรือผิดน้อย → ผิดเยอะ และกด “ดูโจทย์” เพื่อเปิดดูโจทย์และเฉลยได้ทันที</p>
+        </div>
+        <div id="admin-item-kpi-strip" class="admin-item-kpi-strip"></div>
+        <div class="admin-item-toolbar">
+          <input
+            id="admin-item-search"
+            type="search"
+            class="form-input"
+            placeholder="ค้นหารหัสข้อสอบ, ชุดข้อสอบ หรือบทเรียน..."
+          />
+          <select id="admin-item-level" class="form-select" aria-label="กรองตามระดับความแม่นยำ">
+            <option value="ALL">ทุกระดับความแม่นยำ</option>
+            <option value="LOW">🔴 ผิดเยอะ (ถูก &lt; 50%)</option>
+            <option value="MID">🟡 ปานกลาง (ถูก 50%–79%)</option>
+            <option value="HIGH">🟢 ผิดน้อย / ทำได้ดี (ถูก ≥ 80%)</option>
+          </select>
+          <select id="admin-item-sort" class="form-select" aria-label="เรียงลำดับรายข้อ">
+            <option value="accAsc">ผิดเยอะ → ผิดน้อย (% ถูกน้อย → มาก)</option>
+            <option value="accDesc">ผิดน้อย → ผิดเยอะ (% ถูกมาก → น้อย)</option>
+            <option value="wrongDesc">จำนวนครั้งที่ผิดมากสุด</option>
+            <option value="totalDesc">จำนวนครั้งที่ทำมากสุด</option>
+            <option value="qidAsc">รหัสข้อสอบ (ก → ฮ)</option>
+          </select>
+        </div>
         <div id="admin-hardest-questions-wrap" class="admin-table-wrap"></div>
       </div>
     </section>

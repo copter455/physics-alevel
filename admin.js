@@ -606,11 +606,11 @@
     });
 
     const qMeta = data.questionMeta || {};
-    const hardestQuestions = Object.keys(qStats)
+    const allQuestionStats = Object.keys(qStats)
       .map(function (qid) {
         const st = qStats[qid];
+        if (!st || st.total <= 0) return null;
         const wrongTotal = st.total - st.correct;
-        if (wrongTotal <= 0) return null;
         const meta = qMeta[qid] || { setId: "", setTitle: "", yearBE: "", chapterNo: 0, chapterName: "", questionType: "MC" };
         let topWrongKey = "";
         let topWrongCnt = 0;
@@ -641,11 +641,22 @@
           correct: st.correct,
           wrong: wrongTotal,
           accuracy: Math.round((st.correct * 1000) / st.total) / 10,
+          wrongPercent: Math.round((wrongTotal * 1000) / st.total) / 10,
           wrongRate: wrongTotal / st.total,
           topWrongLabel: wrongLabel,
         };
       })
-      .filter(Boolean)
+      .filter(Boolean);
+
+    const questionStatsById = {};
+    allQuestionStats.forEach(function (item) {
+      questionStatsById[item.questionId] = item;
+    });
+
+    const hardestQuestions = allQuestionStats
+      .filter(function (q) {
+        return q.wrong > 0;
+      })
       .sort(function (a, b) {
         if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
         return b.wrong - a.wrong;
@@ -679,6 +690,8 @@
       chaptersList: chaptersList,
       weakestChapters: weakestChapters,
       strongestChapters: strongestChapters,
+      allQuestionStats: allQuestionStats,
+      questionStatsById: questionStatsById,
       hardestQuestions: hardestQuestions,
       logsTruncated: Boolean(data.logsTruncated),
     };
@@ -1094,36 +1107,136 @@
     cHtml += "</tbody></table>";
     chBox.innerHTML = cHtml;
 
-    // Hardest Questions Table
+    // Full Per-Question Accuracy Analytics (ทุกข้อที่มีคนทำ • % ถูก • ผิดเยอะ/ผิดน้อย)
     const hardBox = document.getElementById("admin-hardest-questions-wrap");
-    if (!analytics.hardestQuestions || analytics.hardestQuestions.length === 0) {
-      hardBox.innerHTML = '<div style="padding:24px; text-align:center; color:var(--ink-muted);">ยังไม่มีข้อมูลข้อที่ตอบผิดตามตัวกรองที่เลือก</div>';
+    const kpiStrip = document.getElementById("admin-item-kpi-strip");
+    const allItems = Array.isArray(analytics.allQuestionStats) ? analytics.allQuestionStats : [];
+
+    const itemSort = state.admin.itemSort || "accAsc";
+    const itemLevel = state.admin.itemLevel || "ALL";
+    const itemSearch = String(state.admin.itemSearch || "").trim().toLowerCase();
+
+    const sortSel = document.getElementById("admin-item-sort");
+    if (sortSel && sortSel.value !== itemSort) sortSel.value = itemSort;
+    const levelSel = document.getElementById("admin-item-level");
+    if (levelSel && levelSel.value !== itemLevel) levelSel.value = itemLevel;
+
+    let lowCnt = 0;
+    let midCnt = 0;
+    let highCnt = 0;
+    allItems.forEach(function (q) {
+      if (q.accuracy < 50) lowCnt++;
+      else if (q.accuracy < 80) midCnt++;
+      else highCnt++;
+    });
+
+    if (kpiStrip) {
+      kpiStrip.innerHTML =
+        '<button type="button" class="admin-item-kpi-chip' + (itemLevel === "ALL" ? " active" : "") + '" data-item-level-chip="ALL">ทั้งหมด <strong>' + allItems.length + "</strong> ข้อ</button>" +
+        '<button type="button" class="admin-item-kpi-chip is-low' + (itemLevel === "LOW" ? " active" : "") + '" data-item-level-chip="LOW">🔴 ผิดเยอะ (&lt;50%) <strong>' + lowCnt + "</strong></button>" +
+        '<button type="button" class="admin-item-kpi-chip is-mid' + (itemLevel === "MID" ? " active" : "") + '" data-item-level-chip="MID">🟡 ปานกลาง (50–79%) <strong>' + midCnt + "</strong></button>" +
+        '<button type="button" class="admin-item-kpi-chip is-high' + (itemLevel === "HIGH" ? " active" : "") + '" data-item-level-chip="HIGH">🟢 ผิดน้อย (≥80%) <strong>' + highCnt + "</strong></button>";
+      kpiStrip.querySelectorAll("[data-item-level-chip]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const nextLvl = btn.getAttribute("data-item-level-chip") || "ALL";
+          state.admin.itemLevel = nextLvl;
+          if (levelSel) levelSel.value = nextLvl;
+          const curA = getFilteredAdminAnalytics();
+          if (curA) renderAdminChaptersTab(curA);
+        });
+      });
+    }
+
+    if (allItems.length === 0) {
+      hardBox.innerHTML = '<div style="padding:24px; text-align:center; color:var(--ink-muted);">ยังไม่มีข้อมูลการทำข้อสอบรายข้อตามตัวกรองที่เลือก</div>';
       return;
     }
+
+    const filteredItems = allItems
+      .filter(function (q) {
+        if (itemLevel === "LOW" && q.accuracy >= 50) return false;
+        if (itemLevel === "MID" && (q.accuracy < 50 || q.accuracy >= 80)) return false;
+        if (itemLevel === "HIGH" && q.accuracy < 80) return false;
+        if (!itemSearch) return true;
+        const hay = (
+          (q.questionId || "") + " " +
+          (q.setTitle || "") + " " +
+          (q.setId || "") + " " +
+          "บทที่ " + (q.chapterNo || "") + " " +
+          (q.chapterName || "") + " " +
+          (q.yearBE ? "ปี " + q.yearBE : "")
+        ).toLowerCase();
+        return hay.indexOf(itemSearch) !== -1;
+      })
+      .slice()
+      .sort(function (a, b) {
+        if (itemSort === "accDesc") {
+          if (a.accuracy !== b.accuracy) return b.accuracy - a.accuracy;
+          return b.total - a.total;
+        }
+        if (itemSort === "wrongDesc") {
+          if (a.wrong !== b.wrong) return b.wrong - a.wrong;
+          return a.accuracy - b.accuracy;
+        }
+        if (itemSort === "totalDesc") {
+          if (a.total !== b.total) return b.total - a.total;
+          return a.accuracy - b.accuracy;
+        }
+        if (itemSort === "qidAsc") {
+          return String(a.questionId || "").localeCompare(String(b.questionId || ""), "th");
+        }
+        // default: accAsc (ผิดเยอะ -> ผิดน้อย)
+        if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
+        if (a.wrong !== b.wrong) return b.wrong - a.wrong;
+        return b.total - a.total;
+      });
+
+    if (filteredItems.length === 0) {
+      hardBox.innerHTML = '<div style="padding:24px; text-align:center; color:var(--ink-muted);">ไม่พบข้อสอบที่ตรงกับคำค้นหรือระดับความแม่นยำที่เลือก</div>';
+      return;
+    }
+
     let hHtml = analytics.logsTruncated
       ? '<div style="padding:10px 14px; background:var(--status-warn-bg); font-size:12.5px; color:var(--status-warn); border-bottom:1px solid var(--border-subtle);">หมายเหตุ: วิเคราะห์จากบันทึกรายข้อ 15,000 รายการล่าสุด</div>'
       : "";
     hHtml +=
       '<table class="admin-table"><thead><tr>' +
-      "<th>อันดับ</th><th>รหัสข้อสอบ</th><th>ชุด / ปี</th><th>บทเรียน</th><th>รูปแบบ</th><th>ทำทั้งหมด</th><th>ตอบถูก / ผิด</th><th>% ตอบถูก</th><th>คำตอบผิดยอดนิยม</th>" +
+      "<th>อันดับ</th><th>รหัสข้อสอบ</th><th>ชุด / ปี</th><th>บทเรียน</th><th>รูปแบบ</th><th>ทำ (ครั้ง)</th><th>ถูก / ผิด</th><th>% ตอบถูก</th><th>คำตอบผิดยอดนิยม</th><th>ดูโจทย์</th>" +
       "</tr></thead><tbody>";
-    analytics.hardestQuestions.forEach(function (q, idx) {
+    filteredItems.forEach(function (q, idx) {
       const setOrYr = q.setTitle || (q.yearBE ? "ปี " + q.yearBE : "—");
+      const barColor = q.accuracy >= 80 ? "var(--status-success)" : q.accuracy >= 50 ? "#d97706" : "var(--status-danger)";
+      const viewBtnHtml = q.setId
+        ? '<button type="button" class="btn btn-secondary btn-xs btn-adm-view-q" data-view-set-id="' + escapeHtml(q.setId) + '" data-view-qid="' + escapeHtml(q.questionId) + '">ดูโจทย์</button>'
+        : "—";
       hHtml +=
         "<tr>" +
         '<td style="font-family:var(--font-mono); font-weight:700;">' + (idx + 1) + "</td>" +
         '<td style="font-family:var(--font-mono); font-weight:700;">' + escapeHtml(q.questionId) + "</td>" +
         '<td style="font-size:12.5px;">' + escapeHtml(setOrYr) + "</td>" +
-        "<td>บทที่ " + q.chapterNo + " " + escapeHtml(q.chapterName) + "</td>" +
+        "<td>" + (Number(q.chapterNo || 0) > 0 ? "บทที่ " + q.chapterNo + " " : "") + escapeHtml(q.chapterName || "—") + "</td>" +
         "<td>" + (q.questionType === "NUM" ? "เติมคำ" : "ปรนัย") + "</td>" +
         '<td style="font-family:var(--font-mono);">' + q.total + "</td>" +
-        '<td style="font-family:var(--font-mono);"><span style="color:var(--status-success);">' + q.correct + '</span> / <span style="color:var(--status-danger); font-weight:700;">' + q.wrong + "</span></td>" +
-        '<td style="font-family:var(--font-mono); font-weight:700; color:var(--status-danger);">' + q.accuracy.toFixed(1) + "%</td>" +
-        "<td>" + escapeHtml(q.topWrongLabel) + "</td>" +
+        '<td style="font-family:var(--font-mono); white-space:nowrap;"><span style="color:var(--status-success); font-weight:600;">' + q.correct + '</span> / <span style="color:var(--status-danger); font-weight:700;">' + q.wrong + "</span></td>" +
+        '<td><div class="acc-bar-wrap"><div class="acc-track"><div class="acc-fill" style="width:' + q.accuracy + "%; background:" + barColor + ';"></div></div><span class="acc-val" style="color:' + barColor + '; font-weight:700;">' + q.accuracy.toFixed(1) + "%</span></div></td>" +
+        '<td style="font-size:12.5px;">' + escapeHtml(q.topWrongLabel) + "</td>" +
+        "<td>" + viewBtnHtml + "</td>" +
         "</tr>";
     });
     hHtml += "</tbody></table>";
     hardBox.innerHTML = hHtml;
+
+    hardBox.querySelectorAll(".btn-adm-view-q").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const sid = btn.getAttribute("data-view-set-id") || "";
+        const qid = btn.getAttribute("data-view-qid") || "";
+        if (sid && qid && window.LineAskModule && typeof window.LineAskModule.openTeacherSetQuestionViewer === "function") {
+          window.LineAskModule.openTeacherSetQuestionViewer(sid, qid);
+        } else {
+          showToast("ไม่สามารถเปิดดูโจทย์ข้อนี้ได้", "warning");
+        }
+      });
+    });
   }
 
   function getStatusBadgeHtml(status, att) {
@@ -3270,6 +3383,8 @@
 
     listEl.innerHTML = "";
     let dragSrcIdx = -1;
+    const cardAnalytics = state.admin.data ? getFilteredAdminAnalytics() : null;
+    const qStatsById = (cardAnalytics && cardAnalytics.questionStatsById) || {};
 
     list.forEach(function (q, idx) {
       const card = document.createElement("article");
@@ -3280,6 +3395,37 @@
       // Head row
       const head = document.createElement("div");
       head.className = "adm-q-card-head";
+
+      const qst = qStatsById[q.questionId];
+      let statBadgeHtml = "";
+      if (qst && qst.total > 0) {
+        const lvlCls = qst.accuracy >= 80 ? "is-high" : qst.accuracy >= 50 ? "is-mid" : "is-low";
+        const tip =
+          "ทำทั้งหมด " +
+          qst.total +
+          " ครั้ง • ถูก " +
+          qst.correct +
+          " • ผิด " +
+          qst.wrong +
+          (qst.topWrongLabel && qst.topWrongLabel !== "—"
+            ? " • ผิดบ่อยสุด: " + qst.topWrongLabel
+            : "");
+        statBadgeHtml =
+          '<span class="adm-q-stat-pill ' +
+          lvlCls +
+          '" title="' +
+          escapeHtml(tip) +
+          '">ถูก ' +
+          qst.accuracy.toFixed(1) +
+          "% (" +
+          qst.correct +
+          "/" +
+          qst.total +
+          ")</span>";
+      } else {
+        statBadgeHtml =
+          '<span class="adm-q-stat-pill is-empty" title="ยังไม่มีประวัติการทำข้อนี้ตามตัวกรองปัจจุบัน">ยังไม่มีผู้ทำ</span>';
+      }
 
       const headLeft = document.createElement("div");
       headLeft.className = "adm-q-head-left";
@@ -3301,7 +3447,8 @@
           : "") +
         '<span style="font-size:12px; color:var(--ink-muted);">(' +
         (q.effectivePoints || 0) +
-        " คะแนน)</span>";
+        " คะแนน)</span>" +
+        statBadgeHtml;
 
       const moveGroup = document.createElement("div");
       moveGroup.className = "adm-q-move-group";
@@ -4064,6 +4211,31 @@
       const analytics = getFilteredAdminAnalytics();
       if (analytics) renderAdminChaptersTab(analytics);
     });
+
+    const itemSortEl = document.getElementById("admin-item-sort");
+    if (itemSortEl) {
+      itemSortEl.addEventListener("change", function (ev) {
+        state.admin.itemSort = ev.target.value || "accAsc";
+        const analytics = getFilteredAdminAnalytics();
+        if (analytics) renderAdminChaptersTab(analytics);
+      });
+    }
+    const itemLevelEl = document.getElementById("admin-item-level");
+    if (itemLevelEl) {
+      itemLevelEl.addEventListener("change", function (ev) {
+        state.admin.itemLevel = ev.target.value || "ALL";
+        const analytics = getFilteredAdminAnalytics();
+        if (analytics) renderAdminChaptersTab(analytics);
+      });
+    }
+    const itemSearchEl = document.getElementById("admin-item-search");
+    if (itemSearchEl) {
+      itemSearchEl.addEventListener("input", function (ev) {
+        state.admin.itemSearch = ev.target.value || "";
+        const analytics = getFilteredAdminAnalytics();
+        if (analytics) renderAdminChaptersTab(analytics);
+      });
+    }
 
     document.getElementById("admin-attempts-search").addEventListener("input", function (ev) {
       state.admin.attemptsSearch = ev.target.value;
