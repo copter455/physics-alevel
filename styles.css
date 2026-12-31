@@ -6541,21 +6541,61 @@ html.has-saved-session #view-auth {
 }
 @media (max-width: 960px) {
   .site-header-inner {
-    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
   .header-left {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
     width: 100%;
-    padding-right: 48px;
+    gap: 8px;
+    padding-right: 0;
+  }
+  .header-left .brand-lockup {
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .header-left .brand-mark-avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .header-left .brand-title {
+    font-size: 14.5px;
+  }
+  .header-left .btn-teacher-portfolio {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    flex-shrink: 0;
   }
   .header-actions {
     width: 100%;
     justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-actions #btn-edit-profile {
+    order: 1;
   }
   .header-actions #btn-theme-toggle {
-    position: absolute;
-    top: 2px;
-    right: 0;
+    position: static;
+    order: 2;
+  }
+  .header-actions #btn-nav-admin {
+    order: 3;
+  }
+  .header-actions #btn-nav-student {
+    order: 4;
+  }
+  .header-actions #btn-open-setup {
+    order: 5;
+  }
+  .header-actions #btn-logout {
+    order: 99;
+    margin-left: auto;
   }
 }
 
