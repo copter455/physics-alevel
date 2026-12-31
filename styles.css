@@ -6026,33 +6026,175 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
-   Ask Teacher via LINE OA (@671lilio) & 1-Click Teacher Q+S Viewer (v3.127.0)
+   Sleek Question Action Pills & Desktop LINE QR Panel (v3.128.0)
    ========================================================================== */
-.lineask-btn {
-  border-color: rgba(6, 199, 85, 0.5) !important;
-  background: rgba(6, 199, 85, 0.08) !important;
-  color: #058a3c !important;
+.q-action-pill {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.12s ease,
+    box-shadow 0.18s ease;
 }
+.q-action-pill:active {
+  transform: scale(0.97);
+}
+.q-action-pill:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+.q-action-pill-sm {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  gap: 5px;
+}
+.q-action-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+.q-action-pill-sm .q-action-ico {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+/* Cobalt Blue Glass Pill — Download */
+.q-action-pill.qbank-download-btn,
+.q-action-pill.qdl-inline-btn {
+  background: #eff6ff !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 1px 2px rgba(29, 78, 216, 0.08);
+}
+.q-action-pill.qbank-download-btn:hover,
+.q-action-pill.qdl-inline-btn:hover {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+  transform: translateY(-1px);
+}
+
+/* LINE Emerald Glass Pill — Ask Teacher */
+.q-action-pill.qbank-ask-btn,
+.q-action-pill.lineask-btn,
+.lineask-btn {
+  border-color: rgba(6, 199, 85, 0.36) !important;
+  background: rgba(6, 199, 85, 0.09) !important;
+  color: #058a3c !important;
+  box-shadow: 0 1px 2px rgba(5, 138, 60, 0.08);
+}
+.q-action-pill.qbank-ask-btn:hover,
+.q-action-pill.lineask-btn:hover,
 .lineask-btn:hover {
   background: #06c755 !important;
   border-color: #06c755 !important;
   color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(6, 199, 85, 0.3);
+  transform: translateY(-1px);
 }
+
 .btn-line-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
   background: #06c755;
   border: 1px solid #06c755;
   color: #ffffff !important;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(6, 199, 85, 0.25);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.18s ease;
 }
 .btn-line-primary:hover {
   background: #05b34c;
   border-color: #05b34c;
+  box-shadow: 0 6px 16px rgba(6, 199, 85, 0.34);
+  transform: translateY(-1px);
+}
+
+/* Desktop QR Panel inside Ask Teacher Modal */
+.lineask-desktop-qr-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(6, 199, 85, 0.28);
+  background: rgba(6, 199, 85, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lineask-qr-box {
+  flex-shrink: 0;
+  width: 156px;
+  height: 156px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.lineask-qr-box canvas {
+  display: block;
+  width: 144px;
+  height: 144px;
+  border-radius: 4px;
+}
+.lineask-qr-status {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #475569;
+  text-align: center;
+  padding: 6px;
+}
+.lineask-qr-info {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+.lineask-qr-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #046b2f;
+  margin-bottom: 5px;
+}
+.lineask-qr-info p {
+  margin: 3px 0;
+}
+@media (max-width: 520px) {
+  .lineask-desktop-qr-panel {
+    flex-direction: column;
+    text-align: center;
+  }
 }
 .lineask-target-box {
   padding: 10px 14px;
@@ -6269,15 +6411,42 @@ button, input, select, textarea {
 }
 
 /* Dark Mode Overrides for LINE OA Ask & Teacher Viewer */
+[data-theme="dark"] .q-action-pill.qbank-download-btn,
+[data-theme="dark"] .q-action-pill.qdl-inline-btn {
+  background: rgba(59, 130, 246, 0.14) !important;
+  border-color: rgba(96, 165, 250, 0.4) !important;
+  color: #93c5fd !important;
+  box-shadow: none;
+}
+[data-theme="dark"] .q-action-pill.qbank-download-btn:hover,
+[data-theme="dark"] .q-action-pill.qdl-inline-btn:hover {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+}
+[data-theme="dark"] .q-action-pill.qbank-ask-btn,
+[data-theme="dark"] .q-action-pill.lineask-btn,
 [data-theme="dark"] .lineask-btn {
   background: rgba(6, 199, 85, 0.14) !important;
-  border-color: rgba(34, 211, 108, 0.5) !important;
+  border-color: rgba(34, 211, 108, 0.42) !important;
   color: #6ee7a0 !important;
+  box-shadow: none;
 }
+[data-theme="dark"] .q-action-pill.qbank-ask-btn:hover,
+[data-theme="dark"] .q-action-pill.lineask-btn:hover,
 [data-theme="dark"] .lineask-btn:hover {
   background: #06c755 !important;
   border-color: #06c755 !important;
   color: #062814 !important;
+  box-shadow: 0 6px 16px rgba(6, 199, 85, 0.32);
+}
+[data-theme="dark"] .lineask-desktop-qr-panel {
+  background: rgba(6, 199, 85, 0.09);
+  border-color: rgba(34, 211, 108, 0.32);
+}
+[data-theme="dark"] .lineask-qr-title {
+  color: #86efac;
 }
 [data-theme="dark"] .lineask-target-box,
 [data-theme="dark"] .auth-ask-banner {

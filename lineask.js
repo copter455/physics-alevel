@@ -243,6 +243,120 @@
     );
   }
 
+  function isDesktopDevice() {
+    try {
+      const ua = String(navigator.userAgent || "");
+      const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      const isIpadOs =
+        navigator.platform === "MacIntel" && Number(navigator.maxTouchPoints || 0) > 1;
+      return !isMobileUa && !isIpadOs;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function buildLineDesktopAppUrl(messageText) {
+    const cfg = getLineConfig();
+    // ใช้ scheme line:// เพื่อเปิดแอป LINE Desktop โดยตรงไม่ผ่านหน้าเว็บ line.me
+    return (
+      "line://oaMessage/" +
+      cfg.basicId +
+      "/?" +
+      encodeURIComponent(String(messageText || ""))
+    );
+  }
+
+  let qrLibPromise = null;
+  let qrDebounceTimer = null;
+
+  function ensureQrLib() {
+    if (typeof window.qrcode === "function") return Promise.resolve();
+    if (qrLibPromise) return qrLibPromise;
+    qrLibPromise = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.onload = function () {
+        if (typeof window.qrcode === "function") {
+          resolve();
+        } else {
+          qrLibPromise = null;
+          reject(new Error("QR library loaded without window.qrcode"));
+        }
+      };
+      script.onerror = function () {
+        qrLibPromise = null;
+        reject(new Error("Failed to load QR generator library"));
+      };
+      document.head.appendChild(script);
+    });
+    return qrLibPromise;
+  }
+
+  function renderDesktopQrCode(mobileOaUrl) {
+    if (!isDesktopDevice()) return;
+    const canvas = document.getElementById("lineask-qr-canvas");
+    const statusEl = document.getElementById("lineask-qr-status");
+    if (!canvas) return;
+
+    const showQrStatus = function (text) {
+      if (statusEl) {
+        statusEl.textContent = text;
+        statusEl.classList.remove("hidden");
+      }
+      canvas.classList.add("hidden");
+    };
+
+    const showQrCanvas = function () {
+      if (statusEl) statusEl.classList.add("hidden");
+      canvas.classList.remove("hidden");
+    };
+
+    ensureQrLib()
+      .then(function () {
+        const qr = window.qrcode(0, "L");
+        qr.addData(String(mobileOaUrl || ""));
+        qr.make();
+        const count = qr.getModuleCount();
+        const quiet = 2;
+        const totalModules = count + quiet * 2;
+        const displaySize = 144;
+        const dpr = 2;
+        const pxSize = displaySize * dpr;
+        canvas.width = pxSize;
+        canvas.height = pxSize;
+        canvas.style.width = displaySize + "px";
+        canvas.style.height = displaySize + "px";
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, pxSize, pxSize);
+        const cell = pxSize / totalModules;
+        ctx.fillStyle = "#111827";
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              const x = Math.floor((c + quiet) * cell);
+              const y = Math.floor((r + quiet) * cell);
+              const w = Math.ceil((c + quiet + 1) * cell) - x;
+              const h = Math.ceil((r + quiet + 1) * cell) - y;
+              ctx.fillRect(x, y, w, h);
+            }
+          }
+        }
+        showQrCanvas();
+      })
+      .catch(function () {
+        showQrStatus("ไม่สามารถสร้าง QR ได้ (ข้อความยาวเกินไปหรือเชื่อมต่อไม่ได้) กรุณากดเปิดแอป LINE หรือคัดลอกข้อความแทน");
+      });
+  }
+
+  function getChatSvgIconHtml() {
+    return '<svg class="q-action-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+  }
+
   function copyTextToClipboard(text) {
     const value = String(text || "");
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -276,18 +390,49 @@
     }
   }
 
-  function syncAskModalPreview() {
+  function syncAskModalPreview(immediateQr) {
     if (!activeAskContext) return;
     const noteEl = document.getElementById("lineask-note-input");
     const previewEl = document.getElementById("lineask-msg-preview");
     const openBtn = document.getElementById("btn-lineask-open-line");
+    const qrPanel = document.getElementById("lineask-desktop-qr-panel");
     const extraNote = noteEl ? noteEl.value : "";
     const msg = buildLineMessage(activeAskContext, extraNote);
+    const mobileUrl = buildLineOaUrl(msg);
+    const desktopUrl = buildLineDesktopAppUrl(msg);
+    const desktop = isDesktopDevice();
+
     if (previewEl) previewEl.value = msg;
-    if (openBtn) openBtn.setAttribute("href", buildLineOaUrl(msg));
+    if (qrPanel) qrPanel.classList.toggle("hidden", !desktop);
+
+    if (openBtn) {
+      if (desktop) {
+        openBtn.setAttribute("href", desktopUrl);
+        openBtn.removeAttribute("target");
+        openBtn.removeAttribute("rel");
+        openBtn.innerHTML = getChatSvgIconHtml() + "<span>เปิดแอป LINE บนคอม</span>";
+      } else {
+        openBtn.setAttribute("href", mobileUrl);
+        openBtn.setAttribute("target", "_blank");
+        openBtn.setAttribute("rel", "noopener noreferrer");
+        openBtn.innerHTML = getChatSvgIconHtml() + "<span>เปิดแชท LINE ถามครู</span>";
+      }
+    }
+
+    if (desktop) {
+      clearTimeout(qrDebounceTimer);
+      if (immediateQr) {
+        renderDesktopQrCode(mobileUrl);
+      } else {
+        qrDebounceTimer = setTimeout(function () {
+          renderDesktopQrCode(mobileUrl);
+        }, 150);
+      }
+    }
   }
 
   function closeAskModal() {
+    clearTimeout(qrDebounceTimer);
     const modal = document.getElementById("modal-ask-teacher");
     if (modal) modal.classList.add("hidden");
     activeAskContext = null;
@@ -313,7 +458,9 @@
     });
 
     if (noteEl) {
-      noteEl.addEventListener("input", syncAskModalPreview);
+      noteEl.addEventListener("input", function () {
+        syncAskModalPreview(false);
+      });
     }
 
     if (copyBtn) {
@@ -342,17 +489,30 @@
         const cfg = getLineConfig();
         const extra = noteEl ? noteEl.value : "";
         const msg = buildLineMessage(activeAskContext, extra);
-        openBtn.setAttribute("href", buildLineOaUrl(msg));
-        copyTextToClipboard(msg).catch(function () {});
-        toast(
-          "กำลังเปิด LINE " +
-            cfg.displayName +
-            " (" +
-            cfg.basicId +
-            ") พร้อมเติมข้อความให้แล้ว — หากใช้คอมสามารถกดวาง (Ctrl+V) ได้เลยครับ",
-          "success",
-          5500
-        );
+        const desktop = isDesktopDevice();
+        if (desktop) {
+          openBtn.setAttribute("href", buildLineDesktopAppUrl(msg));
+          openBtn.removeAttribute("target");
+          openBtn.removeAttribute("rel");
+          copyTextToClipboard(msg).catch(function () {});
+          toast(
+            "กำลังเปิดแอป LINE บนคอม และคัดลอกข้อความไว้แล้ว — หากข้อความไม่ขึ้นอัตโนมัติ กดวาง (Ctrl+V / ⌘+V) ในห้อง " +
+              cfg.basicId +
+              " ได้เลยครับ",
+            "success",
+            6000
+          );
+        } else {
+          openBtn.setAttribute("href", buildLineOaUrl(msg));
+          openBtn.setAttribute("target", "_blank");
+          openBtn.setAttribute("rel", "noopener noreferrer");
+          copyTextToClipboard(msg).catch(function () {});
+          toast(
+            "กำลังเปิดแชท LINE " + cfg.displayName + " (" + cfg.basicId + ") พร้อมเติมข้อความให้แล้ว",
+            "success",
+            4500
+          );
+        }
       });
     }
 
@@ -383,7 +543,7 @@
 
     const titleEl = document.getElementById("modal-lineask-title");
     if (titleEl) {
-      titleEl.textContent = "💬 ถามผู้สอนทาง LINE • " + cfg.displayName;
+      titleEl.textContent = "ถามผู้สอนทาง LINE • " + cfg.displayName;
     }
 
     const sumEl = document.getElementById("lineask-target-summary");
@@ -404,7 +564,7 @@
       dlImgBtn.classList.toggle("hidden", !canDownload);
     }
 
-    syncAskModalPreview();
+    syncAskModalPreview(true);
 
     const modal = document.getElementById("modal-ask-teacher");
     if (modal) modal.classList.remove("hidden");

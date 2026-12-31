@@ -782,8 +782,8 @@
       "</span>" +
       "</div>" +
       '<div class="qbank-card-head-actions">' +
-      '<button type="button" class="btn-report-question qbank-download-btn qdl-trigger-btn" id="btn-qbank-download-cur" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้เป็น PDF หรือรูปภาพ">⬇ โหลดข้อนี้</button>' +
-      '<button type="button" class="btn-report-question qbank-ask-btn lineask-btn" id="btn-qbank-report-cur" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)">💬 ถามผู้สอน</button>' +
+      '<button type="button" class="q-action-pill qbank-download-btn qdl-trigger-btn" id="btn-qbank-download-cur" data-download-trigger="1" title="ดาวน์โหลดโจทย์ข้อนี้เป็น PDF หรือรูปภาพ"><svg class="q-action-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>โหลดข้อนี้</span></button>' +
+      '<button type="button" class="q-action-pill qbank-ask-btn lineask-btn" id="btn-qbank-report-cur" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)"><svg class="q-action-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>ถามผู้สอน</span></button>' +
       "</div>" +
       "</div>" +
       '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-q-canvas">' +
