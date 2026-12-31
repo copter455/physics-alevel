@@ -1200,27 +1200,63 @@
       ? '<div style="padding:10px 14px; background:var(--status-warn-bg); font-size:12.5px; color:var(--status-warn); border-bottom:1px solid var(--border-subtle);">หมายเหตุ: วิเคราะห์จากบันทึกรายข้อ 15,000 รายการล่าสุด</div>'
       : "";
     hHtml +=
-      '<table class="admin-table"><thead><tr>' +
-      "<th>อันดับ</th><th>รหัสข้อสอบ</th><th>ชุด / ปี</th><th>บทเรียน</th><th>รูปแบบ</th><th>ทำ (ครั้ง)</th><th>ถูก / ผิด</th><th>% ตอบถูก</th><th>คำตอบผิดยอดนิยม</th><th>ดูโจทย์</th>" +
+      '<table class="admin-table admin-table-items">' +
+      "<colgroup>" +
+      '<col style="width:5%;">' +
+      '<col style="width:17%;">' +
+      '<col style="width:23.5%;">' +
+      '<col style="width:6.5%;">' +
+      '<col style="width:9.5%;">' +
+      '<col style="width:16.5%;">' +
+      '<col style="width:13.5%;">' +
+      '<col style="width:8.5%;">' +
+      "</colgroup>" +
+      "<thead><tr>" +
+      '<th class="col-center">#</th>' +
+      "<th>รหัสข้อสอบ</th>" +
+      "<th>ชุด / บทเรียน</th>" +
+      '<th class="col-center" title="จำนวนครั้งที่ทำ">ทำ</th>' +
+      '<th class="col-center">ถูก / ผิด</th>' +
+      "<th>% ตอบถูก</th>" +
+      "<th>คำตอบผิดยอดนิยม</th>" +
+      '<th class="col-center">ดูโจทย์</th>' +
       "</tr></thead><tbody>";
     filteredItems.forEach(function (q, idx) {
       const setOrYr = q.setTitle || (q.yearBE ? "ปี " + q.yearBE : "—");
+      const chapterLabel =
+        (Number(q.chapterNo || 0) > 0 ? "บทที่ " + q.chapterNo + " " : "") +
+        (q.chapterName || "—");
+      const normSet = String(setOrYr).replace(/[\s:]+/g, "").toLowerCase();
+      const normChap = String(chapterLabel).replace(/[\s:]+/g, "").toLowerCase();
+      let setChapHtml = "";
+      if (normSet && normChap && normSet === normChap) {
+        setChapHtml =
+          '<div class="adm-item-set-title">' + escapeHtml(chapterLabel) + "</div>" +
+          (String(q.setId || "").indexOf("REVIEW_") === 0
+            ? '<div class="adm-item-chapter-sub">ทบทวนบทเรียน</div>'
+            : "");
+      } else {
+        setChapHtml =
+          '<div class="adm-item-set-title">' + escapeHtml(setOrYr) + "</div>" +
+          '<div class="adm-item-chapter-sub">' + escapeHtml(chapterLabel) + "</div>";
+      }
+      const qTypeLabel = q.questionType === "NUM" ? "เติมคำ" : "ปรนัย";
+      const rawWrong = String(q.topWrongLabel || "—");
+      const wrongDisplay = rawWrong.length > 28 ? rawWrong.slice(0, 26) + "…" : rawWrong;
       const barColor = q.accuracy >= 80 ? "var(--status-success)" : q.accuracy >= 50 ? "#d97706" : "var(--status-danger)";
       const viewBtnHtml = q.setId
-        ? '<button type="button" class="btn btn-secondary btn-xs btn-adm-view-q" data-view-set-id="' + escapeHtml(q.setId) + '" data-view-qid="' + escapeHtml(q.questionId) + '">ดูโจทย์</button>'
+        ? '<button type="button" class="btn btn-secondary btn-adm-view-q" data-view-set-id="' + escapeHtml(q.setId) + '" data-view-qid="' + escapeHtml(q.questionId) + '">ดูโจทย์</button>'
         : "—";
       hHtml +=
         "<tr>" +
-        '<td style="font-family:var(--font-mono); font-weight:700;">' + (idx + 1) + "</td>" +
-        '<td style="font-family:var(--font-mono); font-weight:700;">' + escapeHtml(q.questionId) + "</td>" +
-        '<td style="font-size:12.5px;">' + escapeHtml(setOrYr) + "</td>" +
-        "<td>" + (Number(q.chapterNo || 0) > 0 ? "บทที่ " + q.chapterNo + " " : "") + escapeHtml(q.chapterName || "—") + "</td>" +
-        "<td>" + (q.questionType === "NUM" ? "เติมคำ" : "ปรนัย") + "</td>" +
-        '<td style="font-family:var(--font-mono);">' + q.total + "</td>" +
-        '<td style="font-family:var(--font-mono); white-space:nowrap;"><span style="color:var(--status-success); font-weight:600;">' + q.correct + '</span> / <span style="color:var(--status-danger); font-weight:700;">' + q.wrong + "</span></td>" +
+        '<td class="col-center" style="font-family:var(--font-mono); font-weight:700;">' + (idx + 1) + "</td>" +
+        '<td><div class="adm-item-qid">' + escapeHtml(q.questionId) + '</div><span class="adm-item-type-tag">' + qTypeLabel + "</span></td>" +
+        "<td>" + setChapHtml + "</td>" +
+        '<td class="col-center" style="font-family:var(--font-mono); font-weight:600;">' + q.total + "</td>" +
+        '<td class="col-center" style="font-family:var(--font-mono); white-space:nowrap;"><span style="color:var(--status-success); font-weight:600;">' + q.correct + '</span> / <span style="color:var(--status-danger); font-weight:700;">' + q.wrong + "</span></td>" +
         '<td><div class="acc-bar-wrap"><div class="acc-track"><div class="acc-fill" style="width:' + q.accuracy + "%; background:" + barColor + ';"></div></div><span class="acc-val" style="color:' + barColor + '; font-weight:700;">' + q.accuracy.toFixed(1) + "%</span></div></td>" +
-        '<td style="font-size:12.5px;">' + escapeHtml(q.topWrongLabel) + "</td>" +
-        "<td>" + viewBtnHtml + "</td>" +
+        '<td class="adm-item-wrong-cell" title="' + escapeHtml(rawWrong) + '">' + escapeHtml(wrongDisplay) + "</td>" +
+        '<td class="col-center">' + viewBtnHtml + "</td>" +
         "</tr>";
     });
     hHtml += "</tbody></table>";
