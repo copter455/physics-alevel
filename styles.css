@@ -2346,7 +2346,7 @@ button, input, select, textarea {
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  min-height: 256px;
+  min-height: 168px;
   padding: 22px;
   text-align: left;
   font-family: inherit;

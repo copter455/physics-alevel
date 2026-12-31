@@ -364,9 +364,7 @@
         "</h3>" +
         '<span class="topic-group-count">' +
         chInGrp.length +
-        " บท • " +
-        grpTotal.toLocaleString("th-TH") +
-        " ข้อ</span>" +
+        " บท</span>" +
         "</div>" +
         '<div class="qbank-chapter-grid">';
 
