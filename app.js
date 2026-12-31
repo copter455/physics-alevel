@@ -1237,10 +1237,12 @@
     const titleEl = document.getElementById("profile-page-title");
     const saveBtn = document.getElementById("btn-save-profile");
     const noteEl = document.getElementById("profile-firsttime-note");
+    const statsSec = document.getElementById("profile-stats-section");
 
     const hasExistingBasicProfile = Boolean(state.profile && state.profile.firstName && state.profile.lastName);
     if (emailEl) emailEl.textContent = state.email;
     if (cancelBtn) cancelBtn.classList.toggle("hidden", Boolean(isFirstTime));
+    if (statsSec) statsSec.classList.toggle("hidden", Boolean(isFirstTime) || !state.isRegistered);
     if (kickerEl) {
       kickerEl.textContent = isFirstTime
         ? (hasExistingBasicProfile ? "อัปเดตข้อมูลนักเรียนให้ครบถ้วน" : "ขั้นตอนการลงทะเบียนครั้งแรก")
@@ -7091,14 +7093,25 @@
     if (metaTheme) {
       metaTheme.setAttribute("content", next === "dark" ? "#0e131e" : "#f5f7fa");
     }
+    const sunSvg =
+      '<svg class="theme-toggle-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const moonSvg =
+      '<svg class="theme-toggle-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    const iconHtml = next === "dark" ? sunSvg : moonSvg;
+    const tipText = next === "dark" ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด";
+
     const btnMain = document.getElementById("btn-theme-toggle");
     if (btnMain) {
-      btnMain.textContent = next === "dark" ? "☀️ โหมดสว่าง" : "🌙 โหมดมืด";
+      btnMain.innerHTML = iconHtml;
+      btnMain.setAttribute("title", tipText);
+      btnMain.setAttribute("aria-label", tipText);
       btnMain.setAttribute("aria-pressed", String(next === "dark"));
     }
     const btnExam = document.getElementById("btn-exam-theme-toggle");
     if (btnExam) {
-      btnExam.textContent = next === "dark" ? "☀️ สว่าง" : "🌙 มืด";
+      btnExam.innerHTML = iconHtml;
+      btnExam.setAttribute("title", tipText);
+      btnExam.setAttribute("aria-label", tipText);
       btnExam.setAttribute("aria-pressed", String(next === "dark"));
     }
   }

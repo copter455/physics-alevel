@@ -80,22 +80,24 @@ button, input, select, textarea {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: var(--header-h);
+  height: auto;
+  min-height: var(--header-h);
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
 }
 
 .site-header-inner {
   max-width: 1180px;
-  height: 100%;
+  min-height: calc(var(--header-h) - 20px);
   margin: 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 14px;
 }
 
 .brand-lockup {
@@ -6526,5 +6528,94 @@ html.has-saved-session #view-auth {
   font-size: 13px;
   color: var(--ink-muted);
 }
+
+/* ==========================================================================
+   Header Polish, Square Theme Icon, Profile Stats & Pillar Short Desc (v3.132.0)
+   ========================================================================== */
+.header-left {
+  flex-wrap: nowrap;
+}
+.header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 960px) {
+  .header-left {
+    flex-wrap: wrap;
+  }
+}
+
+.btn-theme-icon-sq {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #334155;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.btn-theme-icon-sq:hover {
+  transform: translateY(-1px);
+}
+.btn-theme-icon-sq:active {
+  transform: scale(0.95);
+}
+.theme-toggle-ico {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+[data-theme="dark"] .btn-theme-icon-sq {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.08);
+}
+[data-theme="dark"] .btn-theme-icon-sq:hover {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+[data-theme="light"] .btn-theme-icon-sq {
+  color: #334155;
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+[data-theme="light"] .btn-theme-icon-sq:hover {
+  background: var(--bg-elevated);
+  color: #0f172a;
+}
+
+/* Profile Stats Grid (moved from Portal Home) */
+.profile-stats-section {
+  margin-bottom: 18px;
+}
+.profile-stats-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.profile-stats-grid .stat-pill {
+  min-width: 0;
+  padding: 12px 14px;
+}
+@media (max-width: 640px) {
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Short description line on Pillar Cards 01 & 02 */
+.pillar-desc-short {
+  margin: 6px 0 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
 
 

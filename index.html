@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ระบบข้อสอบฟิสิกส์ออนไลน์ • ทบทวนบทเรียน • ข้อสอบแข่งขัน • คลังข้อสอบ</title>
+  <title>คลังโจทย์ฟิสิกส์ By KC • ทบทวนบทเรียน • ข้อสอบแข่งขัน • คลังข้อสอบ</title>
   <meta name="description" content="ระบบฝึกทำข้อสอบฟิสิกส์ออนไลน์ แบ่งเป็น 3 หมวดชัดเจน: ทบทวนบทเรียน, ทดลองทำข้อสอบแข่งขัน และคลังข้อสอบแยกตามบทเรียน สสวท. พร้อมเฉลยละเอียด" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -40,7 +40,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=3.131.0" />
+  <link rel="stylesheet" href="styles.css?v=3.132.0" />
 </head>
 <body>
 
@@ -53,7 +53,7 @@
         <div class="brand-lockup">
           <div class="brand-mark" aria-hidden="true">Φ</div>
           <div class="brand-titles">
-            <p class="brand-title">ระบบข้อสอบและฝึกทำฟิสิกส์ออนไลน์</p>
+            <p class="brand-title">คลังโจทย์ฟิสิกส์ By KC</p>
             <p class="brand-subtitle">1. ทบทวนบทเรียน • 2. ทดลองทำข้อสอบแข่งขัน • 3. คลังข้อสอบ</p>
           </div>
         </div>
@@ -70,9 +70,6 @@
       </div>
 
       <div class="header-actions">
-        <button id="btn-theme-toggle" type="button" class="btn btn-secondary btn-sm btn-theme-toggle" aria-label="สลับโหมดมืดและโหมดสว่าง" title="สลับโหมดมืด / โหมดสว่าง">
-          ☀️ โหมดสว่าง
-        </button>
         <button id="btn-nav-admin" type="button" class="btn btn-primary btn-sm hidden">
           แดชบอร์ดครู (Admin)
         </button>
@@ -87,6 +84,9 @@
         </button>
         <button id="btn-logout" type="button" class="btn btn-ghost btn-sm hidden">
           ออกจากระบบ
+        </button>
+        <button id="btn-theme-toggle" type="button" class="btn btn-secondary btn-theme-toggle btn-theme-icon-sq" aria-label="สลับโหมดมืด / โหมดสว่าง" title="สลับเป็นโหมดสว่าง">
+          <svg class="theme-toggle-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
       </div>
     </div>
@@ -193,6 +193,30 @@
           บัญชีที่เข้าสู่ระบบ: <strong id="profile-view-email"></strong> — ระบบจะผูกประวัติการทำข้อสอบทั้งหมดไว้กับบัญชีนี้
         </div>
 
+        <div id="profile-stats-section" class="profile-section profile-stats-section hidden">
+          <div class="profile-section-head">
+            <h2 class="profile-section-title">สถิติการทำข้อสอบของฉัน</h2>
+          </div>
+          <div class="stats-strip profile-stats-grid">
+            <div class="stat-pill">
+              <span class="stat-pill-label">จำนวนครั้งที่สอบ</span>
+              <span id="stat-total-attempts" class="stat-pill-val">0</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill-label">ชุดที่ทำแล้ว</span>
+              <span id="stat-sets-done" class="stat-pill-val">0</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill-label">คะแนนสูงสุด (%)</span>
+              <span id="stat-highest-score" class="stat-pill-val">0%</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill-label">คะแนนเฉลี่ย (%)</span>
+              <span id="stat-average-score" class="stat-pill-val">0.0%</span>
+            </div>
+          </div>
+        </div>
+
         <form id="form-student-profile">
           <div class="profile-section">
             <div class="profile-section-head">
@@ -287,24 +311,6 @@
         <h1 id="portal-student-name">สวัสดีผู้เข้าสอบ</h1>
         <p id="portal-student-detail">—</p>
       </div>
-      <div class="stats-strip">
-        <div class="stat-pill">
-          <span class="stat-pill-label">จำนวนครั้งที่สอบ</span>
-          <span id="stat-total-attempts" class="stat-pill-val">0</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-pill-label">ชุดที่ทำแล้ว</span>
-          <span id="stat-sets-done" class="stat-pill-val">0</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-pill-label">คะแนนสูงสุด (%)</span>
-          <span id="stat-highest-score" class="stat-pill-val">0%</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-pill-label">คะแนนเฉลี่ย (%)</span>
-          <span id="stat-average-score" class="stat-pill-val">0.0%</span>
-        </div>
-      </div>
     </section>
 
     <!-- แบนเนอร์แจ้งเตือนแอดมินเมื่อหลังบ้าน Apps Script ยังไม่เป็น v3.14-live-progress -->
@@ -369,6 +375,7 @@
                 </span>
               </div>
               <h3 class="pillar-title" style="margin-top: 16px;">ทบทวนบทเรียน</h3>
+              <p class="pillar-desc-short">เหมาะสำหรับทบทวนก่อนสอบ</p>
             </div>
             <div class="pillar-card-footer">
               <span class="pillar-cta-text">เข้าสู่หมวดทบทวน →</span>
@@ -392,6 +399,7 @@
                 </span>
               </div>
               <h3 class="pillar-title" style="margin-top: 16px;">ทดลองทำข้อสอบแข่งขัน</h3>
+              <p class="pillar-desc-short">คลังข้อสอบ A-Level และวิชาสามัญ</p>
             </div>
             <div class="pillar-card-footer">
               <span class="pillar-cta-text">เข้าสู่หมวดข้อสอบแข่งขัน →</span>
@@ -638,8 +646,8 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-          <button id="btn-exam-theme-toggle" type="button" class="topbar-btn topbar-btn-theme" aria-label="สลับโหมดมืดและโหมดสว่าง" title="สลับโหมดมืด / โหมดสว่าง">
-            ☀️ สว่าง
+          <button id="btn-exam-theme-toggle" type="button" class="topbar-btn topbar-btn-theme btn-theme-icon-sq" aria-label="สลับโหมดมืด / โหมดสว่าง" title="สลับเป็นโหมดสว่าง">
+            <svg class="theme-toggle-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
           <button id="btn-exam-download-set" type="button" class="topbar-btn qdl-trigger-btn" data-download-trigger="1" title="ดาวน์โหลดโจทย์ชุดนี้ (เฉพาะโจทย์ ไม่มีเฉลย)">
             ⬇ โหลดโจทย์
@@ -1189,10 +1197,10 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.131.0"></script>
-  <script src="qdownload.js?v=3.131.0"></script>
-  <script src="qbank.js?v=3.131.0"></script>
-  <script src="lineask.js?v=3.131.0"></script>
-  <script src="app.js?v=3.131.0"></script>
+  <script src="config.js?v=3.132.0"></script>
+  <script src="qdownload.js?v=3.132.0"></script>
+  <script src="qbank.js?v=3.132.0"></script>
+  <script src="lineask.js?v=3.132.0"></script>
+  <script src="app.js?v=3.132.0"></script>
 </body>
 </html>
