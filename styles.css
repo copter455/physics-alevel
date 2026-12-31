@@ -6608,7 +6608,7 @@ html.has-saved-session #view-auth {
   }
 }
 
-/* Short description line on Pillar Cards 01 & 02 */
+/* Short description line on Pillar Cards 01, 02 & 03 */
 .pillar-desc-short {
   margin: 6px 0 0 0;
   font-size: 13.5px;
@@ -6616,6 +6616,25 @@ html.has-saved-session #view-auth {
   color: var(--ink-secondary);
   font-weight: 500;
 }
+
+/* Teacher Avatar Brand Mark (v3.133.0) */
+.brand-mark-avatar {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px solid rgba(96, 165, 250, 0.45);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+}
+.brand-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
 
 
 
