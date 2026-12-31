@@ -6540,8 +6540,22 @@ html.has-saved-session #view-auth {
   justify-content: flex-end;
 }
 @media (max-width: 960px) {
+  .site-header-inner {
+    position: relative;
+  }
   .header-left {
     flex-wrap: wrap;
+    width: 100%;
+    padding-right: 48px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .header-actions #btn-theme-toggle {
+    position: absolute;
+    top: 2px;
+    right: 0;
   }
 }
 
