@@ -6912,8 +6912,191 @@ html.has-saved-session #view-auth {
   color: #86efac;
 }
 
+/* ==========================================================================
+   QBank IPST 2560 Curriculum vs Supplementary Split (v3.138.0)
+   ========================================================================== */
+.qbank-scope-filter {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+.qbank-scope-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary, #475569);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.qbank-scope-btn:hover {
+  background: #ffffff;
+  color: var(--ink-primary, #0f172a);
+}
+.qbank-scope-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+.qbank-scope-btn.is-core.active {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.qbank-scope-btn.is-extra.active {
+  background: #d97706;
+  color: #ffffff;
+}
 
+.qbank-pal-sec-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.qbank-pal-sec-head.is-core {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.qbank-pal-sec-head.is-extra {
+  margin-top: 10px;
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+.qbank-pal-sec-cnt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
 
+.qbank-pal-btn.is-extra-item {
+  border-color: #f59e0b;
+  background: #fffdf5;
+}
+.qbank-pal-btn.is-extra-item:hover {
+  border-color: #d97706;
+  background: #fef3c7;
+}
+.qbank-pal-btn.is-extra-item.is-current {
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.35);
+}
 
+.qbank-extra-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+.qbank-extra-banner {
+  margin: 0 0 12px 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+.qbank-extra-banner strong {
+  font-weight: 700;
+}
 
+.qbank-ch-extra-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
 
+/* Dark Mode Overrides for QBank IPST 2560 Split */
+[data-theme="dark"] .qbank-scope-filter {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+[data-theme="dark"] .qbank-scope-btn {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .qbank-scope-btn:hover {
+  background: rgba(51, 65, 85, 0.75);
+  color: #f8fafc;
+}
+[data-theme="dark"] .qbank-scope-btn.active {
+  background: #334155;
+  color: #f8fafc;
+}
+[data-theme="dark"] .qbank-scope-btn.is-core.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] .qbank-scope-btn.is-extra.active {
+  background: #d97706;
+  color: #ffffff;
+}
+[data-theme="dark"] .qbank-pal-sec-head.is-core {
+  background: rgba(37, 99, 235, 0.16);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.4);
+}
+[data-theme="dark"] .qbank-pal-sec-head.is-extra {
+  background: rgba(217, 119, 6, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+[data-theme="dark"] .qbank-pal-btn.is-extra-item {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(217, 119, 6, 0.12);
+}
+[data-theme="dark"] .qbank-pal-btn.is-extra-item:hover {
+  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(217, 119, 6, 0.24);
+}
+[data-theme="dark"] .qbank-pal-btn.is-extra-item.is-current {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+}
+[data-theme="dark"] .qbank-extra-pill {
+  background: rgba(217, 119, 6, 0.22);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.55);
+}
+[data-theme="dark"] .qbank-extra-banner {
+  background: rgba(217, 119, 6, 0.14);
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+[data-theme="dark"] .qbank-ch-extra-pill {
+  background: rgba(217, 119, 6, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}

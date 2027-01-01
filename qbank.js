@@ -23,6 +23,7 @@
     allItems: [],
     filteredItems: [],
     searchQuery: "",
+    scopeFilter: "ALL",
     difficultyFilter: "ALL",
     onlyWithSolution: false,
     currentIndex: 0,
@@ -396,6 +397,13 @@
           '<span class="qbank-ch-sol-pill">มีเฉลย ' +
           Number(meta.solCount || 0).toLocaleString("th-TH") +
           " ข้อ</span>" +
+          (!isExtra && Number(meta.extraCount || 0) > 0
+            ? '<span class="qbank-ch-extra-pill" title="มีโจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน) ' +
+              Number(meta.extraCount).toLocaleString("th-TH") +
+              ' ข้อ">เสริม ' +
+              Number(meta.extraCount).toLocaleString("th-TH") +
+              " ข้อ</span>"
+            : "") +
           '<span class="qbank-ch-order-pill">📶 ง่าย→ยาก</span>' +
           '<span class="qbank-ch-cta">เปิดดูโจทย์ →</span>' +
           "</div>" +
@@ -460,10 +468,36 @@
     });
   }
 
+  function syncScopeFilterButtons() {
+    const wrap = document.getElementById("qbank-scope-filter");
+    if (!wrap) return;
+    const all = qState.allItems || [];
+    let coreTotal = 0;
+    let extraTotal = 0;
+    for (let i = 0; i < all.length; i++) {
+      if (all[i] && all[i].ex) extraTotal++;
+      else coreTotal++;
+    }
+    if (extraTotal === 0) {
+      wrap.classList.add("hidden");
+      qState.scopeFilter = "ALL";
+      return;
+    }
+    wrap.classList.remove("hidden");
+    wrap.querySelectorAll("[data-qbank-scope]").forEach(function (btn) {
+      const mode = btn.getAttribute("data-qbank-scope") || "ALL";
+      if (mode === "ALL") btn.textContent = "ทั้งหมด (" + all.length + ")";
+      else if (mode === "CORE") btn.textContent = "ตามหลักสูตร (" + coreTotal + ")";
+      else if (mode === "EXTRA") btn.textContent = "โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน) (" + extraTotal + ")";
+      btn.classList.toggle("active", mode === qState.scopeFilter);
+    });
+  }
+
   function openChapter(chNo, opts) {
     const options = opts && typeof opts === "object" ? opts : {};
     qState.currentChapter = Number(chNo);
     qState.searchQuery = "";
+    qState.scopeFilter = "ALL";
     qState.difficultyFilter = "ALL";
     qState.onlyWithSolution = false;
     qState.currentIndex = 0;
@@ -473,6 +507,8 @@
     const searchInp = document.getElementById("qbank-search-input");
     if (searchInp) searchInp.value = "";
     syncDiffFilterButtons();
+    const scopeWrap = document.getElementById("qbank-scope-filter");
+    if (scopeWrap) scopeWrap.classList.add("hidden");
     const solOnlyChk = document.getElementById("qbank-only-sol");
     if (solOnlyChk) solOnlyChk.checked = false;
     const jumpInp = document.getElementById("qbank-jump-input");
@@ -570,12 +606,23 @@
   }
 
   function applyFiltersAndRender() {
+    syncScopeFilterButtons();
     const q = String(qState.searchQuery || "").trim().toLowerCase();
     const onlySol = Boolean(qState.onlyWithSolution);
     const diffFilter = String(qState.difficultyFilter || "ALL");
+    const scopeFilter = String(qState.scopeFilter || "ALL");
+
+    let coreTotal = 0;
+    let extraTotal = 0;
+    qState.allItems.forEach(function (x) {
+      if (x && x.ex) extraTotal++;
+      else coreTotal++;
+    });
 
     qState.filteredItems = qState.allItems.filter(function (item, idx) {
       if (onlySol && (!item.s || !item.s.length)) return false;
+      if (scopeFilter === "CORE" && item.ex) return false;
+      if (scopeFilter === "EXTRA" && !item.ex) return false;
       if (diffFilter !== "ALL" && String(item.d || 2) !== diffFilter) return false;
       if (!q) return true;
       const dMeta = getDifficultyMeta(item.d);
@@ -589,6 +636,7 @@
         " " +
         dMeta.short +
         " " +
+        (item.ex ? "โจทย์เสริม นอกหลักสูตร " + (item.exTopic || "") + " " : "") +
         (item.p || "")
       ).toLowerCase();
       return hay.indexOf(q) !== -1;
@@ -608,14 +656,27 @@
         qState.filteredItems.length !== qState.allItems.length
           ? " • แสดงตามตัวกรอง " + qState.filteredItems.length + " ข้อ"
           : "";
-      subEl.textContent =
-        "เรียงจากง่ายไปยาก • ทั้งหมด " +
-        qState.allItems.length +
-        " ข้อ (มีเฉลย " +
-        solCount +
-        " ข้อ)" +
-        showingText +
-        " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
+      if (extraTotal > 0) {
+        subEl.textContent =
+          "เรียงจากง่ายไปยาก • ตามหลักสูตร " +
+          coreTotal +
+          " ข้อ • โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน) " +
+          extraTotal +
+          " ข้อ (มีเฉลย " +
+          solCount +
+          " ข้อ)" +
+          showingText +
+          " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
+      } else {
+        subEl.textContent =
+          "เรียงจากง่ายไปยาก • ทั้งหมด " +
+          qState.allItems.length +
+          " ข้อ (มีเฉลย " +
+          solCount +
+          " ข้อ)" +
+          showingText +
+          " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
+      }
     }
 
     renderCurrentQuestion();
@@ -652,9 +713,33 @@
       if (total === 0) {
         return '<div style="grid-column:1/-1;text-align:center;color:var(--ink-muted);font-size:13px;padding:12px;">ไม่มีข้อสอบ</div>';
       }
+      let coreCnt = 0;
+      let extraCnt = 0;
+      for (let i = 0; i < total; i++) {
+        if (items[i] && items[i].ex) extraCnt++;
+        else coreCnt++;
+      }
+      const showHeaders = extraCnt > 0;
+      let emittedCoreHeader = false;
+      let emittedExtraHeader = false;
       let html = "";
       for (let i = 0; i < total; i++) {
         const it = items[i];
+        const isExtraIt = Boolean(it.ex);
+        if (showHeaders && !isExtraIt && !emittedCoreHeader) {
+          html +=
+            '<div class="qbank-pal-sec-head is-core"><span>📘 โจทย์ตามหลักสูตร สสวท. 2560</span><span class="qbank-pal-sec-cnt">' +
+            coreCnt +
+            " ข้อ</span></div>";
+          emittedCoreHeader = true;
+        }
+        if (showHeaders && isExtraIt && !emittedExtraHeader) {
+          html +=
+            '<div class="qbank-pal-sec-head is-extra"><span>📙 โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน)</span><span class="qbank-pal-sec-cnt">' +
+            extraCnt +
+            " ข้อ</span></div>";
+          emittedExtraHeader = true;
+        }
         const isCur = i === qState.currentIndex;
         const isSol = Boolean(qState.openSolutions[it.id]);
         const isSeen = !isSol && Boolean(qState.visitedIds[it.id]);
@@ -662,18 +747,25 @@
         const dMeta = getDifficultyMeta(it.d);
         const cls =
           "qbank-pal-btn" +
+          (isExtraIt ? " is-extra-item" : "") +
           (isSol ? " is-sol" : isSeen ? " is-seen" : "") +
           (isCur ? " is-current" : "");
+        const titleTxt =
+          "ข้อที่ " +
+          (i + 1) +
+          " • " +
+          dMeta.label +
+          (isExtraIt
+            ? " • โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน)" + (it.exTopic ? ": " + it.exTopic : "")
+            : "") +
+          (it.src ? " • " + it.src : "");
         html +=
           '<button type="button" class="' +
           cls +
           '" data-qbank-idx="' +
           i +
-          '" title="ข้อที่ ' +
-          (i + 1) +
-          " • " +
-          dMeta.label +
-          (it.src ? " • " + escapeHtml(it.src) : "") +
+          '" title="' +
+          escapeHtml(titleTxt) +
           '">' +
           '<span class="qbank-pal-no">' +
           (i + 1) +
@@ -753,6 +845,15 @@
       '">' +
       escapeHtml(dMeta.label) +
       "</span>";
+    const isExtraItem = Boolean(item.ex);
+    const extraBadge = isExtraItem
+      ? '<span class="qbank-extra-pill" title="หัวข้อเสริมนอกหลักสูตร สสวท. 2560">📙 โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน)</span>'
+      : "";
+    const extraBannerHtml = isExtraItem
+      ? '<div class="qbank-extra-banner" role="note">📙 <strong>โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน)</strong>' +
+        (item.exTopic ? " • หัวข้อ: " + escapeHtml(item.exTopic) : "") +
+        "</div>"
+      : "";
     const srcBadge = item.src
       ? '<span class="qbank-src-pill">' + escapeHtml(item.src) + "</span>"
       : "";
@@ -774,6 +875,7 @@
       total +
       "</span>" +
       diffBadge +
+      extraBadge +
       srcBadge +
       '<span class="qbank-ref-code">' +
       refHint +
@@ -784,6 +886,7 @@
       '<button type="button" class="q-action-pill qbank-ask-btn lineask-btn" id="btn-qbank-report-cur" title="สอบถามโจทย์ข้อนี้กับผู้สอนทาง LINE (Physics by K.C)"><svg class="q-action-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>ถามผู้สอน</span></button>' +
       "</div>" +
       "</div>" +
+      extraBannerHtml +
       '<div class="qbank-canvas-wrap qbank-canvas-loading" id="qbank-cur-q-canvas">' +
       '<div class="qbank-skeleton">กำลังดึงโจทย์อย่างปลอดภัย ข้อที่ ' +
       displayNo +
@@ -977,6 +1080,20 @@
         qState.onlyWithSolution = Boolean(onlySolChk.checked);
         qState.currentIndex = 0;
         applyFiltersAndRender();
+      });
+    }
+
+    const scopeFilterWrap = document.getElementById("qbank-scope-filter");
+    if (scopeFilterWrap) {
+      scopeFilterWrap.querySelectorAll("[data-qbank-scope]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const nextScope = btn.getAttribute("data-qbank-scope") || "ALL";
+          if (nextScope === qState.scopeFilter) return;
+          qState.scopeFilter = nextScope;
+          syncScopeFilterButtons();
+          qState.currentIndex = 0;
+          applyFiltersAndRender();
+        });
       });
     }
 

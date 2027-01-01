@@ -40,7 +40,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=3.137.0" />
+  <link rel="stylesheet" href="styles.css?v=3.138.0" />
 </head>
 <body>
 
@@ -52,7 +52,7 @@
       <div class="header-left">
         <div class="brand-lockup">
           <div class="brand-mark brand-mark-avatar">
-            <img src="assets/teacher-avatar.jpg?v=3.137.0" alt="ครูคอปเตอร์ (KC)" class="brand-avatar-img" width="40" height="40" decoding="async" />
+            <img src="assets/teacher-avatar.jpg?v=3.138.0" alt="ครูคอปเตอร์ (KC)" class="brand-avatar-img" width="40" height="40" decoding="async" />
           </div>
           <div class="brand-titles">
             <p class="brand-title">คลังโจทย์ฟิสิกส์ By KC</p>
@@ -548,6 +548,11 @@
       <div class="qbank-toolbar">
         <div class="qbank-search-box">
           <input id="qbank-search-input" type="search" class="form-input" placeholder="ค้นหาคำสำคัญ หรือที่มาข้อสอบในบทนี้ (เช่น Ent, PAT2, โควตา)..." />
+        </div>
+        <div id="qbank-scope-filter" class="qbank-scope-filter hidden" role="group" aria-label="กรองตามหลักสูตร สสวท. 2560">
+          <button type="button" class="qbank-scope-btn active" data-qbank-scope="ALL">ทั้งหมด</button>
+          <button type="button" class="qbank-scope-btn is-core" data-qbank-scope="CORE">ตามหลักสูตร</button>
+          <button type="button" class="qbank-scope-btn is-extra" data-qbank-scope="EXTRA">โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน)</button>
         </div>
         <div id="qbank-diff-filter" class="qbank-diff-filter" role="group" aria-label="กรองตามระดับความยาก">
           <button type="button" class="qbank-diff-btn active" data-qbank-diff="ALL">ทั้งหมด</button>
@@ -1199,10 +1204,10 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.137.0"></script>
-  <script src="qdownload.js?v=3.137.0"></script>
-  <script src="qbank.js?v=3.137.0"></script>
-  <script src="lineask.js?v=3.137.0"></script>
-  <script src="app.js?v=3.137.0"></script>
+  <script src="config.js?v=3.138.0"></script>
+  <script src="qdownload.js?v=3.138.0"></script>
+  <script src="qbank.js?v=3.138.0"></script>
+  <script src="lineask.js?v=3.138.0"></script>
+  <script src="app.js?v=3.138.0"></script>
 </body>
 </html>
