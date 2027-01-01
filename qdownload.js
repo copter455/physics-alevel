@@ -435,7 +435,7 @@
       const s = String(rawUrl || "").trim();
       if (!s) return;
       const norm = typeof bridge.normalizeClientImageUrl === "function" ? bridge.normalizeClientImageUrl(s) : s;
-      if (isSameOriginUrl(norm)) {
+      if (isSameOriginUrl(norm) || norm.indexOf("/r2/q/") !== -1) {
         map[s] = norm;
         map[norm] = norm;
         return;
@@ -514,7 +514,7 @@
     const norm = bridge && typeof bridge.normalizeClientImageUrl === "function" ? bridge.normalizeClientImageUrl(s) : s;
     if (mediaMap[s]) return mediaMap[s];
     if (mediaMap[norm]) return mediaMap[norm];
-    if (isSameOriginUrl(norm)) return norm;
+    if (isSameOriginUrl(norm) || norm.indexOf("/r2/q/") !== -1) return norm;
     return "";
   }
 

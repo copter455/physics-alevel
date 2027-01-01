@@ -148,17 +148,25 @@
         });
       })
       .then(function (res) {
-        if (!res || !res.ok || !res.base64) {
-          const msg = (res && res.error) || "โหลดไฟล์คลังข้อสอบจาก Google Drive ไม่สำเร็จ";
+        if (!res || !res.ok || (!res.pdfUrl && !res.base64)) {
+          const msg = (res && res.error) || "โหลดไฟล์คลังข้อสอบไม่สำเร็จ";
           if (msg.indexOf("getQBankPdf") !== -1) {
-            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.22.0 ก่อนใช้งานคลังข้อสอบ");
+            throw new Error("กรุณาอัปเดตและ Deploy หลังบ้านก่อนใช้งานคลังข้อสอบ");
           }
           if (msg.indexOf("ไม่พบชุดคลังข้อสอบที่ระบุ") !== -1) {
-            throw new Error("กรุณาอัปเดตและ Deploy Apps Script เวอร์ชัน v3.22.0 1 ครั้ง เพื่อให้ระบบดึงไฟล์คลังข้อสอบจาก Google Drive ได้ครบทุกชุด");
+            throw new Error("ไม่พบไฟล์คลังข้อสอบในระบบจัดเก็บ (" + bookId + ")");
           }
           throw new Error(msg);
         }
         const lib = ensurePdfJs();
+        if (res.pdfUrl) {
+          const task = lib.getDocument({
+            url: res.pdfUrl,
+            cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
+            cMapPacked: true,
+          });
+          return task.promise;
+        }
         const bytes = base64ToUint8Array(res.base64);
         const task = lib.getDocument({
           data: bytes,

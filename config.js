@@ -3,10 +3,13 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.138.0",
+  ASSET_VERSION: "3.139.0",
 
-  // ลิงก์ Web App URL (/exec) จาก Google Apps Script เชื่อมกับ Google Sheets หลังบ้านแล้ว
-  GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
+  // API หลังบ้านหลัก: Cloudflare Workers + D1 + R2 (เร็วกว่า Apps Script ~10–20x, ไม่ติดลิมิต Google Drive)
+  GAS_WEB_APP_URL: "https://physics-alevel-api.chawanon4555.workers.dev",
+
+  // สำรองลิงก์ Google Apps Script เดิมสำหรับสลับกลับฉุกเฉินหรือเปิดทดสอบผ่าน ?backend=gas
+  LEGACY_GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxBIEygf9m77n9_29tUoxuPFSy5MYv_uu2bIdLYbVRNGGu5z36Ck4DgizZ9EB4DzF2T/exec",
 
   // วาง Google OAuth 2.0 Client ID (Web application) สำหรับปุ่ม Sign in with Google
   GOOGLE_CLIENT_ID: "607778394685-gjc03hjpoe67oulnld26oq89a8h6d3ao.apps.googleusercontent.com",

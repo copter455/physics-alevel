@@ -315,7 +315,12 @@
 
   function getRuntimeConfig() {
     const cfg = window.APP_CONFIG || {};
-    const cfgGas = (cfg.GAS_WEB_APP_URL || "").trim();
+    let useLegacyGas = false;
+    try {
+      const p = new URLSearchParams(window.location.search);
+      useLegacyGas = p.get("backend") === "gas" && Boolean((cfg.LEGACY_GAS_WEB_APP_URL || "").trim());
+    } catch (_) {}
+    const cfgGas = (useLegacyGas ? cfg.LEGACY_GAS_WEB_APP_URL : cfg.GAS_WEB_APP_URL || "").trim();
     const cfgCid = (cfg.GOOGLE_CLIENT_ID || "").trim();
     const allowOverride = !cfgGas || Boolean(state.sessionToken && state.isAdmin);
     const gasUrl = (
