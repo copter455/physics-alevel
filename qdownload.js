@@ -512,10 +512,15 @@
     const s = String(rawUrl || "").trim();
     if (!s) return "";
     const norm = bridge && typeof bridge.normalizeClientImageUrl === "function" ? bridge.normalizeClientImageUrl(s) : s;
-    if (mediaMap[s]) return mediaMap[s];
-    if (mediaMap[norm]) return mediaMap[norm];
-    if (isSameOriginUrl(norm) || norm.indexOf("/r2/q/") !== -1) return norm;
-    return "";
+    let chosen = "";
+    if (mediaMap[s]) chosen = mediaMap[s];
+    else if (mediaMap[norm]) chosen = mediaMap[norm];
+    else if (isSameOriginUrl(norm) || norm.indexOf("/r2/q/") !== -1) chosen = norm;
+    if (!chosen) return "";
+    if (chosen.indexOf("/r2/q/") !== -1 && !/[?&]cors=1/.test(chosen)) {
+      chosen += (chosen.indexOf("?") === -1 ? "?" : "&") + "cors=1";
+    }
+    return chosen;
   }
 
   function getOrCreateRenderStage() {
@@ -556,6 +561,9 @@
       const img = document.createElement("img");
       img.className = className;
       img.alt = altText;
+      if (!isSameOriginUrl(safeSrc) && !/^data:/i.test(safeSrc)) {
+        img.crossOrigin = "anonymous";
+      }
       img.src = safeSrc;
       parent.appendChild(img);
     } else {

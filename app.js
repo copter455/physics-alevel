@@ -15,7 +15,7 @@
     SESSION_TOKEN: "phys_alevel_session_token_v1",
     SESSION_EMAIL: "phys_alevel_session_email_v1",
     PORTAL_CACHE: "phys_alevel_portal_cache_v1",
-    GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v2",
+    GAS_URL_OVERRIDE: "phys_alevel_gas_url_override_v3",
     CLIENT_ID_OVERRIDE: "phys_alevel_client_id_override_v2",
     EXAM_PREFIX: "phys_alevel_attempt_cache_",
     THEME: "phys_alevel_theme_v1",
@@ -290,6 +290,7 @@
         window.LineAskModule.captureAskParamFromUrl();
       }
       localStorage.removeItem("phys_alevel_gas_url_override_v1");
+      localStorage.removeItem("phys_alevel_gas_url_override_v2");
       const params = new URLSearchParams(window.location.search);
       const apiParam = params.get("api");
       const cidParam = params.get("cid");
@@ -298,7 +299,7 @@
       const hasStaticCid = Boolean((cfg.GOOGLE_CLIENT_ID || "").trim());
 
       let updated = false;
-      if (!hasStaticGas && apiParam && apiParam.startsWith("https://script.google.com/")) {
+      if (!hasStaticGas && apiParam && /^https:\/\//i.test(apiParam)) {
         localStorage.setItem(STORAGE_KEYS.GAS_URL_OVERRIDE, apiParam.trim());
         updated = true;
       }
@@ -340,7 +341,7 @@
     const { gasUrl } = getRuntimeConfig();
     const endpoint = (customGasUrl || gasUrl || "").trim();
     if (!endpoint) {
-      throw new Error("ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script Web App URL");
+      throw new Error("ยังไม่ได้ตั้งค่าลิงก์ API หลังบ้าน");
     }
 
     let resp;
@@ -364,10 +365,16 @@
       });
     }
 
+    let data = null;
+    try {
+      data = await resp.json();
+    } catch (_) {}
+
     if (!resp.ok) {
-      throw new Error("เซิร์ฟเวอร์ตอบกลับสถานะผิดปกติ (" + resp.status + ")");
+      throw new Error(
+        (data && data.error) || "เซิร์ฟเวอร์ตอบกลับสถานะผิดปกติ (" + resp.status + ")"
+      );
     }
-    const data = await resp.json();
     if (!data || data.ok !== true) {
       throw new Error((data && data.error) || "เกิดข้อผิดพลาดในการเชื่อมต่อระบบหลังบ้าน");
     }
@@ -1731,7 +1738,7 @@
       COMPETITION: { categories: ["ALEVEL", "SAMAN", "COMPETITION"] },
       QBANK: { categories: ["QBANK"] },
     };
-    const hasV3 = String(state.apiVersion || "").startsWith("3.");
+    const hasV3 = isApiVersionAtLeast(state.apiVersion, 3, 0);
 
     Object.keys(pillars).forEach(function (pid) {
       const el = document.getElementById("pillar-meta-" + pid);
@@ -1796,7 +1803,7 @@
   function renderExamSetsCatalog() {
     const sets = state.examSets || [];
     const isSystemOpen = !state.systemStatus || state.systemStatus.isOpen !== false;
-    const hasV3 = String(state.apiVersion || "").startsWith("3.");
+    const hasV3 = isApiVersionAtLeast(state.apiVersion, 3, 0);
 
     updatePortalPillarSummaries(sets);
 

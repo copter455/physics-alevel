@@ -2,8 +2,9 @@
  * ============================================================================
  * Physics A-Level / คลังโจทย์ฟิสิกส์ By KC — Cloudflare Worker API Backend
  * Powered by: Cloudflare Workers + D1 (SQLite) + R2 (Private Object Storage)
- * API Version: 4.0.0-cf-d1-r2
- * Drop-in replacement for Google Apps Script backend with exact endpoint parity.
+ * API Version: 4.1.0-cf-shield
+ * Drop-in replacement for Google Apps Script backend with exact endpoint parity,
+ * multi-layer anti-spam rate limiting, D1 catalog caching, and R2 edge/RAM shield.
  * Zero secrets stored in source code (SESSION_SECRET set via Worker Secret).
  * ============================================================================
  */
@@ -35,18 +36,149 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, Range",
-  "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+  "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Retry-After",
+  "Cross-Origin-Resource-Policy": "cross-origin",
+  "Timing-Allow-Origin": "*",
 };
 
 const TEXT_ENC = new TextEncoder();
 const TEXT_DEC = new TextDecoder();
 
-function jsonResponse(obj, status = 200) {
+/* ==========================================================================
+   Anti-Spam Shield: Rate Limiter + Origin Guard + D1/R2 RAM & Edge Caches
+   ========================================================================== */
+const RL_BUCKETS = new Map();
+const RL_MAX_KEYS = 5000;
+let rlSweepCounter = 0;
+
+function getClientIp(request) {
+  return (
+    request.headers.get("CF-Connecting-IP") ||
+    (request.headers.get("X-Forwarded-For") || "").split(",")[0].trim() ||
+    "unknown"
+  );
+}
+
+function checkRateLimit(key, maxHits, windowMs) {
+  const now = Date.now();
+  if (++rlSweepCounter >= 250 || RL_BUCKETS.size > RL_MAX_KEYS) {
+    rlSweepCounter = 0;
+    for (const [k, v] of RL_BUCKETS) {
+      if (v.resetAt <= now) RL_BUCKETS.delete(k);
+    }
+    if (RL_BUCKETS.size > RL_MAX_KEYS) {
+      let dropped = 0;
+      for (const k of RL_BUCKETS.keys()) {
+        RL_BUCKETS.delete(k);
+        if (++dropped >= 1000) break;
+      }
+    }
+  }
+  let entry = RL_BUCKETS.get(key);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 1, resetAt: now + windowMs };
+    RL_BUCKETS.set(key, entry);
+    return { ok: true, remaining: maxHits - 1, retryAfterSec: 0 };
+  }
+  if (entry.count >= maxHits) {
+    return {
+      ok: false,
+      remaining: 0,
+      retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+  entry.count += 1;
+  return { ok: true, remaining: maxHits - entry.count, retryAfterSec: 0 };
+}
+
+function enforceRateLimit(key, maxHits, windowMs, customMsg) {
+  const rl = checkRateLimit(key, maxHits, windowMs);
+  if (!rl.ok) {
+    const err = new Error(
+      customMsg || `ส่งคำขอถี่เกินไป กรุณารอ ${rl.retryAfterSec} วินาทีแล้วลองใหม่อีกครั้ง`
+    );
+    err.status = 429;
+    err.retryAfterSec = rl.retryAfterSec;
+    throw err;
+  }
+}
+
+function isAllowedWebOrigin(originStr, env) {
+  if (!originStr) return true; // Non-browser health checks; authenticated POSTs still require HMAC token
+  try {
+    const u = new URL(originStr);
+    const host = u.hostname.toLowerCase();
+    if (host === "copter455.github.io") return true;
+    if (host === "localhost" || host === "127.0.0.1") return true;
+    if (host.endsWith(".workers.dev") && host.includes("chawanon4555")) return true;
+    const extra = String((env && env.ALLOWED_ORIGINS) || "")
+      .split(",")
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean);
+    if (extra.includes(u.origin.toLowerCase()) || extra.includes(host)) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function isAllowedMediaReferer(refererStr, env) {
+  if (!refererStr) return true; // Allow empty Referer (Safari iOS / direct lightbox / noreferrer)
+  return isAllowedWebOrigin(refererStr, env);
+}
+
+// D1 Static Catalog Cache (60s TTL; invalidated immediately on any Admin edit or clearCache)
+const CATALOG_CACHE_TTL_MS = 60 * 1000;
+let catalogCacheState = { expiresAt: 0, bundle: null, inflight: null };
+
+// R2 Auxiliary Caches (reduces R2 Class B operations by ~95-99%)
+const R2_NOT_FOUND_CACHE = new Map(); // r2Key -> expiresAtMs (10-min negative cache)
+const R2_Q_IMAGE_LRU = new Map(); // key -> { bytes: Uint8Array, contentType: string } (max 24 small public images)
+const R2_Q_IMAGE_LRU_MAX_ITEMS = 24;
+const R2_Q_IMAGE_LRU_MAX_BYTES = 256 * 1024;
+const QBANK_PDF_SIZE_CACHE = new Map(); // r2Key -> sizeBytes
+let lastUnauthClearCacheMs = 0;
+
+function invalidateCatalogCache() {
+  catalogCacheState = { expiresAt: 0, bundle: null, inflight: null };
+}
+
+async function safeEdgeCacheMatch(cacheUrl) {
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      return await caches.default.match(new Request(cacheUrl, { method: "GET" }));
+    }
+  } catch {}
+  return null;
+}
+
+function safeEdgeCachePut(ctx, cacheUrl, response) {
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      const p = caches.default.put(new Request(cacheUrl, { method: "GET" }), response);
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p.catch(() => {}));
+    }
+  } catch {}
+}
+
+function safeEdgeCacheDelete(ctx, cacheUrl) {
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      const p = caches.default.delete(new Request(cacheUrl, { method: "GET" }));
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p.catch(() => {}));
+    }
+  } catch {}
+}
+
+const PING_EDGE_CACHE_URL = "https://r2-edge.physics-alevel.internal/__api_ping_v1";
+
+function jsonResponse(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       ...CORS_HEADERS,
+      ...extraHeaders,
     },
   });
 }
@@ -661,6 +793,90 @@ function getSetsMap(catalog) {
   return m;
 }
 
+function extractDriveIdFromUrl(url) {
+  const s = String(url || "").trim();
+  if (!s) return "";
+  const m = s.match(/(?:\/r2\/q\/|\/d\/|[?&]id=)([A-Za-z0-9._-]{8,})/);
+  return m && m[1] ? m[1] : "";
+}
+
+async function loadFreshCatalogBundle(env) {
+  const [rawSets, allQs, settings] = await Promise.all([
+    getAllExamSetsRaw(env),
+    getAllQuestions(env),
+    getSystemSettings(env),
+  ]);
+  const catalog = buildExamSetsCatalog(rawSets, allQs);
+  const setsById = getSetsMap(catalog);
+  const qById = {};
+  const allowedQuestionImageIds = {};
+  let questionBankCount = 0;
+  let alevelQCount = 0;
+  let samanQCount = 0;
+  let retakeQCount = 0;
+  let reviewQCount = 0;
+
+  for (const q of allQs) {
+    qById[q.questionId] = q;
+    if (q.sourceSheet === "Questions_Bank") questionBankCount++;
+    const cat = (setsById[q.setId] || {}).category || "";
+    if (cat === "ALEVEL") alevelQCount++;
+    else if (cat === "SAMAN") samanQCount++;
+    else if (cat === "RETAKE") retakeQCount++;
+    else reviewQCount++;
+
+    const qImgId = extractDriveIdFromUrl(q.questionImageUrl);
+    if (qImgId) allowedQuestionImageIds[qImgId] = true;
+    if (Array.isArray(q.choiceImages)) {
+      for (const ci of q.choiceImages) {
+        const cid = extractDriveIdFromUrl(ci);
+        if (cid) allowedQuestionImageIds[cid] = true;
+      }
+    }
+  }
+
+  return {
+    rawSets,
+    allQs,
+    settings,
+    catalog,
+    setsById,
+    qById,
+    allowedQuestionImageIds,
+    questionBankCount,
+    examSetsCount: rawSets.length,
+    alevelQCount,
+    samanQCount,
+    retakeQCount,
+    reviewQCount,
+  };
+}
+
+async function getCachedCatalogBundle(env) {
+  const now = Date.now();
+  if (catalogCacheState.bundle && catalogCacheState.expiresAt > now) {
+    return catalogCacheState.bundle;
+  }
+  if (catalogCacheState.inflight) {
+    return await catalogCacheState.inflight;
+  }
+  const p = loadFreshCatalogBundle(env)
+    .then((bundle) => {
+      catalogCacheState = {
+        bundle,
+        expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+        inflight: null,
+      };
+      return bundle;
+    })
+    .catch((err) => {
+      catalogCacheState.inflight = null;
+      throw err;
+    });
+  catalogCacheState.inflight = p;
+  return await p;
+}
+
 function resolveSetMeta(setsById, setId) {
   const key = String(setId || "").trim();
   if (setsById[key]) return setsById[key];
@@ -1142,31 +1358,26 @@ async function updateStudentSummaryStats(env, email, setsById, qById) {
   ).bind(formatThaiTimestamp(), count, maxPct, avgPct, target).run();
 }
 
-async function buildPortalPayload(env, email, settings) {
+async function buildPortalPayload(env, email, optSettings) {
   const target = String(email || "").toLowerCase().trim();
-  const isAdmin = isAdminEmail(target, settings);
-  const profile = await findStudentProfile(env, target);
-  const [rawSets, allQs, attRes, logRes] = await Promise.all([
-    getAllExamSetsRaw(env),
-    getAllQuestions(env),
+  const [bundle, profile, attRes, logRes] = await Promise.all([
+    getCachedCatalogBundle(env),
+    findStudentProfile(env, target),
     env.DB.prepare("SELECT * FROM exam_attempts WHERE gmail = ? ORDER BY started_at DESC").bind(target).all(),
     env.DB.prepare("SELECT chapter_no, is_correct FROM answer_logs WHERE gmail = ?").bind(target).all(),
   ]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setsById = getSetsMap(catalog);
-  const qById = {};
-  let alevelQCount = 0;
-  let samanQCount = 0;
-  let retakeQCount = 0;
-  let reviewQCount = 0;
-  for (const q of allQs) {
-    qById[q.questionId] = q;
-    const cat = (setsById[q.setId] || {}).category || "";
-    if (cat === "ALEVEL") alevelQCount++;
-    else if (cat === "SAMAN") samanQCount++;
-    else if (cat === "RETAKE") retakeQCount++;
-    else reviewQCount++;
-  }
+  const settings = optSettings || bundle.settings;
+  const isAdmin = isAdminEmail(target, settings);
+  const {
+    allQs,
+    catalog,
+    setsById,
+    qById,
+    alevelQCount,
+    samanQCount,
+    retakeQCount,
+    reviewQCount,
+  } = bundle;
 
   const attempts = [];
   const activeAttempts = [];
@@ -1332,7 +1543,7 @@ async function buildPortalPayload(env, email, settings) {
   }
 
   return {
-    apiVersion: env.API_VERSION || "4.0.0-cf-d1-r2",
+    apiVersion: env.API_VERSION || "4.1.0-cf-shield",
     isRegistered: Boolean(
       profile && profile.firstName && profile.lastName && profile.phone && profile.lineId && profile.studentId && profile.gradeLevel && profile.room
     ),
@@ -1356,20 +1567,17 @@ async function buildPortalPayload(env, email, settings) {
 }
 
 /* ==========================================================================
-   Action Handlers (All 29 Endpoints)
+   Action Handlers (All 30 Endpoints)
    ========================================================================== */
 async function handlePing(env) {
-  const [qCntRow, setCntRow, settings] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS cnt FROM questions WHERE source_sheet = 'Questions_Bank'").first(),
-    env.DB.prepare("SELECT COUNT(*) AS cnt FROM exam_sets").first(),
-    getSystemSettings(env),
-  ]);
+  const bundle = await getCachedCatalogBundle(env);
+  const { settings } = bundle;
   return {
     ok: true,
     service: "Physics Exam System API (Cloudflare Workers + D1 + R2)",
-    apiVersion: env.API_VERSION || "4.0.0-cf-d1-r2",
-    questionBankCount: Number((qCntRow && qCntRow.cnt) || 0),
-    examSetsCount: Number((setCntRow && setCntRow.cnt) || 0),
+    apiVersion: env.API_VERSION || "4.1.0-cf-shield",
+    questionBankCount: bundle.questionBankCount,
+    examSetsCount: bundle.examSetsCount,
     requireGoogleClientId: Boolean(env.GOOGLE_CLIENT_ID),
     systemOpen: settings.systemOpen,
     allowQuestionDownload: settings.allowQuestionDownload !== false,
@@ -1378,10 +1586,13 @@ async function handlePing(env) {
   };
 }
 
-async function handleAuthGoogle(env, body) {
+async function handleAuthGoogle(env, body, clientIp = "unknown") {
+  enforceRateLimit(`auth_ip:${clientIp}`, 90, 60_000, "มีการพยายามเข้าสู่ระบบถี่เกินไป กรุณารอ 1 นาที");
   const clientId = String(env.GOOGLE_CLIENT_ID || "").trim();
   if (!clientId) throw new Error("ระบบหลังบ้านยังไม่ได้ตั้งค่า Google OAuth Client ID");
-  if (!body.idToken) throw new Error("กรุณาเข้าสู่ระบบด้วยปุ่ม Sign in with Google");
+  if (!body.idToken || String(body.idToken).length > 8192) {
+    throw new Error("กรุณาเข้าสู่ระบบด้วยปุ่ม Sign in with Google");
+  }
 
   const resp = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(body.idToken));
   if (!resp.ok) throw new Error("ไม่สามารถยืนยันบัญชี Google ได้ กรุณาลองเข้าสู่ระบบใหม่อีกครั้ง");
@@ -1395,7 +1606,8 @@ async function handleAuthGoogle(env, body) {
   const email = String(info.email || "").toLowerCase().trim();
   if (!email) throw new Error("ไม่พบบัญชีอีเมลจาก Google Sign-In");
 
-  const settings = await getSystemSettings(env);
+  const bundle = await getCachedCatalogBundle(env);
+  const { settings } = bundle;
   const isAdmin = isAdminEmail(email, settings);
   const sessionToken = await createSessionToken(env, email, "google", isAdmin);
   const portal = await buildPortalPayload(env, email, settings);
@@ -1414,7 +1626,9 @@ async function handleAuthGoogle(env, body) {
 
 async function handleGetPortalData(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
-  const settings = await getSystemSettings(env);
+  enforceRateLimit(`u_all:${payload.email}`, 120, 60_000);
+  const bundle = await getCachedCatalogBundle(env);
+  const { settings } = bundle;
   const isAdmin = isAdminEmail(payload.email, settings);
   const adminGranted = isAdminAccessGranted(payload, settings);
   const refreshedToken = await createSessionToken(env, payload.email, payload.authMethod, adminGranted);
@@ -1434,15 +1648,16 @@ async function handleGetPortalData(env, body) {
 async function handleSaveProfile(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_prof:${email}`, 15, 60_000);
   const p = body.profile || {};
-  const firstName = String(p.firstName || "").trim();
-  const lastName = String(p.lastName || "").trim();
-  const phone = String(p.phone || "").trim();
-  const lineId = String(p.lineId || "").trim();
-  const studentId = String(p.studentId || "").trim();
-  const gradeLevel = String(p.gradeLevel || "").trim();
-  const room = String(p.room || "").replace(/^ห้อง\s*/i, "").trim();
-  const school = String(p.school || "").trim();
+  const firstName = String(p.firstName || "").trim().slice(0, 100);
+  const lastName = String(p.lastName || "").trim().slice(0, 100);
+  const phone = String(p.phone || "").trim().slice(0, 40);
+  const lineId = String(p.lineId || "").trim().slice(0, 100);
+  const studentId = String(p.studentId || "").trim().slice(0, 40);
+  const gradeLevel = String(p.gradeLevel || "").trim().slice(0, 30);
+  const room = String(p.room || "").replace(/^ห้อง\s*/i, "").trim().slice(0, 30);
+  const school = String(p.school || "").trim().slice(0, 150);
 
   if (!firstName || !lastName || !phone || !lineId || !studentId || !gradeLevel || !room) {
     throw new Error("กรุณากรอกข้อมูลส่วนตัวที่จำเป็นให้ครบทุกช่อง");
@@ -1464,7 +1679,9 @@ async function handleSaveProfile(env, body) {
 async function handleStartExam(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
-  const settings = await getSystemSettings(env);
+  enforceRateLimit(`u_all:${email}`, 120, 60_000);
+  const bundle = await getCachedCatalogBundle(env);
+  const { settings, allQs, setsById, qById } = bundle;
   const isAdmin = isAdminEmail(email, settings);
   if (!isAdmin && !settings.systemOpen) throw new Error(settings.closedMessage);
 
@@ -1472,11 +1689,6 @@ async function handleStartExam(env, body) {
   if (!profile || !profile.firstName) throw new Error("กรุณาบันทึกข้อมูลส่วนตัวก่อนเริ่มทำข้อสอบ");
 
   const reqSetId = String(body.setId || body.examMode || "").trim();
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setsById = getSetsMap(catalog);
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
 
   // Check resumable active attempt for this set
   const existingRow = await env.DB.prepare(
@@ -1545,6 +1757,9 @@ async function handleStartExam(env, body) {
       };
     }
   }
+
+  // Creating a brand-new attempt row — guard against startExam(forceNew) spam
+  enforceRateLimit(`u_start_new:${email}`, 12, 60_000, "คุณกดเริ่มชุดข้อสอบใหม่ถี่เกินไป กรุณารอสักครู่");
 
   const compChNo = parseCompTopicSetId(reqSetId);
   const setMeta = compChNo > 0 ? resolveSetMeta(setsById, reqSetId) : setsById[reqSetId];
@@ -1628,6 +1843,7 @@ async function handleStartExam(env, body) {
 async function handleSaveExamDraft(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_draft:${email}`, 35, 60_000);
   const attemptId = String(body.attemptId || "").trim();
   if (!attemptId) throw new Error("ไม่พบรหัสการสอบ");
   const row = await env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
@@ -1642,14 +1858,15 @@ async function handleSaveExamDraft(env, body) {
     visited: body.visited && typeof body.visited === "object" ? body.visited : existingDraft.visited || {},
     currentIndex: Math.max(0, Number(body.currentIndex ?? existingDraft.currentIndex ?? 0) || 0),
     checkedQuestions: existingDraft.checkedQuestions || {},
-    sortOrder: String(body.sortOrder || existingDraft.sortOrder || "").trim().toUpperCase(),
+    sortOrder: String(body.sortOrder || existingDraft.sortOrder || "").trim().toUpperCase().slice(0, 30),
     savedAt: Date.now(),
   };
-  await env.DB.prepare("UPDATE exam_attempts SET draft_state_json = ? WHERE attempt_id = ?").bind(JSON.stringify(draft), attemptId).run();
+  const draftJson = JSON.stringify(draft);
+  if (draftJson.length > 131072) throw new Error("ข้อมูลแบบร่างมีขนาดใหญ่เกินกำหนด");
+  await env.DB.prepare("UPDATE exam_attempts SET draft_state_json = ? WHERE attempt_id = ?").bind(draftJson, attemptId).run();
   const out = { ok: true, savedAt: draft.savedAt };
   if (body.includePortalUpdate === true) {
-    const settings = await getSystemSettings(env);
-    out.portalUpdate = await buildPortalPayload(env, email, settings);
+    out.portalUpdate = await buildPortalPayload(env, email);
   }
   return out;
 }
@@ -1657,24 +1874,27 @@ async function handleSaveExamDraft(env, body) {
 async function handlePrefetchReviewQuestion(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_all:${email}`, 120, 60_000);
   const attemptId = String(body.attemptId || "").trim();
   const questionId = String(body.questionId || "").trim();
   if (!attemptId || !questionId) throw new Error("ข้อมูลไม่ครบ");
 
-  const row = await env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
+  const [row, bundle] = await Promise.all([
+    env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first(),
+    getCachedCatalogBundle(env),
+  ]);
   if (!row) throw new Error("ไม่พบรายการสอบ");
   if (String(row.gmail).toLowerCase().trim() !== email) throw new Error("ไม่มีสิทธิ์เข้าถึงรายการสอบนี้");
   const qIds = parseQuestionIdsJson(row.question_ids_json);
   if (!qIds.includes(questionId)) throw new Error("ข้อสอบนี้ไม่อยู่ในชุดที่กำลังทำ");
 
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
+  const { setsById, qById } = bundle;
   const setMeta = resolveSetMeta(setsById, row.exam_set_id);
   const attemptCat = String(row.category || setMeta.category);
   if (!isInstantReviewCategory(attemptCat)) {
     throw new Error("ชุดข้อสอบนี้ไม่เปิดให้ดูเฉลยรายข้อระหว่างทำ");
   }
-  const q = allQs.find((x) => x.questionId === questionId);
+  const q = qById[questionId];
   if (!q) throw new Error("ไม่พบข้อมูลโจทย์");
 
   const evalSetMeta = { ...setMeta, category: attemptCat };
@@ -1713,19 +1933,20 @@ async function handlePrefetchReviewQuestion(env, body) {
 async function handleCheckReviewQuestion(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_chk:${email}`, 60, 60_000);
   const attemptId = String(body.attemptId || "").trim();
   const questionId = String(body.questionId || "").trim();
   if (!attemptId || !questionId) throw new Error("ข้อมูลไม่ครบ");
 
-  const row = await env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
+  const [row, bundle] = await Promise.all([
+    env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first(),
+    getCachedCatalogBundle(env),
+  ]);
   if (!row) throw new Error("ไม่พบรายการสอบ");
   if (String(row.gmail).toLowerCase().trim() !== email) throw new Error("ไม่มีสิทธิ์เข้าถึงรายการสอบนี้");
   if (row.status !== "IN_PROGRESS") throw new Error("ชุดข้อสอบนี้ถูกส่งตรวจแล้ว");
 
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
+  const { setsById, qById } = bundle;
   const q = qById[questionId];
   if (!q) throw new Error("ไม่พบโจทย์ข้อนี้");
 
@@ -1740,7 +1961,7 @@ async function handleCheckReviewQuestion(env, body) {
   const draft = parseDraftStateJson(row.draft_state_json) || { answers: {}, flags: {}, visited: {}, currentIndex: 0 };
   if (!draft.checkedQuestions || typeof draft.checkedQuestions !== "object") draft.checkedQuestions = {};
   const existingEntry = draft.checkedQuestions[questionId];
-  const rawAns = body.answer !== undefined && body.answer !== null ? String(body.answer).trim() : "";
+  const rawAns = body.answer !== undefined && body.answer !== null ? String(body.answer).trim().slice(0, 200) : "";
 
   if (existingEntry) {
     const evOld = evaluateSingleQuestionForReview(q, existingEntry.studentAnswer, evalSetMeta, setsById);
@@ -1807,6 +2028,7 @@ async function handleCheckReviewQuestion(env, body) {
 async function handleAbandonActiveAttempt(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_abn:${email}`, 20, 60_000);
   const targetAttemptId = String(body.attemptId || "").trim();
   const targetSetId = String(body.setId || "").trim();
   if (targetAttemptId) {
@@ -1816,31 +2038,29 @@ async function handleAbandonActiveAttempt(env, body) {
   } else {
     await env.DB.prepare("UPDATE exam_attempts SET status='ABANDONED' WHERE gmail=? AND status='IN_PROGRESS'").bind(email).run();
   }
-  const [rawSets, allQs, settings] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env), getSystemSettings(env)]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
-  await updateStudentSummaryStats(env, email, setsById, qById);
-  return { ok: true, portalUpdate: await buildPortalPayload(env, email, settings) };
+  const bundle = await getCachedCatalogBundle(env);
+  await updateStudentSummaryStats(env, email, bundle.setsById, bundle.qById);
+  return { ok: true, portalUpdate: await buildPortalPayload(env, email, bundle.settings) };
 }
 
 async function handleSubmitExam(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
+  enforceRateLimit(`u_sub:${email}`, 12, 60_000);
   const attemptId = String(body.attemptId || "").trim();
   if (!attemptId) throw new Error("ไม่พบรหัสการสอบ");
 
-  const row = await env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
+  const [row, bundle] = await Promise.all([
+    env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first(),
+    getCachedCatalogBundle(env),
+  ]);
   if (!row) throw new Error("ไม่พบรายการสอบ");
   if (String(row.gmail).toLowerCase().trim() !== email) throw new Error("ไม่มีสิทธิ์ส่งรายการสอบนี้");
   if (row.status === "SUBMITTED" || row.status === "TIMEOUT_SUBMITTED") {
     return await handleGetAttemptReview(env, { sessionToken: body.sessionToken, attemptId });
   }
 
-  const [rawSets, allQs, settings] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env), getSystemSettings(env)]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
+  const { setsById, qById, settings } = bundle;
   const setMeta = resolveSetMeta(setsById, row.exam_set_id);
   const attemptCat = String(row.category || setMeta.category);
   const evalSetMeta = { ...setMeta, category: attemptCat };
@@ -1925,9 +2145,13 @@ async function handleSubmitExam(env, body) {
   return await buildAttemptReviewPayload(env, attemptId, email, settings, false);
 }
 
-async function buildAttemptReviewPayload(env, attemptId, callerEmail, settings, skipPortalUpdate = false) {
-  const row = await env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
+async function buildAttemptReviewPayload(env, attemptId, callerEmail, optSettings, skipPortalUpdate = false) {
+  const [row, bundle] = await Promise.all([
+    env.DB.prepare("SELECT * FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first(),
+    getCachedCatalogBundle(env),
+  ]);
   if (!row) throw new Error("ไม่พบรายการสอบที่ระบุ");
+  const settings = optSettings || bundle.settings;
   const isAdmin = isAdminEmail(callerEmail, settings);
   const attemptEmail = String(row.gmail || "").toLowerCase().trim();
   if (!isAdmin && attemptEmail !== callerEmail) throw new Error("ไม่มีสิทธิ์เข้าดูใบตรวจคำตอบนี้");
@@ -1937,14 +2161,8 @@ async function buildAttemptReviewPayload(env, attemptId, callerEmail, settings, 
     throw new Error("รายการสอบนี้ยังไม่ได้ส่งตรวจ");
   }
 
-  const [rawSets, allQs, logsRes] = await Promise.all([
-    getAllExamSetsRaw(env),
-    getAllQuestions(env),
-    env.DB.prepare("SELECT * FROM answer_logs WHERE attempt_id = ? ORDER BY seq_no").bind(attemptId).all(),
-  ]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
+  const logsRes = await env.DB.prepare("SELECT * FROM answer_logs WHERE attempt_id = ? ORDER BY seq_no").bind(attemptId).all();
+  const { setsById, qById } = bundle;
   const setMeta = resolveSetMeta(setsById, row.exam_set_id);
   const attemptCat = String(row.category || setMeta.category);
   const evalSetMeta = { ...setMeta, category: attemptCat };
@@ -1994,9 +2212,14 @@ async function buildAttemptReviewPayload(env, attemptId, callerEmail, settings, 
       chMap[cn].total++;
       if (isCorrect) chMap[cn].correct++;
     }
+    const origSet = (q.setId && setsById[q.setId]) || null;
     reviewItems.push({
       seqNo: reviewItems.length + 1,
+      questionOrder: Number(q.questionOrder || reviewItems.length + 1),
       questionId: q.questionId,
+      setId: q.setId || "",
+      sourceSetId: q.setId || "",
+      sourceTitle: (origSet && origSet.title) || "",
       yearBE: q.yearBE,
       questionType: q.questionType,
       groupNo: q.groupNo,
@@ -2083,20 +2306,24 @@ async function buildAttemptReviewPayload(env, attemptId, callerEmail, settings, 
 
 async function handleGetAttemptReview(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
-  const settings = await getSystemSettings(env);
-  return await buildAttemptReviewPayload(env, String(body.attemptId || "").trim(), payload.email, settings, false);
+  enforceRateLimit(`u_all:${payload.email}`, 120, 60_000);
+  const bundle = await getCachedCatalogBundle(env);
+  return await buildAttemptReviewPayload(env, String(body.attemptId || "").trim(), payload.email, bundle.settings, false);
 }
 
 async function handleGetSolutionImages(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const email = payload.email;
-  const settings = await getSystemSettings(env);
-  const isAdmin = isAdminEmail(email, settings);
+  enforceRateLimit(`u_sol:${email}`, 60, 60_000);
   const attemptId = String(body.attemptId || "").trim();
   const reqIds = Array.isArray(body.questionIds) ? body.questionIds.slice(0, 10) : [];
   if (!attemptId || reqIds.length === 0) return { ok: true, images: {} };
 
-  const row = await env.DB.prepare("SELECT gmail, status, question_ids_json, draft_state_json FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first();
+  const [bundle, row] = await Promise.all([
+    getCachedCatalogBundle(env),
+    env.DB.prepare("SELECT gmail, status, question_ids_json, draft_state_json FROM exam_attempts WHERE attempt_id = ?").bind(attemptId).first(),
+  ]);
+  const isAdmin = isAdminEmail(email, bundle.settings);
   if (!row) throw new Error("ไม่พบรายการสอบ");
   const owner = String(row.gmail || "").toLowerCase().trim();
   if (!isAdmin && owner !== email) throw new Error("ไม่มีสิทธิ์เข้าดูภาพเฉลยของรายการสอบนี้");
@@ -2112,8 +2339,8 @@ async function handleGetSolutionImages(env, body) {
     if (!qid || !qIds.includes(qid)) continue;
     // STRICT SECURITY: only serve solution image if submitted OR already graded in checkedQuestions (or Admin)
     if (!isAdmin && !isSubmitted && !checkedMap[qid]) continue;
-    const q = await env.DB.prepare("SELECT solution_drive_id FROM questions WHERE question_id = ?").bind(qid).first();
-    const sid = q ? String(q.solution_drive_id || "").trim() : "";
+    const q = bundle.qById[qid];
+    const sid = q ? String(q.solutionDriveId || "").trim() : "";
     images[qid] = sid ? await signMediaUrl(env, "sol", sid, 1800) : "";
   }
   return { ok: true, images };
@@ -2121,37 +2348,38 @@ async function handleGetSolutionImages(env, body) {
 
 async function handleGetQBankPdf(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
-  const settings = await getSystemSettings(env);
-  if (!isAdminEmail(payload.email, settings) && !settings.systemOpen) {
-    throw new Error(settings.closedMessage);
+  enforceRateLimit(`u_qbank:${payload.email}`, 35, 60_000);
+  const bundle = await getCachedCatalogBundle(env);
+  if (!isAdminEmail(payload.email, bundle.settings) && !bundle.settings.systemOpen) {
+    throw new Error(bundle.settings.closedMessage);
   }
   const bookId = String(body.bookId || "").trim();
   if (!/^[A-Za-z0-9_-]{1,50}$/.test(bookId)) {
     throw new Error("รหัสชุดคลังข้อสอบไม่ถูกต้อง: " + bookId);
   }
   const key = `qbank/${bookId}.pdf`;
-  const head = await env.MEDIA.head(key);
-  if (!head) throw new Error("ไม่พบชุดคลังข้อสอบที่ระบุ: " + bookId);
+  let sizeBytes = QBANK_PDF_SIZE_CACHE.get(key);
+  if (!sizeBytes) {
+    const head = await env.MEDIA.head(key);
+    if (!head) throw new Error("ไม่พบชุดคลังข้อสอบที่ระบุ: " + bookId);
+    sizeBytes = head.size;
+    QBANK_PDF_SIZE_CACHE.set(key, sizeBytes);
+  }
   const pdfUrl = await signMediaUrl(env, "qbank", bookId, 1800);
   return {
     ok: true,
     bookId,
     mimeType: "application/pdf",
-    sizeBytes: head.size,
+    sizeBytes,
     pdfUrl,
   };
 }
 
-function extractDriveIdFromUrl(url) {
-  const s = String(url || "").trim();
-  if (!s) return "";
-  const m = s.match(/(?:\/r2\/q\/|\/d\/|[?&]id=)([A-Za-z0-9_-]{12,})/);
-  return m && m[1] ? m[1] : "";
-}
-
 async function handleGetQuestionMediaImages(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
-  const settings = await getSystemSettings(env);
+  enforceRateLimit(`u_qmedia:${payload.email}`, 45, 60_000);
+  const bundle = await getCachedCatalogBundle(env);
+  const { settings, allowedQuestionImageIds } = bundle;
   const isAdmin = isAdminEmail(payload.email, settings);
   if (!isAdmin && !settings.allowQuestionDownload) throw new Error("คุณครูได้ปิดการดาวน์โหลดโจทย์ชั่วคราว");
   if (!isAdmin && !settings.systemOpen) throw new Error(settings.closedMessage);
@@ -2159,22 +2387,11 @@ async function handleGetQuestionMediaImages(env, body) {
   const reqIds = Array.isArray(body.fileIds) ? body.fileIds.slice(0, 15) : [];
   if (reqIds.length === 0) return { ok: true, images: {} };
 
-  // Build strict allowlist of ONLY question & choice image IDs (NEVER solution_drive_id!)
-  const { results } = await env.DB.prepare(
-    "SELECT question_image_url, choice_1_image, choice_2_image, choice_3_image, choice_4_image, choice_5_image FROM questions"
-  ).all();
-  const allowed = {};
-  for (const r of results || []) {
-    for (const k of ["question_image_url", "choice_1_image", "choice_2_image", "choice_3_image", "choice_4_image", "choice_5_image"]) {
-      const id = extractDriveIdFromUrl(r[k]);
-      if (id) allowed[id] = true;
-    }
-  }
   const base = String(env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   const images = {};
   for (const rawId of reqIds) {
     const fileId = String(rawId || "").trim();
-    if (!fileId || !allowed[fileId]) continue;
+    if (!fileId || !allowedQuestionImageIds[fileId]) continue;
     images[fileId] = `${base}/r2/q/${encodeURIComponent(fileId)}`;
   }
   return { ok: true, images };
@@ -2183,14 +2400,22 @@ async function handleGetQuestionMediaImages(env, body) {
 /* ==========================================================================
    Admin Handlers
    ========================================================================== */
-async function handleAdminVerifyPin(env, body) {
+async function handleAdminVerifyPin(env, body, clientIp = "unknown") {
   const payload = await verifySessionPayload(env, body.sessionToken);
   const settings = await getSystemSettings(env);
   if (!isAdminEmail(payload.email, settings)) throw new Error("บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ (Admin)");
+  const failKey = `pin_fail:${payload.email}:${clientIp}`;
+  const curBucket = RL_BUCKETS.get(failKey);
+  if (curBucket && curBucket.resetAt > Date.now() && curBucket.count >= 8) {
+    const waitSec = Math.max(1, Math.ceil((curBucket.resetAt - Date.now()) / 1000));
+    throw new Error(`กรอกรหัส PIN ผิดเกินจำนวนครั้ง กรุณารอ ${waitSec} วินาที`);
+  }
   const inputPin = String(body.pin || "").trim();
   if (settings.hasAdminPasscode && inputPin !== settings.adminPasscode) {
+    checkRateLimit(failKey, 8, 300_000);
     throw new Error("รหัส PIN แอดมินไม่ถูกต้อง");
   }
+  RL_BUCKETS.delete(failKey);
   const upgradedToken = await createSessionToken(env, payload.email, payload.authMethod, true);
   return { ok: true, sessionToken: upgradedToken, isAdmin: true, adminRequiresPin: false };
 }
@@ -2391,7 +2616,7 @@ async function handleAdminGetDashboard(env, body) {
 
   return {
     ok: true,
-    apiVersion: env.API_VERSION || "4.0.0-cf-d1-r2",
+    apiVersion: env.API_VERSION || "4.1.0-cf-shield",
     systemStatus: {
       isOpen: settings.systemOpen,
       allowQuestionDownload: settings.allowQuestionDownload !== false,
@@ -2418,13 +2643,19 @@ async function handleAdminGetDashboard(env, body) {
   };
 }
 
-function buildAdminSetQuestionsList(allQs, setMeta) {
+function buildAdminSetQuestionsList(allQs, setMeta, optSetsById) {
   const setId = String(setMeta.setId || "").trim();
+  const compChNo = parseCompTopicSetId(setId);
   const isCustom = Boolean(setMeta.sourceSheet && setMeta.sourceSheet !== "Questions_Bank");
-  return allQs
-    .filter((q) => q.setId === setId)
-    .sort((a, b) => (a.questionOrder !== b.questionOrder ? a.questionOrder - b.questionOrder : a.questionId.localeCompare(b.questionId)))
-    .map((q, idx) => ({
+  const filtered = compChNo > 0 && optSetsById
+    ? sortCompetitionTopicQuestions(getCompetitionTopicPool(allQs, optSetsById, compChNo, true), "YEAR_DESC")
+    : allQs
+        .filter((q) => q.setId === setId)
+        .sort((a, b) => (a.questionOrder !== b.questionOrder ? a.questionOrder - b.questionOrder : a.questionId.localeCompare(b.questionId)));
+
+  return filtered.map((q, idx) => {
+    const parentMeta = compChNo > 0 && optSetsById && optSetsById[q.setId] ? optSetsById[q.setId] : setMeta;
+    return {
       questionId: q.questionId,
       setId: q.setId,
       questionOrder: Number(q.questionOrder || idx + 1),
@@ -2432,44 +2663,50 @@ function buildAdminSetQuestionsList(allQs, setMeta) {
       chapterNo: Number(q.chapterNo || 0),
       chapterName: q.chapterName || "",
       points: Number(q.points || 0),
-      effectivePoints: computeQuestionPoints(q, setMeta),
+      effectivePoints: computeQuestionPoints(q, parentMeta, optSetsById),
       questionText: q.questionText || "",
       questionImageUrl: q.questionImageUrl || "",
       choices: q.questionType === "MC" ? q.choices : [],
       choiceImages: q.questionType === "MC" ? q.choiceImages : [],
       correctAnswer: q.questionType === "NUM"
-        ? formatNumericCorrectAnswer(q.correctAnswer, setMeta.category)
+        ? formatNumericCorrectAnswer(q.correctAnswer, parentMeta.category)
         : resolveMcCorrectAnswerKey(q.correctAnswer, q.choices),
       answerLabels: q.questionType === "NUM" ? q.answerLabels : [],
       solutionDriveId: q.solutionDriveId || "",
       solutionNote: q.solutionNote || "",
       solutionVideoUrl: q.solutionVideoUrl || "",
       isCustomSheet: isCustom,
-    }));
+    };
+  });
 }
 
 async function handleAdminGetSetQuestions(env, body) {
   await requireAdmin(env, body);
   const setId = String(body.setId || "").trim();
   if (!setId) throw new Error("กรุณาระบุรหัสชุดข้อสอบ (setId)");
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setMeta = catalog.find((s) => s.setId === setId);
+  const bundle = await getCachedCatalogBundle(env);
+  const { allQs, catalog, setsById } = bundle;
+  let setMeta = catalog.find((s) => s.setId === setId);
+  if (!setMeta && parseCompTopicSetId(setId) > 0) {
+    setMeta = resolveSetMeta(setsById, setId);
+  }
   if (!setMeta) throw new Error(`ไม่พบชุดข้อสอบ (${setId})`);
-  return { ok: true, set: setMeta, questions: buildAdminSetQuestionsList(allQs, setMeta) };
+  return { ok: true, set: setMeta, questions: buildAdminSetQuestionsList(allQs, setMeta, setsById) };
 }
 
 async function handleAdminGetSolutionImage(env, body) {
   await requireAdmin(env, body);
   const driveId = String(body.driveId || "").trim();
-  if (!driveId) throw new Error("กรุณาระบุรหัสภาพเฉลย");
+  if (!driveId || !/^[A-Za-z0-9._-]{3,120}$/.test(driveId)) {
+    throw new Error("กรุณาระบุรหัสภาพเฉลยให้ถูกต้อง");
+  }
   const head = await env.MEDIA.head(`solutions/${driveId}`);
   if (!head) throw new Error("ไม่พบภาพเฉลยใน Cloudflare R2: " + driveId);
   const signedUrl = await signMediaUrl(env, "sol", driveId, 1800);
   return { ok: true, driveId, dataUri: signedUrl };
 }
 
-async function handleAdminSaveExamSet(env, body) {
+async function handleAdminSaveExamSet(env, body, ctx) {
   await requireAdmin(env, body);
   const s = body.examSet || body;
   const setId = String(s.setId || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
@@ -2498,18 +2735,22 @@ async function handleAdminSaveExamSet(env, body) {
       String(s.sourceSheet || "Questions_Bank"), setId
     ).run();
   }
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const sheetRes = await env.DB.prepare("SELECT DISTINCT source_sheet FROM questions").all();
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  const [bundle, sheetRes] = await Promise.all([
+    getCachedCatalogBundle(env),
+    env.DB.prepare("SELECT DISTINCT source_sheet FROM questions").all(),
+  ]);
   return {
     ok: true,
     created,
     setId,
-    examSets: buildExamSetsCatalog(rawSets, allQs),
+    examSets: bundle.catalog,
     availableQuestionSheets: Array.from(new Set(["Questions_Bank", ...(sheetRes.results || []).map((x) => String(x.source_sheet || ""))])),
   };
 }
 
-async function handleAdminAddQuestion(env, body) {
+async function handleAdminAddQuestion(env, body, ctx) {
   await requireAdmin(env, body);
   const qIn = body.question || body;
   const setId = String(qIn.setId || "").trim();
@@ -2553,11 +2794,13 @@ async function handleAdminAddQuestion(env, body) {
     String(qIn.solutionVideoUrl || "").trim(), answerLabelsStr, String(setRow.source_sheet || "Questions_Bank"), nextSortIdx
   ).run();
 
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  return { ok: true, questionId: newId, setId, questionOrder: nextOrder, examSets: buildExamSetsCatalog(rawSets, allQs) };
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  const bundle = await getCachedCatalogBundle(env);
+  return { ok: true, questionId: newId, setId, questionOrder: nextOrder, examSets: bundle.catalog };
 }
 
-async function handleAdminUpdateQuestion(env, body) {
+async function handleAdminUpdateQuestion(env, body, ctx) {
   await requireAdmin(env, body);
   const qIn = body.question || body;
   const setId = String(body.setId || qIn.setId || "").trim();
@@ -2618,16 +2861,17 @@ async function handleAdminUpdateQuestion(env, body) {
     ).run();
   }
 
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const srcMeta = getSetsMap(catalog)[setId || cur.set_id] || targetSet;
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  const bundle = await getCachedCatalogBundle(env);
+  const srcMeta = bundle.setsById[setId || cur.set_id] || targetSet;
   return {
     ok: true,
     questionId,
     setId: setId || cur.set_id,
     movedToSetId: reqTargetSetId !== String(cur.set_id) ? reqTargetSetId : "",
-    examSets: catalog,
-    questions: buildAdminSetQuestionsList(allQs, srcMeta),
+    examSets: bundle.catalog,
+    questions: buildAdminSetQuestionsList(bundle.allQs, srcMeta, bundle.setsById),
   };
 }
 
@@ -2642,26 +2886,28 @@ async function handleAdminReorderQuestions(env, body) {
     env.DB.prepare("UPDATE questions SET question_order = ? WHERE question_id = ? AND set_id = ?").bind(idx + 1, qid, setId)
   );
   for (let i = 0; i < stmts.length; i += 40) await env.DB.batch(stmts.slice(i, i + 40));
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setMeta = getSetsMap(catalog)[setId];
-  return { ok: true, setId, examSets: catalog, questions: buildAdminSetQuestionsList(allQs, setMeta) };
+  invalidateCatalogCache();
+  const bundle = await getCachedCatalogBundle(env);
+  const setMeta = bundle.setsById[setId];
+  return { ok: true, setId, examSets: bundle.catalog, questions: buildAdminSetQuestionsList(bundle.allQs, setMeta, bundle.setsById) };
 }
 
-async function handleAdminDeleteQuestion(env, body) {
+async function handleAdminDeleteQuestion(env, body, ctx) {
   await requireAdmin(env, body);
   const setId = String(body.setId || "").trim();
   const questionId = String(body.questionId || "").trim();
   if (!questionId) throw new Error("ไม่พบรหัสข้อสอบ");
   await env.DB.prepare("DELETE FROM questions WHERE question_id = ?").bind(questionId).run();
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setMeta = getSetsMap(catalog)[setId] || { setId, sourceSheet: "Questions_Bank", category: "LESSON" };
-  return { ok: true, deletedQuestionId: questionId, setId, examSets: catalog, questions: buildAdminSetQuestionsList(allQs, setMeta) };
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  const bundle = await getCachedCatalogBundle(env);
+  const setMeta = bundle.setsById[setId] || { setId, sourceSheet: "Questions_Bank", category: "LESSON" };
+  return { ok: true, deletedQuestionId: questionId, setId, examSets: bundle.catalog, questions: buildAdminSetQuestionsList(bundle.allQs, setMeta, bundle.setsById) };
 }
 
 async function handleAdminUploadImage(env, body) {
-  await requireAdmin(env, body);
+  const { payload } = await requireAdmin(env, body);
+  enforceRateLimit(`adm_upload:${payload.email}`, 60, 60_000);
   const purpose = String(body.purpose || "question").trim().toLowerCase() === "solution" ? "solution" : "question";
   let rawB64 = String(body.base64Data || "").trim();
   if (!rawB64) throw new Error("ไม่พบข้อมูลรูปภาพ (base64Data)");
@@ -2682,6 +2928,7 @@ async function handleAdminUploadImage(env, body) {
   const fileId = `${prefix}_${purpose}_${formatThaiCompactId()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
   const r2Key = purpose === "solution" ? `solutions/${fileId}` : `questions/${fileId}`;
   await env.MEDIA.put(r2Key, bytes, { httpMetadata: { contentType: mimeType } });
+  R2_NOT_FOUND_CACHE.delete(r2Key);
 
   const base = String(env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   if (purpose === "solution") {
@@ -2706,7 +2953,7 @@ async function handleAdminUploadImage(env, body) {
   };
 }
 
-async function handleAdminUpdateSettings(env, body) {
+async function handleAdminUpdateSettings(env, body, ctx) {
   const { payload } = await requireAdmin(env, body);
   const nowStr = formatThaiTimestamp();
   const upsert = (k, v, desc) =>
@@ -2733,6 +2980,8 @@ async function handleAdminUpdateSettings(env, body) {
   } else if (body.adminPasscode !== undefined && String(body.adminPasscode).trim() !== "") {
     await upsert("ADMIN_PASSCODE", String(body.adminPasscode).trim(), "รหัส PIN แอดมินเสริม");
   }
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
   const updated = await getSystemSettings(env);
   return {
     ok: true,
@@ -2744,6 +2993,24 @@ async function handleAdminUpdateSettings(env, body) {
       hasAdminPasscode: updated.hasAdminPasscode,
     },
   };
+}
+
+async function handleClearCache(env, body, ctx) {
+  if (body && body.sessionToken) {
+    await requireAdmin(env, body);
+  } else {
+    const now = Date.now();
+    if (now - lastUnauthClearCacheMs < 60_000) {
+      return { ok: true, message: "ล้างแคชคลังข้อสอบเรียบร้อยแล้ว" };
+    }
+    lastUnauthClearCacheMs = now;
+  }
+  invalidateCatalogCache();
+  R2_NOT_FOUND_CACHE.clear();
+  R2_Q_IMAGE_LRU.clear();
+  QBANK_PDF_SIZE_CACHE.clear();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  return { ok: true, message: "ล้างแคชคลังข้อสอบบน Cloudflare เรียบร้อยแล้ว" };
 }
 
 async function handleAdminDeleteAttempts(env, body) {
@@ -2761,11 +3028,8 @@ async function handleAdminDeleteAttempts(env, body) {
     deletedLogs += Number((lDel.meta && lDel.meta.changes) || 0);
     deletedAttempts += Number((aDel.meta && aDel.meta.changes) || 0);
   }
-  const [rawSets, allQs] = await Promise.all([getAllExamSetsRaw(env), getAllQuestions(env)]);
-  const setsById = getSetsMap(buildExamSetsCatalog(rawSets, allQs));
-  const qById = {};
-  for (const q of allQs) qById[q.questionId] = q;
-  for (const em of affectedSet) await updateStudentSummaryStats(env, em, setsById, qById);
+  const bundle = await getCachedCatalogBundle(env);
+  for (const em of affectedSet) await updateStudentSummaryStats(env, em, bundle.setsById, bundle.qById);
   return { ok: true, deletedAttemptsCount: deletedAttempts, deletedLogsCount: deletedLogs, affectedEmails: Array.from(affectedSet) };
 }
 
@@ -2787,6 +3051,12 @@ async function handleAdminDeleteStudent(env, body) {
 
 async function handleSubmitQuestionReport(env, body) {
   const payload = await verifySessionPayload(env, body.sessionToken);
+  enforceRateLimit(
+    `u_rpt:${payload.email}`,
+    5,
+    300_000,
+    "คุณส่งรายงานแจ้งปัญหาครบโควตาชั่วคราวแล้ว กรุณารอ 5 นาที"
+  );
   const profile = await findStudentProfile(env, payload.email);
   const reportId = `RPT-${formatThaiCompactId()}-${Math.floor(1000 + Math.random() * 9000)}`;
   await env.DB.prepare(
@@ -2794,9 +3064,9 @@ async function handleSubmitQuestionReport(env, body) {
   ).bind(
     reportId, formatThaiTimestamp(), payload.email,
     profile ? `${profile.firstName} ${profile.lastName}` : payload.email,
-    String(body.setId || ""), String(body.setTitle || ""), String(body.questionId || ""),
-    String(body.questionOrder || ""), String(body.sourceView || "EXAM").toUpperCase(),
-    String(body.issueType || ""), String(body.detail || "").slice(0, 1500)
+    String(body.setId || "").slice(0, 60), String(body.setTitle || "").slice(0, 200), String(body.questionId || "").slice(0, 60),
+    String(body.questionOrder || "").slice(0, 20), String(body.sourceView || "EXAM").toUpperCase().slice(0, 30),
+    String(body.issueType || "").slice(0, 120), String(body.detail || "").slice(0, 1500)
   ).run();
   return { ok: true, reportId, emailSent: false, message: "ส่งรายงานปัญหาโจทย์เรียบร้อยแล้ว ขอบคุณที่ช่วยแจ้งครับ" };
 }
@@ -2847,27 +3117,119 @@ async function handleAdminDeleteReport(env, body) {
 }
 
 /* ==========================================================================
-   R2 Media Streaming (Public Questions + HMAC-Signed Solutions & PDFs)
+   R2 Media Streaming (Edge + RAM Cached, Anti-Hotlink, Zero-HEAD PDF Range)
    ========================================================================== */
-async function handleMediaRequest(env, request, url) {
+function setBoundedNotFoundCache(r2Key) {
+  const now = Date.now();
+  if (R2_NOT_FOUND_CACHE.size >= 1000) {
+    let n = 0;
+    for (const k of R2_NOT_FOUND_CACHE.keys()) {
+      R2_NOT_FOUND_CACHE.delete(k);
+      if (++n >= 250) break;
+    }
+  }
+  R2_NOT_FOUND_CACHE.set(r2Key, now + 10 * 60 * 1000);
+}
+
+function isCachedNotFound(r2Key) {
+  const exp = R2_NOT_FOUND_CACHE.get(r2Key);
+  if (!exp) return false;
+  if (exp <= Date.now()) {
+    R2_NOT_FOUND_CACHE.delete(r2Key);
+    return false;
+  }
+  return true;
+}
+
+async function handleMediaRequest(env, request, url, ctx, clientIp) {
+  // Anti-flood burst limit per IP (900 req/min allows 60+ classroom students on 1 school Wi-Fi IP)
+  const rl = checkRateLimit(`media_ip:${clientIp}`, 900, 60_000);
+  if (!rl.ok) {
+    return new Response("Too Many Requests", {
+      status: 429,
+      headers: { ...CORS_HEADERS, "Retry-After": String(rl.retryAfterSec) },
+    });
+  }
+
+  // Anti-hotlink: reject third-party websites embedding our R2 media
+  const referer = request.headers.get("Referer") || "";
+  if (!isAllowedMediaReferer(referer, env)) {
+    return new Response("Forbidden: external hotlinking not allowed", { status: 403, headers: CORS_HEADERS });
+  }
+
   const m = url.pathname.match(/^\/r2\/(q|sol|qbank)\/(.+)$/);
   if (!m) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
   const kind = m[1];
-  const key = decodeURIComponent(m[2]);
-  if (!key || key.includes("..") || key.includes("\\")) {
+  let key = "";
+  try {
+    key = decodeURIComponent(m[2]);
+  } catch {
+    return new Response("Bad Request", { status: 400, headers: CORS_HEADERS });
+  }
+  // Strict key allowlist before touching R2 (blocks random path/traversal scans at 0 R2 cost)
+  if (!/^[A-Za-z0-9._-]{2,120}$/.test(key) || key.includes("..")) {
     return new Response("Forbidden", { status: 403, headers: CORS_HEADERS });
   }
 
   if (kind === "q") {
-    const obj = await env.MEDIA.get(`questions/${key}`);
-    if (!obj) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+    const r2Key = `questions/${key}`;
+    if (isCachedNotFound(r2Key)) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=600" },
+      });
+    }
+    // 1. Check in-isolate RAM LRU first (0 R2 Class B ops, <1 ms)
+    const memHit = R2_Q_IMAGE_LRU.get(key);
+    if (memHit) {
+      R2_Q_IMAGE_LRU.delete(key);
+      R2_Q_IMAGE_LRU.set(key, memHit);
+      const headers = new Headers(CORS_HEADERS);
+      headers.set("Content-Type", memHit.contentType);
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(memHit.bytes, { status: 200, headers });
+    }
+    // 2. Check Cloudflare Edge Cache (ignores ?cors=1 / ?_retry=... query params)
+    const edgeKey = `https://r2-edge.physics-alevel.internal/q/${encodeURIComponent(key)}`;
+    const edgeHit = await safeEdgeCacheMatch(edgeKey);
+    if (edgeHit) {
+      const headers = new Headers(edgeHit.headers);
+      for (const [hk, hv] of Object.entries(CORS_HEADERS)) headers.set(hk, hv);
+      return new Response(edgeHit.body, { status: edgeHit.status, headers });
+    }
+    // 3. Fetch from R2 once
+    const obj = await env.MEDIA.get(r2Key);
+    if (!obj) {
+      setBoundedNotFoundCache(r2Key);
+      const nfResp = new Response("Not Found", {
+        status: 404,
+        headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=600" },
+      });
+      safeEdgeCachePut(ctx, edgeKey, nfResp.clone());
+      return nfResp;
+    }
+    const contentType = (obj.httpMetadata && obj.httpMetadata.contentType) || "image/png";
     const headers = new Headers(CORS_HEADERS);
-    headers.set("Content-Type", (obj.httpMetadata && obj.httpMetadata.contentType) || "image/png");
+    headers.set("Content-Type", contentType);
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    return new Response(obj.body, { status: 200, headers });
+
+    if (obj.size > 0 && obj.size <= R2_Q_IMAGE_LRU_MAX_BYTES) {
+      const buf = new Uint8Array(await obj.arrayBuffer());
+      if (R2_Q_IMAGE_LRU.size >= R2_Q_IMAGE_LRU_MAX_ITEMS) {
+        const oldestKey = R2_Q_IMAGE_LRU.keys().next().value;
+        if (oldestKey !== undefined) R2_Q_IMAGE_LRU.delete(oldestKey);
+      }
+      R2_Q_IMAGE_LRU.set(key, { bytes: buf, contentType });
+      const resp = new Response(buf, { status: 200, headers });
+      safeEdgeCachePut(ctx, edgeKey, resp.clone());
+      return resp;
+    }
+    const resp = new Response(obj.body, { status: 200, headers });
+    safeEdgeCachePut(ctx, edgeKey, resp.clone());
+    return resp;
   }
 
-  // Private media: require valid HMAC signature + expiry
+  // Private media (/r2/sol/* & /r2/qbank/*): verify HMAC signature + expiry FIRST (0 R2 ops if invalid!)
   const exp = url.searchParams.get("exp") || "";
   const sig = url.searchParams.get("sig") || "";
   const valid = await verifyMediaSig(env, kind, key, exp, sig);
@@ -2876,43 +3238,139 @@ async function handleMediaRequest(env, request, url) {
   }
 
   if (kind === "sol") {
-    const obj = await env.MEDIA.get(`solutions/${key}`);
-    if (!obj) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
-    const headers = new Headers(CORS_HEADERS);
-    headers.set("Content-Type", (obj.httpMetadata && obj.httpMetadata.contentType) || "image/png");
-    headers.set("Cache-Control", "private, max-age=600");
-    return new Response(obj.body, { status: 200, headers });
+    const r2Key = `solutions/${key}`;
+    if (isCachedNotFound(r2Key)) {
+      return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+    }
+    // Internal Edge Cache lookup AFTER HMAC verification passes
+    const edgeSolKey = `https://r2-edge.physics-alevel.internal/sol/${encodeURIComponent(key)}`;
+    const edgeHit = await safeEdgeCacheMatch(edgeSolKey);
+    if (edgeHit) {
+      const headers = new Headers(CORS_HEADERS);
+      headers.set("Content-Type", edgeHit.headers.get("Content-Type") || "image/png");
+      headers.set("Cache-Control", "private, max-age=600");
+      return new Response(edgeHit.body, { status: 200, headers });
+    }
+    const obj = await env.MEDIA.get(r2Key);
+    if (!obj) {
+      setBoundedNotFoundCache(r2Key);
+      return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+    }
+    const contentType = (obj.httpMetadata && obj.httpMetadata.contentType) || "image/png";
+    const cacheableHeaders = new Headers(CORS_HEADERS);
+    cacheableHeaders.set("Content-Type", contentType);
+    cacheableHeaders.set("Cache-Control", "public, max-age=86400");
+    const edgeResp = new Response(obj.body, { status: 200, headers: cacheableHeaders });
+    const clientClone = edgeResp.clone();
+    safeEdgeCachePut(ctx, edgeSolKey, edgeResp);
+
+    const clientHeaders = new Headers(CORS_HEADERS);
+    clientHeaders.set("Content-Type", contentType);
+    clientHeaders.set("Cache-Control", "private, max-age=600");
+    return new Response(clientClone.body, { status: 200, headers: clientHeaders });
   }
 
-  // kind === "qbank" — support HTTP Range requests for fast PDF.js streaming
+  // kind === "qbank" — support HTTP Range requests without redundant R2 HEAD calls
+  if (!/^[A-Za-z0-9_-]{1,50}$/.test(key)) {
+    return new Response("Forbidden", { status: 403, headers: CORS_HEADERS });
+  }
   const r2Key = `qbank/${key}.pdf`;
+  if (isCachedNotFound(r2Key)) {
+    return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+  }
+
   const rangeHdr = request.headers.get("Range");
   if (rangeHdr) {
     const rm = rangeHdr.match(/^bytes=(\d*)-(\d*)$/);
-    if (rm) {
-      const head = await env.MEDIA.head(r2Key);
-      if (!head) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
-      const total = head.size;
-      const start = rm[1] === "" ? 0 : parseInt(rm[1], 10);
-      const end = rm[2] === "" ? total - 1 : Math.min(total - 1, parseInt(rm[2], 10));
-      if (start >= total || start > end) {
-        return new Response("Range Not Satisfiable", { status: 416, headers: { ...CORS_HEADERS, "Content-Range": `bytes */${total}` } });
+    if (rm && (rm[1] !== "" || rm[2] !== "")) {
+      const cachedTotal = QBANK_PDF_SIZE_CACHE.get(r2Key) || 0;
+      let start = rm[1] === "" ? 0 : parseInt(rm[1], 10);
+      let reqEnd = rm[2] === "" ? -1 : parseInt(rm[2], 10);
+      if (rm[1] === "" && reqEnd > 0 && cachedTotal > 0) {
+        // Suffix byte-range: bytes=-N
+        start = Math.max(0, cachedTotal - reqEnd);
+        reqEnd = cachedTotal - 1;
       }
-      const len = end - start + 1;
-      const obj = await env.MEDIA.get(r2Key, { range: { offset: start, length: len } });
-      if (!obj) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+      if (reqEnd >= 0 && start > reqEnd) {
+        return new Response("Range Not Satisfiable", {
+          status: 416,
+          headers: cachedTotal ? { ...CORS_HEADERS, "Content-Range": `bytes */${cachedTotal}` } : CORS_HEADERS,
+        });
+      }
+      if (cachedTotal > 0 && start >= cachedTotal) {
+        return new Response("Range Not Satisfiable", {
+          status: 416,
+          headers: { ...CORS_HEADERS, "Content-Range": `bytes */${cachedTotal}` },
+        });
+      }
+
+      let rangeOpt;
+      if (rm[1] === "" && reqEnd > 0) {
+        rangeOpt = { suffix: reqEnd };
+      } else if (reqEnd >= 0) {
+        const clampedEnd = cachedTotal > 0 ? Math.min(cachedTotal - 1, reqEnd) : reqEnd;
+        rangeOpt = { offset: start, length: clampedEnd - start + 1 };
+      } else {
+        rangeOpt = { offset: start };
+      }
+
+      let obj = null;
+      try {
+        obj = await env.MEDIA.get(r2Key, { range: rangeOpt });
+      } catch {
+        const head = await env.MEDIA.head(r2Key);
+        if (!head) {
+          setBoundedNotFoundCache(r2Key);
+          return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+        }
+        QBANK_PDF_SIZE_CACHE.set(r2Key, head.size);
+        return new Response("Range Not Satisfiable", {
+          status: 416,
+          headers: { ...CORS_HEADERS, "Content-Range": `bytes */${head.size}` },
+        });
+      }
+      if (!obj) {
+        setBoundedNotFoundCache(r2Key);
+        return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+      }
+      const total = obj.size;
+      QBANK_PDF_SIZE_CACHE.set(r2Key, total);
+      if (start >= total) {
+        return new Response("Range Not Satisfiable", {
+          status: 416,
+          headers: { ...CORS_HEADERS, "Content-Range": `bytes */${total}` },
+        });
+      }
+      const actualOffset = obj.range && typeof obj.range.offset === "number" ? obj.range.offset : start;
+      const actualLen =
+        obj.range && typeof obj.range.length === "number"
+          ? obj.range.length
+          : reqEnd >= 0
+          ? Math.min(total - 1, reqEnd) - actualOffset + 1
+          : total - actualOffset;
+      if (actualLen <= 0) {
+        return new Response("Range Not Satisfiable", {
+          status: 416,
+          headers: { ...CORS_HEADERS, "Content-Range": `bytes */${total}` },
+        });
+      }
+      const actualEnd = actualOffset + actualLen - 1;
       const headers = new Headers(CORS_HEADERS);
       headers.set("Content-Type", "application/pdf");
       headers.set("Accept-Ranges", "bytes");
-      headers.set("Content-Range", `bytes ${start}-${end}/${total}`);
-      headers.set("Content-Length", String(len));
+      headers.set("Content-Range", `bytes ${actualOffset}-${actualEnd}/${total}`);
+      headers.set("Content-Length", String(actualLen));
       headers.set("Cache-Control", "private, max-age=1800");
       return new Response(obj.body, { status: 206, headers });
     }
   }
 
   const obj = await env.MEDIA.get(r2Key);
-  if (!obj) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+  if (!obj) {
+    setBoundedNotFoundCache(r2Key);
+    return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+  }
+  QBANK_PDF_SIZE_CACHE.set(r2Key, obj.size);
   const headers = new Headers(CORS_HEADERS);
   headers.set("Content-Type", "application/pdf");
   headers.set("Accept-Ranges", "bytes");
@@ -2925,31 +3383,77 @@ async function handleMediaRequest(env, request, url) {
    Main Worker Entrypoint
    ========================================================================== */
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
+    const clientIp = getClientIp(request);
+
     try {
       if (request.method === "GET" && url.pathname.startsWith("/r2/")) {
-        return await handleMediaRequest(env, request, url);
+        return await handleMediaRequest(env, request, url, ctx, clientIp);
       }
+
       if (request.method === "GET") {
+        enforceRateLimit(`get_ip:${clientIp}`, 120, 60_000);
         const action = url.searchParams.get("action") || "ping";
-        if (action === "ping") return jsonResponse(await handlePing(env));
+        if (action === "ping") {
+          const cachedPing = await safeEdgeCacheMatch(PING_EDGE_CACHE_URL);
+          if (cachedPing) {
+            const headers = new Headers(cachedPing.headers);
+            for (const [hk, hv] of Object.entries(CORS_HEADERS)) headers.set(hk, hv);
+            return new Response(cachedPing.body, { status: 200, headers });
+          }
+          const pingObj = await handlePing(env);
+          const resp = jsonResponse(pingObj, 200, { "Cache-Control": "public, max-age=30" });
+          safeEdgeCachePut(ctx, PING_EDGE_CACHE_URL, resp.clone());
+          return resp;
+        }
         return jsonResponse({ ok: false, error: "Unsupported GET action" }, 400);
       }
+
       if (request.method !== "POST") {
         return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
       }
 
+      // Origin guard: block unauthorized third-party websites from calling POST APIs
+      const origin = request.headers.get("Origin") || "";
+      if (!isAllowedWebOrigin(origin, env)) {
+        return jsonResponse({ ok: false, error: "Forbidden origin" }, 403);
+      }
+
+      // Outer per-IP POST ceiling (600 req/min supports 60+ students on 1 school Wi-Fi IP while stopping flood bots)
+      enforceRateLimit(`post_ip:${clientIp}`, 600, 60_000);
+
+      // Early Content-Length guard before reading body into RAM
+      const contentLen = Number(request.headers.get("Content-Length") || 0);
+      if (contentLen > 15 * 1024 * 1024) {
+        return jsonResponse({ ok: false, error: "ขนาดข้อมูลคำขอใหญ่เกินกำหนด (สูงสุด 15 MB)" }, 413);
+      }
+
       const raw = await request.text();
-      const body = raw ? JSON.parse(raw) : {};
+      if (raw.length > 15 * 1024 * 1024) {
+        return jsonResponse({ ok: false, error: "ขนาดข้อมูลคำขอใหญ่เกินกำหนด" }, 413);
+      }
+      if (raw.length > 262144 && !raw.includes('"adminUploadImage"')) {
+        return jsonResponse({ ok: false, error: "ขนาดข้อมูลคำขอเกินขีดจำกัดความปลอดภัย (256 KB)" }, 413);
+      }
+
+      let body = {};
+      if (raw) {
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          return jsonResponse({ ok: false, error: "รูปแบบข้อมูล JSON ไม่ถูกต้อง" }, 400);
+        }
+      }
       const action = String(body.action || "");
 
       switch (action) {
         case "ping": return jsonResponse(await handlePing(env));
-        case "authGoogle": return jsonResponse(await handleAuthGoogle(env, body));
+        case "clearCache": return jsonResponse(await handleClearCache(env, body, ctx));
+        case "authGoogle": return jsonResponse(await handleAuthGoogle(env, body, clientIp));
         case "getPortalData": return jsonResponse(await handleGetPortalData(env, body));
         case "saveProfile": return jsonResponse(await handleSaveProfile(env, body));
         case "startExam": return jsonResponse(await handleStartExam(env, body));
@@ -2962,15 +3466,15 @@ export default {
         case "getSolutionImages": return jsonResponse(await handleGetSolutionImages(env, body));
         case "getQBankPdf": return jsonResponse(await handleGetQBankPdf(env, body));
         case "getQuestionMediaImages": return jsonResponse(await handleGetQuestionMediaImages(env, body));
-        case "adminVerifyPin": return jsonResponse(await handleAdminVerifyPin(env, body));
+        case "adminVerifyPin": return jsonResponse(await handleAdminVerifyPin(env, body, clientIp));
         case "adminGetDashboard": return jsonResponse(await handleAdminGetDashboard(env, body));
-        case "adminUpdateSettings": return jsonResponse(await handleAdminUpdateSettings(env, body));
-        case "adminSaveExamSet": return jsonResponse(await handleAdminSaveExamSet(env, body));
-        case "adminAddQuestion": return jsonResponse(await handleAdminAddQuestion(env, body));
+        case "adminUpdateSettings": return jsonResponse(await handleAdminUpdateSettings(env, body, ctx));
+        case "adminSaveExamSet": return jsonResponse(await handleAdminSaveExamSet(env, body, ctx));
+        case "adminAddQuestion": return jsonResponse(await handleAdminAddQuestion(env, body, ctx));
         case "adminGetSetQuestions": return jsonResponse(await handleAdminGetSetQuestions(env, body));
-        case "adminUpdateQuestion": return jsonResponse(await handleAdminUpdateQuestion(env, body));
+        case "adminUpdateQuestion": return jsonResponse(await handleAdminUpdateQuestion(env, body, ctx));
         case "adminReorderQuestions": return jsonResponse(await handleAdminReorderQuestions(env, body));
-        case "adminDeleteQuestion": return jsonResponse(await handleAdminDeleteQuestion(env, body));
+        case "adminDeleteQuestion": return jsonResponse(await handleAdminDeleteQuestion(env, body, ctx));
         case "adminGetSolutionImage": return jsonResponse(await handleAdminGetSolutionImage(env, body));
         case "adminUploadImage": return jsonResponse(await handleAdminUploadImage(env, body));
         case "adminDeleteAttempts": return jsonResponse(await handleAdminDeleteAttempts(env, body));
@@ -2982,7 +3486,9 @@ export default {
         default: return jsonResponse({ ok: false, error: "ไม่พบคำสั่ง API: " + action }, 400);
       }
     } catch (err) {
-      return jsonResponse({ ok: false, error: err && err.message ? err.message : String(err) }, 200);
+      const st = err && err.status === 429 ? 429 : 200;
+      const extra = st === 429 && err.retryAfterSec ? { "Retry-After": String(err.retryAfterSec) } : {};
+      return jsonResponse({ ok: false, error: err && err.message ? err.message : String(err) }, st, extra);
     }
   },
 };

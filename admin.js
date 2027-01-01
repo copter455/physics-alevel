@@ -2185,7 +2185,7 @@
       return;
     }
     if (purpose === "solution") {
-      renderDropzonePreview(dz, "", "ใช้ภาพเฉลยส่วนตัวจาก Drive ID: " + val, "ready");
+      renderDropzonePreview(dz, "", "ใช้ภาพเฉลยส่วนตัวจากระบบ (ID: " + val + ")", "ready");
       return;
     }
     const norm = normalizeClientImageUrl(val);
@@ -2214,7 +2214,7 @@
   async function handleDropzoneImageFile(dz, file) {
     if (!dz || !file) return;
     if (state.admin.needsBackendUpgrade) {
-      showToast("กรุณาอัปเดตโค้ดหลังบ้าน Google Apps Script เป็นเวอร์ชัน 3.14-live-progress ก่อนอัปโหลดรูปภาพ", "warn", 6000);
+      showToast("กรุณาอัปเดตโค้ดหลังบ้านก่อนอัปโหลดรูปภาพ", "warn", 6000);
       return;
     }
 
@@ -2230,7 +2230,7 @@
     try {
       const prepared = await prepareImageFileForUpload(file);
       if (dz.dataset.uploadGen !== myGen) return;
-      renderDropzonePreview(dz, prepared.previewDataUrl, "กำลังอัปโหลดขึ้น Google Drive...", "uploading");
+      renderDropzonePreview(dz, prepared.previewDataUrl, "กำลังอัปโหลดขึ้น Cloudflare R2...", "uploading");
 
       const res = await callApi("adminUploadImage", {
         sessionToken: state.sessionToken,
@@ -2248,7 +2248,7 @@
         renderDropzonePreview(
           dz,
           prepared.previewDataUrl,
-          "อัปโหลดภาพเฉลยส่วนตัวลง Drive สำเร็จ ✓ (ID: " + (res.fileId || "-") + ")",
+          "อัปโหลดภาพเฉลยส่วนตัวลง Cloudflare R2 สำเร็จ ✓ (ID: " + (res.fileId || "-") + ")",
           "ready"
         );
       } else {
@@ -2256,11 +2256,11 @@
         renderDropzonePreview(
           dz,
           prepared.previewDataUrl || res.imageUrl || "",
-          "อัปโหลดขึ้น " + (res.folderName || "Google Drive") + " สำเร็จ ✓",
+          "อัปโหลดขึ้น " + (res.folderName || "Cloudflare R2") + " สำเร็จ ✓",
           "ready"
         );
       }
-      showToast("อัปโหลดรูปภาพลง Google Drive เรียบร้อยแล้ว");
+      showToast("อัปโหลดรูปภาพลงระบบจัดเก็บเรียบร้อยแล้ว");
     } catch (err) {
       if (dz.dataset.uploadGen === myGen) {
         const rawMsg = String((err && err.message) || err || "เกิดข้อผิดพลาด");
@@ -4473,7 +4473,7 @@
     });
     document.getElementById("btn-admin-clear-cache").addEventListener("click", async function () {
       try {
-        const res = await callApi("clearCache", {});
+        const res = await callApi("clearCache", { sessionToken: state.sessionToken });
         showToast(res.message || "ล้างแคชคลังข้อสอบเรียบร้อยแล้ว");
         openAdminDashboard(true);
       } catch (err) {

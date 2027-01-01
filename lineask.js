@@ -851,7 +851,7 @@
         if (hasDriveImg) {
           const imgSlot = document.createElement("div");
           imgSlot.className = "tav-sol-img-slot";
-          imgSlot.innerHTML = '<div class="tav-loading-inline">⏳ กำลังดึงภาพเฉลยจาก Google Drive...</div>';
+          imgSlot.innerHTML = '<div class="tav-loading-inline">⏳ กำลังดึงภาพเฉลยจากระบบ...</div>';
           solSec.appendChild(imgSlot);
 
           bridge
@@ -873,7 +873,7 @@
                 imgSlot.appendChild(img);
               } else {
                 imgSlot.innerHTML =
-                  '<div class="tav-empty-note">ไม่พบข้อมูลภาพเฉลยใน Google Drive</div>';
+                  '<div class="tav-empty-note">ไม่พบข้อมูลภาพเฉลยในระบบจัดเก็บ</div>';
               }
             })
             .catch(function (err) {

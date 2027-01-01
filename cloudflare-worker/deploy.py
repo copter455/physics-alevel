@@ -76,7 +76,7 @@ def main():
         "bindings": [
             {"type": "d1", "name": "DB", "id": D1_DATABASE_ID},
             {"type": "r2_bucket", "name": "MEDIA", "bucket_name": R2_BUCKET_NAME},
-            {"type": "plain_text", "name": "API_VERSION", "text": "4.0.0-cf-d1-r2"},
+            {"type": "plain_text", "name": "API_VERSION", "text": "4.1.0-cf-shield"},
             {
                 "type": "plain_text",
                 "name": "GOOGLE_CLIENT_ID",
