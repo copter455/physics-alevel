@@ -3,7 +3,7 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.140.0",
+  ASSET_VERSION: "3.141.0",
 
   // API หลังบ้านหลัก: Cloudflare Workers + D1 + R2 (เร็วกว่า Apps Script ~10–20x, ไม่ติดลิมิต Google Drive)
   GAS_WEB_APP_URL: "https://physics-alevel-api.chawanon4555.workers.dev",

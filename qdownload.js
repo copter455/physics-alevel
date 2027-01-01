@@ -334,6 +334,25 @@
       sctx.fillStyle = "#ffffff";
       sctx.fillRect(0, 0, partW, sh);
       sctx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      if (
+        item.nm &&
+        Array.isArray(item.nm) &&
+        item.nm.length >= 5 &&
+        Number(item.nm[0]) === Number(reg[0])
+      ) {
+        const rx0 = Math.floor(fullCanvas.width * item.nm[1]) - sx;
+        const ry0 = Math.floor(fullCanvas.height * item.nm[2]) - sy;
+        const rx1 = Math.ceil(fullCanvas.width * item.nm[3]) - sx;
+        const ry1 = Math.ceil(fullCanvas.height * item.nm[4]) - sy;
+        const cx0 = Math.max(0, Math.min(sw, rx0));
+        const cy0 = Math.max(0, Math.min(sh, ry0));
+        const cx1 = Math.max(cx0, Math.min(sw, rx1));
+        const cy1 = Math.max(cy0, Math.min(sh, ry1));
+        if (cx1 > cx0 && cy1 > cy0) {
+          sctx.fillStyle = "#ffffff";
+          sctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+        }
+      }
 
       parts.push(slice);
       if (partW > maxW) maxW = partW;

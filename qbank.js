@@ -220,7 +220,7 @@
     return promise;
   }
 
-  function renderRegionsIntoContainer(containerEl, bookId, regions, token) {
+  function renderRegionsIntoContainer(containerEl, bookId, regions, token, maskRect) {
     if (!containerEl || !regions || !regions.length) return;
     if (containerEl.getAttribute("data-rendered") === "1") return;
     containerEl.setAttribute("data-rendered", "loading");
@@ -267,6 +267,25 @@
           octx.fillStyle = "#ffffff";
           octx.fillRect(0, 0, canvasW, sh);
           octx.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh);
+          if (
+            maskRect &&
+            Array.isArray(maskRect) &&
+            maskRect.length >= 5 &&
+            Number(maskRect[0]) === Number(part.reg[0])
+          ) {
+            const rx0 = Math.floor(full.width * maskRect[1]) - sx;
+            const ry0 = Math.floor(full.height * maskRect[2]) - sy;
+            const rx1 = Math.ceil(full.width * maskRect[3]) - sx;
+            const ry1 = Math.ceil(full.height * maskRect[4]) - sy;
+            const cx0 = Math.max(0, Math.min(sw, rx0));
+            const cy0 = Math.max(0, Math.min(sh, ry0));
+            const cx1 = Math.max(cx0, Math.min(sw, rx1));
+            const cy1 = Math.max(cy0, Math.min(sh, ry1));
+            if (cx1 > cx0 && cy1 > cy0) {
+              octx.fillStyle = "#ffffff";
+              octx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+            }
+          }
           containerEl.appendChild(out);
         });
         containerEl.setAttribute("data-rendered", "1");
@@ -286,7 +305,7 @@
             containerEl.removeAttribute("data-rendered");
             containerEl.classList.add("qbank-canvas-loading");
             containerEl.innerHTML = '<div class="qbank-skeleton">กำลังโหลด...</div>';
-            renderRegionsIntoContainer(containerEl, bookId, regions, token);
+            renderRegionsIntoContainer(containerEl, bookId, regions, token, maskRect);
           });
         }
       });
@@ -928,7 +947,7 @@
     // Render question canvas immediately
     const qWrap = document.getElementById("qbank-cur-q-canvas");
     if (qWrap) {
-      renderRegionsIntoContainer(qWrap, item.b, item.q, token);
+      renderRegionsIntoContainer(qWrap, item.b, item.q, token, item.nm || null);
     }
 
     // Bind solution toggle (รองรับแยกไฟล์เฉลย PDF ในอนาคตผ่าน item.sb)
