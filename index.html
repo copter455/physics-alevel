@@ -40,7 +40,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=3.141.0" />
+  <link rel="stylesheet" href="styles.css?v=3.142.0" />
 </head>
 <body>
 
@@ -52,7 +52,7 @@
       <div class="header-left">
         <div class="brand-lockup">
           <div class="brand-mark brand-mark-avatar">
-            <img src="assets/teacher-avatar.jpg?v=3.141.0" alt="ครูคอปเตอร์ (KC)" class="brand-avatar-img" width="40" height="40" decoding="async" />
+            <img src="assets/teacher-avatar.jpg?v=3.142.0" alt="ครูคอปเตอร์ (KC)" class="brand-avatar-img" width="40" height="40" decoding="async" />
           </div>
           <div class="brand-titles">
             <p class="brand-title">คลังโจทย์ฟิสิกส์ By KC</p>
@@ -999,12 +999,12 @@
         <button id="btn-close-setup" type="button" class="btn btn-secondary btn-sm">ปิด</button>
       </div>
       <p style="font-size: 14px; color: var(--ink-secondary); margin: 0 0 16px 0; line-height: 1.65;">
-        วางลิงก์ <strong>Web App URL (ลงท้ายด้วย <code>/exec</code>)</strong> ที่ได้จากเมนู <em>Deploy &gt; New deployment</em> ใน Google Apps Script เพื่อทดสอบเชื่อมต่อกับฐานข้อมูล Google Sheets บนเครื่องนี้ทันที (และส่งลิงก์ให้ผู้ดูแลอัปเดตลง <code>config.js</code> ถาวรสำหรับนักเรียนทุกคน)
+        วางลิงก์ <strong>Backend API URL</strong> (Cloudflare Worker หรือ Google Apps Script) เพื่อทดสอบเชื่อมต่อกับระบบหลังบ้านบนเครื่องนี้ (และอัปเดตลง <code>config.js</code> ถาวรสำหรับนักเรียนทุกคน)
       </p>
       <form id="form-teacher-setup" style="display: flex; flex-direction: column; gap: 14px;">
         <div class="form-group">
-          <label for="setup-gas-url" class="form-label">Google Apps Script Web App URL (<code>https://script.google.com/macros/s/.../exec</code>)</label>
-          <input id="setup-gas-url" type="url" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+          <label for="setup-gas-url" class="form-label">Backend API URL (Cloudflare Worker หรือ Apps Script)</label>
+          <input id="setup-gas-url" type="url" class="form-input" placeholder="https://physics-alevel-api.chawanon4555.workers.dev" />
         </div>
         <div class="form-group">
           <label for="setup-client-id" class="form-label">Google OAuth Client ID (บังคับสำหรับ Sign in with Google)</label>
@@ -1204,10 +1204,10 @@
   <!-- Toast แจ้งเตือนเวลา 15 นาที / 5 นาที / สถานะระบบ -->
   <div id="toast-container" class="toast-stack" aria-live="assertive"></div>
 
-  <script src="config.js?v=3.141.0"></script>
-  <script src="qdownload.js?v=3.141.0"></script>
-  <script src="qbank.js?v=3.141.0"></script>
-  <script src="lineask.js?v=3.141.0"></script>
-  <script src="app.js?v=3.141.0"></script>
+  <script src="config.js?v=3.142.0"></script>
+  <script src="qdownload.js?v=3.142.0"></script>
+  <script src="qbank.js?v=3.142.0"></script>
+  <script src="lineask.js?v=3.142.0"></script>
+  <script src="app.js?v=3.142.0"></script>
 </body>
 </html>

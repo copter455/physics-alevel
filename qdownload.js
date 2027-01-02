@@ -314,45 +314,31 @@
     for (let i = 0; i < regions.length; i++) {
       const reg = regions[i];
       const fullCanvas = await getScratchQBankPage(ctxObj.getQBankPdfDoc, item.b, reg[0], renderScale, scratchCache);
-      const y0 = Math.max(0, Math.min(1, reg[1]));
-      const y1 = Math.max(y0 + 0.01, Math.min(1, reg[2]));
-      const has2D = reg.length >= 5;
-      const x0 = has2D ? Math.max(0, Math.min(1, reg[3])) : CROP_X_START;
-      const x1 = has2D ? Math.max(x0 + 0.02, Math.min(1, reg[4])) : CROP_X_END;
-
-      const sx = Math.floor(fullCanvas.width * x0);
-      const sw = Math.max(10, Math.floor(fullCanvas.width * (x1 - x0)));
-      const sy = Math.floor(fullCanvas.height * y0);
-      const sh = Math.max(10, Math.floor(fullCanvas.height * (y1 - y0)));
-      const defaultW = Math.max(10, Math.floor(fullCanvas.width * (CROP_X_END - CROP_X_START)));
-      const partW = Math.max(sw, defaultW);
-
-      const slice = document.createElement("canvas");
-      slice.width = partW;
-      slice.height = sh;
-      const sctx = slice.getContext("2d", { alpha: false });
-      sctx.fillStyle = "#ffffff";
-      sctx.fillRect(0, 0, partW, sh);
-      sctx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-      if (
-        item.nm &&
-        Array.isArray(item.nm) &&
-        item.nm.length >= 5 &&
-        Number(item.nm[0]) === Number(reg[0])
-      ) {
-        const rx0 = Math.floor(fullCanvas.width * item.nm[1]) - sx;
-        const ry0 = Math.floor(fullCanvas.height * item.nm[2]) - sy;
-        const rx1 = Math.ceil(fullCanvas.width * item.nm[3]) - sx;
-        const ry1 = Math.ceil(fullCanvas.height * item.nm[4]) - sy;
-        const cx0 = Math.max(0, Math.min(sw, rx0));
-        const cy0 = Math.max(0, Math.min(sh, ry0));
-        const cx1 = Math.max(cx0, Math.min(sw, rx1));
-        const cy1 = Math.max(cy0, Math.min(sh, ry1));
-        if (cx1 > cx0 && cy1 > cy0) {
-          sctx.fillStyle = "#ffffff";
-          sctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
-        }
+      let slice;
+      if (window.QBankModule && typeof window.QBankModule.cropRegionToCanvas === "function") {
+        slice = window.QBankModule.cropRegionToCanvas(fullCanvas, reg, item.nm || null);
+      } else {
+        const y0 = Math.max(0, Math.min(1, reg[1]));
+        const y1 = Math.max(y0 + 0.01, Math.min(1, reg[2]));
+        const has2D = reg.length >= 5;
+        const x0 = has2D ? Math.max(0, Math.min(1, reg[3])) : CROP_X_START;
+        const x1 = has2D ? Math.max(x0 + 0.02, Math.min(1, reg[4])) : CROP_X_END;
+        const sx = Math.floor(fullCanvas.width * x0);
+        const sw = Math.max(10, Math.floor(fullCanvas.width * (x1 - x0)));
+        const sy = Math.floor(fullCanvas.height * y0);
+        const sh = Math.max(10, Math.floor(fullCanvas.height * (y1 - y0)));
+        const defaultW = Math.max(10, Math.floor(fullCanvas.width * (CROP_X_END - CROP_X_START)));
+        const partW = Math.max(sw, defaultW);
+        slice = document.createElement("canvas");
+        slice.width = partW;
+        slice.height = sh;
+        const sctx = slice.getContext("2d", { alpha: false });
+        sctx.fillStyle = "#ffffff";
+        sctx.fillRect(0, 0, partW, sh);
+        sctx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
       }
+      const partW = slice.width;
+      const sh = slice.height;
 
       parts.push(slice);
       if (partW > maxW) maxW = partW;

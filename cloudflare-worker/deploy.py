@@ -6,10 +6,12 @@ Uses multipart upload to attach D1 (DB), R2 (MEDIA), and plain-text vars.
 """
 import json
 import os
-import secrets
+import sys
 import urllib.error
 import urllib.request
 import uuid
+
+sys.dont_write_bytecode = True
 
 ACCOUNT_ID = "e2c6594d24d738aa242e4c2f826eb716"
 SCRIPT_NAME = "physics-alevel-api"

@@ -41,18 +41,8 @@
     formatReadableNumericKey,
     formatDisplayAlternatives,
     loadPastAttemptReview,
+    isApiVersionAtLeast,
   } = bridge;
-
-  function isApiVersionAtLeast(verStr, reqMajor, reqMinor) {
-    const m = String(verStr || "")
-      .trim()
-      .match(/^(\d+)\.(\d+)/);
-    if (!m) return false;
-    const maj = Number(m[1]);
-    const min = Number(m[2]);
-    if (maj !== reqMajor) return maj > reqMajor;
-    return min >= reqMinor;
-  }
 
   function isAttemptScored(a) {
     return Boolean(

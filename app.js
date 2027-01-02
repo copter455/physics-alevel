@@ -4594,10 +4594,6 @@
     return parts[0].padStart(activeSpec.intDigits, "0") + "." + parts[1];
   }
 
-  function normalizeNumberTo6Digits(rawVal) {
-    return normalizeNumericAnswer(rawVal, getNumericFormatSpec("ALEVEL"));
-  }
-
   function formatHumanNumeric(val) {
     const cleaned = String(val || "").replace(/^'/, "").replace(/,/g, "").trim();
     if (!cleaned) return "";
@@ -6389,16 +6385,18 @@
     const out = document.getElementById("setup-ping-result");
     if (!url) {
       out.style.color = "var(--status-danger)";
-      out.textContent = "กรุณาวางลิงก์ Google Apps Script Web App URL ก่อนกดทดสอบ";
+      out.textContent = "กรุณาวางลิงก์ Backend API URL ก่อนกดทดสอบ";
       return;
     }
     out.style.color = "var(--ink-secondary)";
-    out.textContent = "กำลังทดสอบเชื่อมต่อไปยัง Google Sheets...";
+    out.textContent = "กำลังทดสอบเชื่อมต่อไปยังระบบหลังบ้าน...";
     try {
       const res = await callApi("ping", {}, url);
       out.style.color = "var(--status-success)";
       out.textContent =
-        "✓ เชื่อมต่อสำเร็จ! พบคลังข้อสอบใน Google Sheets จำนวน " +
+        "✓ เชื่อมต่อสำเร็จ! (" +
+        (res.apiVersion || "API") +
+        ") พบคลังข้อสอบจำนวน " +
         res.questionBankCount +
         " ข้อ";
     } catch (err) {
@@ -6407,10 +6405,10 @@
       out.innerHTML =
         "✗ เชื่อมต่อไม่สำเร็จ (" +
         escapeHtml(err.message) +
-        ")<br><span style='color:var(--ink-secondary); font-size:12.5px;'>สาเหตุที่พบบ่อย: (1) ตอน Deploy ยังไม่ได้เลือก <strong>ผู้ที่มีสิทธิ์เข้าถึง = ทุกคน (Anyone)</strong> หรือ (2) ลิงก์ไม่ลงท้ายด้วย <code>/exec</code> — " +
+        ")<br><span style='color:var(--ink-secondary); font-size:12.5px;'>กรุณาตรวจสอบว่า URL ถูกต้องและระบบหลังบ้านพร้อมใช้งาน — " +
         "<a href='" +
         testHref +
-        "' target='_blank' rel='noopener' style='color:var(--brand-blue); text-decoration:underline;'>แตะที่นี่เพื่อเปิดดูผลลัพธ์ตรงจาก Apps Script</a></span>";
+        "' target='_blank' rel='noopener' style='color:var(--brand-blue); text-decoration:underline;'>แตะที่นี่เพื่อทดสอบเปิดผลลัพธ์ตรงจาก API</a></span>";
     }
   }
 
@@ -7301,6 +7299,7 @@
     formatDisplayAlternatives: formatDisplayAlternatives,
     loadPastAttemptReview: loadPastAttemptReview,
     startOrResumeExam: startOrResumeExam,
+    isApiVersionAtLeast: isApiVersionAtLeast,
     isDownloadAllowed: function () {
       if (state.isAdmin) return true;
       return !state.systemStatus || state.systemStatus.allowQuestionDownload !== false;

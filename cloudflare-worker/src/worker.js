@@ -143,6 +143,11 @@ function invalidateCatalogCache() {
   catalogCacheState = { expiresAt: 0, bundle: null, inflight: null };
 }
 
+function invalidateAllCatalogCaches(ctx) {
+  invalidateCatalogCache();
+  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+}
+
 async function safeEdgeCacheMatch(cacheUrl) {
   try {
     if (typeof caches !== "undefined" && caches.default) {
@@ -395,6 +400,14 @@ function publicSystemStatus(settings) {
     isOpen: settings.systemOpen,
     allowQuestionDownload: settings.allowQuestionDownload !== false,
     closedMessage: settings.closedMessage,
+  };
+}
+
+function adminSystemStatus(settings) {
+  return {
+    ...publicSystemStatus(settings),
+    adminEmails: settings.adminEmails,
+    hasAdminPasscode: settings.hasAdminPasscode,
   };
 }
 
@@ -810,6 +823,7 @@ async function loadFreshCatalogBundle(env) {
   const setsById = getSetsMap(catalog);
   const qById = {};
   const allowedQuestionImageIds = {};
+  const sourceSheetsSet = new Set(["Questions_Bank"]);
   let questionBankCount = 0;
   let alevelQCount = 0;
   let samanQCount = 0;
@@ -818,6 +832,7 @@ async function loadFreshCatalogBundle(env) {
 
   for (const q of allQs) {
     qById[q.questionId] = q;
+    if (q.sourceSheet) sourceSheetsSet.add(q.sourceSheet);
     if (q.sourceSheet === "Questions_Bank") questionBankCount++;
     const cat = (setsById[q.setId] || {}).category || "";
     if (cat === "ALEVEL") alevelQCount++;
@@ -843,6 +858,7 @@ async function loadFreshCatalogBundle(env) {
     setsById,
     qById,
     allowedQuestionImageIds,
+    availableQuestionSheets: Array.from(sourceSheetsSet),
     questionBankCount,
     examSetsCount: rawSets.length,
     alevelQCount,
@@ -2422,30 +2438,26 @@ async function handleAdminVerifyPin(env, body, clientIp = "unknown") {
 
 async function handleAdminGetDashboard(env, body) {
   const { settings } = await requireAdmin(env, body);
-  const [rawSets, allQs, stuRes, attRes, logRes] = await Promise.all([
-    getAllExamSetsRaw(env),
-    getAllQuestions(env),
+  const [bundle, stuRes, attRes, logRes] = await Promise.all([
+    getCachedCatalogBundle(env),
     env.DB.prepare("SELECT * FROM students_profile").all(),
     env.DB.prepare("SELECT * FROM exam_attempts ORDER BY started_at DESC").all(),
     env.DB.prepare("SELECT * FROM answer_logs ORDER BY submitted_at DESC, seq_no DESC").all(),
   ]);
-  const catalog = buildExamSetsCatalog(rawSets, allQs);
-  const setsById = getSetsMap(catalog);
-  const qById = {};
+  const {
+    allQs,
+    catalog,
+    setsById,
+    qById,
+    availableQuestionSheets: availSheets,
+    alevelQCount,
+    samanQCount,
+    retakeQCount,
+    reviewQCount,
+  } = bundle;
   const qLookup = {};
-  let alevelQCount = 0;
-  let samanQCount = 0;
-  let retakeQCount = 0;
-  let reviewQCount = 0;
-
   for (const q of allQs) {
-    qById[q.questionId] = q;
     const pSet = setsById[q.setId] || {};
-    const cat = pSet.category || "";
-    if (cat === "ALEVEL") alevelQCount++;
-    else if (cat === "SAMAN") samanQCount++;
-    else if (cat === "RETAKE") retakeQCount++;
-    else reviewQCount++;
     qLookup[q.questionId] = {
       setId: q.setId || "",
       setTitle: pSet.title || "",
@@ -2611,19 +2623,10 @@ async function handleAdminGetDashboard(env, body) {
     }
   }
 
-  const sheetRes = await env.DB.prepare("SELECT DISTINCT source_sheet FROM questions").all();
-  const availSheets = Array.from(new Set(["Questions_Bank", ...(sheetRes.results || []).map((x) => String(x.source_sheet || "").trim()).filter(Boolean)]));
-
   return {
     ok: true,
     apiVersion: env.API_VERSION || "4.1.0-cf-shield",
-    systemStatus: {
-      isOpen: settings.systemOpen,
-      allowQuestionDownload: settings.allowQuestionDownload !== false,
-      closedMessage: settings.closedMessage,
-      adminEmails: settings.adminEmails,
-      hasAdminPasscode: settings.hasAdminPasscode,
-    },
+    systemStatus: adminSystemStatus(settings),
     examSets: catalog,
     availableQuestionSheets: availSheets,
     bankSummary: {
@@ -2735,18 +2738,14 @@ async function handleAdminSaveExamSet(env, body, ctx) {
       String(s.sourceSheet || "Questions_Bank"), setId
     ).run();
   }
-  invalidateCatalogCache();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
-  const [bundle, sheetRes] = await Promise.all([
-    getCachedCatalogBundle(env),
-    env.DB.prepare("SELECT DISTINCT source_sheet FROM questions").all(),
-  ]);
+  invalidateAllCatalogCaches(ctx);
+  const bundle = await getCachedCatalogBundle(env);
   return {
     ok: true,
     created,
     setId,
     examSets: bundle.catalog,
-    availableQuestionSheets: Array.from(new Set(["Questions_Bank", ...(sheetRes.results || []).map((x) => String(x.source_sheet || ""))])),
+    availableQuestionSheets: bundle.availableQuestionSheets,
   };
 }
 
@@ -2794,8 +2793,7 @@ async function handleAdminAddQuestion(env, body, ctx) {
     String(qIn.solutionVideoUrl || "").trim(), answerLabelsStr, String(setRow.source_sheet || "Questions_Bank"), nextSortIdx
   ).run();
 
-  invalidateCatalogCache();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  invalidateAllCatalogCaches(ctx);
   const bundle = await getCachedCatalogBundle(env);
   return { ok: true, questionId: newId, setId, questionOrder: nextOrder, examSets: bundle.catalog };
 }
@@ -2861,8 +2859,7 @@ async function handleAdminUpdateQuestion(env, body, ctx) {
     ).run();
   }
 
-  invalidateCatalogCache();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  invalidateAllCatalogCaches(ctx);
   const bundle = await getCachedCatalogBundle(env);
   const srcMeta = bundle.setsById[setId || cur.set_id] || targetSet;
   return {
@@ -2875,7 +2872,7 @@ async function handleAdminUpdateQuestion(env, body, ctx) {
   };
 }
 
-async function handleAdminReorderQuestions(env, body) {
+async function handleAdminReorderQuestions(env, body, ctx) {
   await requireAdmin(env, body);
   const setId = String(body.setId || "").trim();
   const orderedIds = Array.isArray(body.orderedQuestionIds)
@@ -2886,7 +2883,7 @@ async function handleAdminReorderQuestions(env, body) {
     env.DB.prepare("UPDATE questions SET question_order = ? WHERE question_id = ? AND set_id = ?").bind(idx + 1, qid, setId)
   );
   for (let i = 0; i < stmts.length; i += 40) await env.DB.batch(stmts.slice(i, i + 40));
-  invalidateCatalogCache();
+  invalidateAllCatalogCaches(ctx);
   const bundle = await getCachedCatalogBundle(env);
   const setMeta = bundle.setsById[setId];
   return { ok: true, setId, examSets: bundle.catalog, questions: buildAdminSetQuestionsList(bundle.allQs, setMeta, bundle.setsById) };
@@ -2898,8 +2895,7 @@ async function handleAdminDeleteQuestion(env, body, ctx) {
   const questionId = String(body.questionId || "").trim();
   if (!questionId) throw new Error("ไม่พบรหัสข้อสอบ");
   await env.DB.prepare("DELETE FROM questions WHERE question_id = ?").bind(questionId).run();
-  invalidateCatalogCache();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  invalidateAllCatalogCaches(ctx);
   const bundle = await getCachedCatalogBundle(env);
   const setMeta = bundle.setsById[setId] || { setId, sourceSheet: "Questions_Bank", category: "LESSON" };
   return { ok: true, deletedQuestionId: questionId, setId, examSets: bundle.catalog, questions: buildAdminSetQuestionsList(bundle.allQs, setMeta, bundle.setsById) };
@@ -2980,19 +2976,9 @@ async function handleAdminUpdateSettings(env, body, ctx) {
   } else if (body.adminPasscode !== undefined && String(body.adminPasscode).trim() !== "") {
     await upsert("ADMIN_PASSCODE", String(body.adminPasscode).trim(), "รหัส PIN แอดมินเสริม");
   }
-  invalidateCatalogCache();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
+  invalidateAllCatalogCaches(ctx);
   const updated = await getSystemSettings(env);
-  return {
-    ok: true,
-    systemStatus: {
-      isOpen: updated.systemOpen,
-      allowQuestionDownload: updated.allowQuestionDownload !== false,
-      closedMessage: updated.closedMessage,
-      adminEmails: updated.adminEmails,
-      hasAdminPasscode: updated.hasAdminPasscode,
-    },
-  };
+  return { ok: true, systemStatus: adminSystemStatus(updated) };
 }
 
 async function handleClearCache(env, body, ctx) {
@@ -3005,11 +2991,10 @@ async function handleClearCache(env, body, ctx) {
     }
     lastUnauthClearCacheMs = now;
   }
-  invalidateCatalogCache();
+  invalidateAllCatalogCaches(ctx);
   R2_NOT_FOUND_CACHE.clear();
   R2_Q_IMAGE_LRU.clear();
   QBANK_PDF_SIZE_CACHE.clear();
-  safeEdgeCacheDelete(ctx, PING_EDGE_CACHE_URL);
   return { ok: true, message: "ล้างแคชคลังข้อสอบบน Cloudflare เรียบร้อยแล้ว" };
 }
 
@@ -3473,7 +3458,7 @@ export default {
         case "adminAddQuestion": return jsonResponse(await handleAdminAddQuestion(env, body, ctx));
         case "adminGetSetQuestions": return jsonResponse(await handleAdminGetSetQuestions(env, body));
         case "adminUpdateQuestion": return jsonResponse(await handleAdminUpdateQuestion(env, body, ctx));
-        case "adminReorderQuestions": return jsonResponse(await handleAdminReorderQuestions(env, body));
+        case "adminReorderQuestions": return jsonResponse(await handleAdminReorderQuestions(env, body, ctx));
         case "adminDeleteQuestion": return jsonResponse(await handleAdminDeleteQuestion(env, body, ctx));
         case "adminGetSolutionImage": return jsonResponse(await handleAdminGetSolutionImage(env, body));
         case "adminUploadImage": return jsonResponse(await handleAdminUploadImage(env, body));

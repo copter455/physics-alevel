@@ -8,7 +8,6 @@
 
   const PDFJS_WORKER_SRC =
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-  const PAGE_SIZE = 10;
   // ตัดขอบขาวซ้าย-ขวาของหน้า A4 ออกอย่างพอดีเพื่อให้ตัวอักษรใหญ่และอ่านง่ายเต็มจอบนมือถือ/iPad
   const CROP_X_START = 0.065;
   const CROP_X_END = 0.955;
@@ -29,7 +28,6 @@
     currentIndex: 0,
     visitedIds: {},
     openSolutions: {}, // item.id -> true
-    observer: null,
     renderToken: 0,
   };
 
@@ -46,6 +44,9 @@
   }
 
   function escapeHtml(str) {
+    if (window.__PHYSICS_APP_BRIDGE__ && typeof window.__PHYSICS_APP_BRIDGE__.escapeHtml === "function") {
+      return window.__PHYSICS_APP_BRIDGE__.escapeHtml(str == null ? "" : str).replace(/'/g, "&#39;");
+    }
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -220,6 +221,53 @@
     return promise;
   }
 
+  function cropPdfRegionToCanvas(fullCanvas, reg, maskRect) {
+    const y0 = Math.max(0, Math.min(1, reg[1]));
+    const y1 = Math.max(y0 + 0.01, Math.min(1, reg[2]));
+    const has2D = reg.length >= 5;
+    const x0 = has2D ? Math.max(0, Math.min(1, reg[3])) : CROP_X_START;
+    const x1 = has2D ? Math.max(x0 + 0.02, Math.min(1, reg[4])) : CROP_X_END;
+
+    const sx = Math.floor(fullCanvas.width * x0);
+    const sw = Math.max(10, Math.floor(fullCanvas.width * (x1 - x0)));
+    const sy = Math.floor(fullCanvas.height * y0);
+    const sh = Math.max(10, Math.floor(fullCanvas.height * (y1 - y0)));
+
+    // คงความกว้างมาตรฐานของหน้ากระดาษไว้เสมอ เพื่อให้ฟอนต์ของส่วนที่ครอปซ้าย/ขวา (side-by-side)
+    // มีขนาดตัวอักษรเท่ากับบรรทัดบน-ล่างแบบ 1:1 ไม่ขยายใหญ่ผิดสัดส่วน
+    const defaultW = Math.max(10, Math.floor(fullCanvas.width * (CROP_X_END - CROP_X_START)));
+    const canvasW = Math.max(sw, defaultW);
+
+    const out = document.createElement("canvas");
+    out.width = canvasW;
+    out.height = sh;
+    const octx = out.getContext("2d", { alpha: false });
+    octx.fillStyle = "#ffffff";
+    octx.fillRect(0, 0, canvasW, sh);
+    octx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    if (
+      maskRect &&
+      Array.isArray(maskRect) &&
+      maskRect.length >= 5 &&
+      Number(maskRect[0]) === Number(reg[0])
+    ) {
+      const rx0 = Math.floor(fullCanvas.width * maskRect[1]) - sx;
+      const ry0 = Math.floor(fullCanvas.height * maskRect[2]) - sy;
+      const rx1 = Math.ceil(fullCanvas.width * maskRect[3]) - sx;
+      const ry1 = Math.ceil(fullCanvas.height * maskRect[4]) - sy;
+      const cx0 = Math.max(0, Math.min(sw, rx0));
+      const cy0 = Math.max(0, Math.min(sh, ry0));
+      const cx1 = Math.max(cx0, Math.min(sw, rx1));
+      const cy1 = Math.max(cy0, Math.min(sh, ry1));
+      if (cx1 > cx0 && cy1 > cy0) {
+        octx.fillStyle = "#ffffff";
+        octx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+      }
+    }
+    return out;
+  }
+
   function renderRegionsIntoContainer(containerEl, bookId, regions, token, maskRect) {
     if (!containerEl || !regions || !regions.length) return;
     if (containerEl.getAttribute("data-rendered") === "1") return;
@@ -241,51 +289,8 @@
         if (token !== qState.renderToken) return;
         containerEl.innerHTML = "";
         parts.forEach(function (part) {
-          const full = part.fullCanvas;
-          const y0 = Math.max(0, Math.min(1, part.reg[1]));
-          const y1 = Math.max(y0 + 0.01, Math.min(1, part.reg[2]));
-
-          const has2D = part.reg.length >= 5;
-          const x0 = has2D ? Math.max(0, Math.min(1, part.reg[3])) : CROP_X_START;
-          const x1 = has2D ? Math.max(x0 + 0.02, Math.min(1, part.reg[4])) : CROP_X_END;
-
-          const sx = Math.floor(full.width * x0);
-          const sw = Math.max(10, Math.floor(full.width * (x1 - x0)));
-          const sy = Math.floor(full.height * y0);
-          const sh = Math.max(10, Math.floor(full.height * (y1 - y0)));
-
-          // คงความกว้างมาตรฐานของหน้ากระดาษไว้เสมอ เพื่อให้ฟอนต์ของส่วนที่ครอปซ้าย/ขวา (side-by-side)
-          // มีขนาดตัวอักษรเท่ากับบรรทัดบน-ล่างแบบ 1:1 ไม่ขยายใหญ่ผิดสัดส่วน
-          const defaultW = Math.max(10, Math.floor(full.width * (CROP_X_END - CROP_X_START)));
-          const canvasW = Math.max(sw, defaultW);
-
-          const out = document.createElement("canvas");
+          const out = cropPdfRegionToCanvas(part.fullCanvas, part.reg, maskRect);
           out.className = "qbank-region-canvas";
-          out.width = canvasW;
-          out.height = sh;
-          const octx = out.getContext("2d", { alpha: false });
-          octx.fillStyle = "#ffffff";
-          octx.fillRect(0, 0, canvasW, sh);
-          octx.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh);
-          if (
-            maskRect &&
-            Array.isArray(maskRect) &&
-            maskRect.length >= 5 &&
-            Number(maskRect[0]) === Number(part.reg[0])
-          ) {
-            const rx0 = Math.floor(full.width * maskRect[1]) - sx;
-            const ry0 = Math.floor(full.height * maskRect[2]) - sy;
-            const rx1 = Math.ceil(full.width * maskRect[3]) - sx;
-            const ry1 = Math.ceil(full.height * maskRect[4]) - sy;
-            const cx0 = Math.max(0, Math.min(sw, rx0));
-            const cy0 = Math.max(0, Math.min(sh, ry0));
-            const cx1 = Math.max(cx0, Math.min(sw, rx1));
-            const cy1 = Math.max(cy0, Math.min(sh, ry1));
-            if (cx1 > cx0 && cy1 > cy0) {
-              octx.fillStyle = "#ffffff";
-              octx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
-            }
-          }
           containerEl.appendChild(out);
         });
         containerEl.setAttribute("data-rendered", "1");
@@ -377,10 +382,6 @@
         return label.indexOf(q) !== -1;
       });
       if (!chInGrp.length) return;
-
-      const grpTotal = chInGrp.reduce(function (acc, ch) {
-        return acc + ((countMap[ch.no] && countMap[ch.no].count) || 0);
-      }, 0);
 
       html +=
         '<div class="topic-group-section" style="grid-column:1/-1;">' +
@@ -1250,5 +1251,6 @@
     getSummaryText: getSummaryText,
     renderChapterCatalog: renderChapterCatalog,
     openChapter: openChapter,
+    cropRegionToCanvas: cropPdfRegionToCanvas,
   };
 })();
