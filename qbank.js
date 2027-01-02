@@ -422,17 +422,6 @@
           escapeHtml(ch.name) +
           "</div>" +
           '<div class="qbank-ch-foot">' +
-          '<span class="qbank-ch-sol-pill">มีเฉลย ' +
-          Number(meta.solCount || 0).toLocaleString("th-TH") +
-          " ข้อ</span>" +
-          (!isExtra && Number(meta.extraCount || 0) > 0
-            ? '<span class="qbank-ch-extra-pill" title="มีโจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน) ' +
-              Number(meta.extraCount).toLocaleString("th-TH") +
-              ' ข้อ">เสริม ' +
-              Number(meta.extraCount).toLocaleString("th-TH") +
-              " ข้อ</span>"
-            : "") +
-          '<span class="qbank-ch-order-pill">📶 ง่าย→ยาก</span>' +
           '<span class="qbank-ch-cta">เปิดดูโจทย์ →</span>' +
           "</div>" +
           "</button>";
@@ -532,8 +521,6 @@
     qState.visitedIds = {};
     qState.openSolutions = {};
 
-    const searchInp = document.getElementById("qbank-search-input");
-    if (searchInp) searchInp.value = "";
     syncDiffFilterButtons();
     const scopeWrap = document.getElementById("qbank-scope-filter");
     if (scopeWrap) scopeWrap.classList.add("hidden");
@@ -546,7 +533,7 @@
     const titleEl = document.getElementById("qbank-view-title");
     const subEl = document.getElementById("qbank-view-subtitle");
     if (titleEl) titleEl.textContent = getChapterBadge(chInfo) + " • " + chInfo.name;
-    if (subEl) subEl.textContent = "เรียงจากง่ายไปยาก • กำลังโหลดรายการโจทย์และเฉลย...";
+    if (subEl) subEl.textContent = "กำลังโหลดรายการโจทย์...";
 
     const bridge = window.__PHYSICS_APP_BRIDGE__;
     if (bridge && typeof bridge.showView === "function") {
@@ -596,7 +583,7 @@
               }
             } else if (bridge && typeof bridge.showToast === "function") {
               bridge.showToast(
-                "💬 เปิดโจทย์คลังข้อสอบรหัส " + foundItem.id + " เรียบร้อย",
+                "💬 เปิดโจทย์คลังโจทย์ฟิสิกส์รหัส " + foundItem.id + " เรียบร้อย",
                 "info",
                 4500
               );
@@ -675,36 +662,23 @@
     }
     if (qState.currentIndex < 0) qState.currentIndex = 0;
 
-    const solCount = qState.allItems.filter(function (x) {
-      return x.s && x.s.length > 0;
-    }).length;
     const subEl = document.getElementById("qbank-view-subtitle");
     if (subEl) {
+      const chInfo = getChapterInfo(qState.currentChapter);
+      const isExtraChapter = Boolean(chInfo && chInfo.isExtra);
+      const displayCore = isExtraChapter ? 0 : coreTotal;
+      const displayExtra = isExtraChapter ? qState.allItems.length : extraTotal;
       const showingText =
         qState.filteredItems.length !== qState.allItems.length
           ? " • แสดงตามตัวกรอง " + qState.filteredItems.length + " ข้อ"
           : "";
-      if (extraTotal > 0) {
-        subEl.textContent =
-          "เรียงจากง่ายไปยาก • ตามหลักสูตร " +
-          coreTotal +
-          " ข้อ • โจทย์เสริม (ไม่อยู่ในหลักสูตรปัจจุบัน) " +
-          extraTotal +
-          " ข้อ (มีเฉลย " +
-          solCount +
-          " ข้อ)" +
-          showingText +
-          " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
-      } else {
-        subEl.textContent =
-          "เรียงจากง่ายไปยาก • ทั้งหมด " +
-          qState.allItems.length +
-          " ข้อ (มีเฉลย " +
-          solCount +
-          " ข้อ)" +
-          showingText +
-          " • เลือกเลขข้อจากแถบด้านขวาแล้วกด “ดูเฉลยข้อนี้” ได้ทันที";
-      }
+      subEl.textContent =
+        "โจทย์ตามหลักสูตร " +
+        displayCore +
+        " ข้อ และโจทย์นอกหลักสูตร " +
+        displayExtra +
+        " ข้อ" +
+        showingText;
     }
 
     renderCurrentQuestion();
@@ -1086,19 +1060,6 @@
         if (nextCh && nextCh !== qState.currentChapter) {
           openChapter(nextCh);
         }
-      });
-    }
-
-    const searchInp = document.getElementById("qbank-search-input");
-    if (searchInp) {
-      let timer = null;
-      searchInp.addEventListener("input", function () {
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-          qState.searchQuery = searchInp.value || "";
-          qState.currentIndex = 0;
-          applyFiltersAndRender();
-        }, 180);
       });
     }
 

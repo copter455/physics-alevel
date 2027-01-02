@@ -528,7 +528,40 @@
     }, durationMs);
   }
 
+  function triggerSmoothEnter(el, animClass) {
+    if (!el) return;
+    const cls = animClass || "ui-view-enter";
+    if (el._smoothEnterTimer) {
+      clearTimeout(el._smoothEnterTimer);
+      el._smoothEnterTimer = null;
+    }
+    if (el._smoothEnterEndFn) {
+      el.removeEventListener("animationend", el._smoothEnterEndFn);
+      el._smoothEnterEndFn = null;
+    }
+    el.classList.remove("ui-view-enter", "ui-panel-enter", "ui-fade-in");
+    void el.offsetWidth;
+    el.classList.add(cls);
+    const cleanup = function () {
+      el.classList.remove("ui-view-enter", "ui-panel-enter", "ui-fade-in");
+      if (el._smoothEnterTimer) {
+        clearTimeout(el._smoothEnterTimer);
+        el._smoothEnterTimer = null;
+      }
+      if (el._smoothEnterEndFn) {
+        el.removeEventListener("animationend", el._smoothEnterEndFn);
+        el._smoothEnterEndFn = null;
+      }
+    };
+    el._smoothEnterEndFn = cleanup;
+    el.addEventListener("animationend", cleanup, { once: true });
+    el._smoothEnterTimer = setTimeout(cleanup, 360);
+  }
+
   function showView(viewName) {
+    const prevView = state.currentView;
+    const shouldAnimate = !state._hasShownInitialView || viewName !== prevView;
+    state._hasShownInitialView = true;
     state.currentView = viewName;
     setSplashVisible(false);
     if (viewName === "view-auth") {
@@ -572,6 +605,12 @@
       setupBtn.classList.toggle("hidden", !canSeeSetup);
     }
     window.scrollTo({ top: 0, behavior: "instant" });
+    if (shouldAnimate) {
+      triggerSmoothEnter(
+        document.getElementById(viewName),
+        viewName === "view-exam" ? "ui-fade-in" : "ui-view-enter"
+      );
+    }
   }
 
   function openLightbox(src) {
@@ -1810,19 +1849,46 @@
     const hubStage = document.getElementById("portal-hub-stage");
     const detailStage = document.getElementById("portal-detail-stage");
     const statsSection = document.getElementById("portal-stats-section");
+    const nextStageKey = state.portalPillar || "HOME";
+    const prevStageKey = state._lastPortalStageKey;
+    const stageChanged = prevStageKey !== undefined && prevStageKey !== nextStageKey;
+    state._lastPortalStageKey = nextStageKey;
 
     if (!state.portalPillar) {
+      state._lastPortalSubKey = undefined;
       if (hubStage) hubStage.classList.remove("hidden");
       if (statsSection) statsSection.classList.remove("hidden");
       if (detailStage) detailStage.classList.add("hidden");
+      if (stageChanged) {
+        triggerSmoothEnter(hubStage, "ui-panel-enter");
+        triggerSmoothEnter(statsSection, "ui-panel-enter");
+      }
       return;
     }
 
     if (hubStage) hubStage.classList.add("hidden");
     if (statsSection) statsSection.classList.add("hidden");
     if (detailStage) detailStage.classList.remove("hidden");
+    if (stageChanged) {
+      if (prevStageKey === "HOME") {
+        triggerSmoothEnter(detailStage, "ui-panel-enter");
+      } else {
+        triggerSmoothEnter(document.getElementById("catalog-section"), "ui-panel-enter");
+      }
+    }
 
     const pillarId = state.portalPillar;
+    const subKey =
+      nextStageKey +
+      "|" +
+      (state.portalCompMode || "") +
+      "|" +
+      (state.portalCategory || "") +
+      "|" +
+      (state.portalGroupFilter || "");
+    const subChanged =
+      !stageChanged && state._lastPortalSubKey !== undefined && state._lastPortalSubKey !== subKey;
+    state._lastPortalSubKey = subKey;
     const pillarsCfg = (window.APP_CONFIG && window.APP_CONFIG.PORTAL_PILLARS) || {};
     const pMeta = pillarsCfg[pillarId] || {
       kicker: pillarId,
@@ -1865,6 +1931,15 @@
     const hasCompTopicApi = isApiVersionAtLeast(state.apiVersion, 3, 13);
     let filtered = [];
     let compTopicSourceEmpty = false;
+
+    const animateCatalogBodyIfNeeded = function () {
+      if (!subChanged) return;
+      if (compChooserEl && !compChooserEl.classList.contains("hidden")) {
+        triggerSmoothEnter(compChooserEl, "ui-fade-in");
+      } else if (grid && !grid.classList.contains("hidden")) {
+        triggerSmoothEnter(grid, "ui-fade-in");
+      }
+    };
 
     if (pillarId === "QBANK") {
       if (compChooserEl) compChooserEl.classList.add("hidden");
@@ -1909,6 +1984,7 @@
           window.QBankModule.renderChapterCatalog(grid, groupFilter, qStr);
         }
       }
+      animateCatalogBodyIfNeeded();
       return;
     }
 
@@ -2097,6 +2173,7 @@
           grid.classList.add("hidden");
           grid.innerHTML = "";
         }
+        animateCatalogBodyIfNeeded();
         return;
       }
 
@@ -2597,6 +2674,8 @@
         toggleExamSetVisibility(btn.getAttribute("data-toggle-vis-set-id"), btn);
       });
     });
+
+    animateCatalogBodyIfNeeded();
   }
 
   function render20ChaptersMatrix() {
@@ -3612,6 +3691,11 @@
     const q = qs[idx];
     if (!state.exam.visited) state.exam.visited = {};
     state.exam.visited[q.questionId] = true;
+    const prevQId = state.exam._lastRenderedQId;
+    state.exam._lastRenderedQId = q.questionId;
+    if (prevQId && prevQId !== q.questionId) {
+      triggerSmoothEnter(document.querySelector("#view-exam .question-sheet"), "ui-fade-in");
+    }
 
     document.getElementById("q-current-pill").textContent =
       "ข้อที่ " + q.seqNo + " / " + (state.exam.isDemo ? "30 (จำลอง)" : qs.length);
@@ -6674,17 +6758,23 @@
     }
 
     document.getElementById("tab-btn-chapters").addEventListener("click", function () {
+      const chaptersPanel = document.getElementById("tab-panel-chapters");
+      const wasHidden = chaptersPanel.classList.contains("hidden");
       document.getElementById("tab-btn-chapters").classList.add("active");
       document.getElementById("tab-btn-history").classList.remove("active");
-      document.getElementById("tab-panel-chapters").classList.remove("hidden");
+      chaptersPanel.classList.remove("hidden");
       document.getElementById("tab-panel-history").classList.add("hidden");
+      if (wasHidden) triggerSmoothEnter(chaptersPanel, "ui-panel-enter");
     });
 
     document.getElementById("tab-btn-history").addEventListener("click", function () {
+      const historyPanel = document.getElementById("tab-panel-history");
+      const wasHidden = historyPanel.classList.contains("hidden");
       document.getElementById("tab-btn-history").classList.add("active");
       document.getElementById("tab-btn-chapters").classList.remove("active");
-      document.getElementById("tab-panel-history").classList.remove("hidden");
+      historyPanel.classList.remove("hidden");
       document.getElementById("tab-panel-chapters").classList.add("hidden");
+      if (wasHidden) triggerSmoothEnter(historyPanel, "ui-panel-enter");
     });
 
     document.getElementById("active-attempts-list").addEventListener("click", function (ev) {
@@ -7276,6 +7366,7 @@
     attachImageErrorFallback: attachImageErrorFallback,
     showToast: showToast,
     showView: showView,
+    triggerSmoothEnter: triggerSmoothEnter,
     openLightbox: openLightbox,
     getCategoryMeta: getCategoryMeta,
     getExamSetObj: getExamSetObj,

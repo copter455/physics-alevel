@@ -3,7 +3,7 @@
  * หมายเหตุความปลอดภัย: ไฟล์นี้และทั้ง Repository ไม่มีคำตอบที่ถูกและไม่มีรูปเฉลยเก็บไว้อย่างเด็ดขาด
  */
 window.APP_CONFIG = {
-  ASSET_VERSION: "3.143.0",
+  ASSET_VERSION: "3.144.0",
 
   // API หลังบ้านหลัก: Cloudflare Workers + D1 + R2 (เร็วกว่า Apps Script ~10–20x, ไม่ติดลิมิต Google Drive)
   GAS_WEB_APP_URL: "https://physics-alevel-api.chawanon4555.workers.dev",
@@ -45,9 +45,9 @@ window.APP_CONFIG = {
     QBANK: {
       id: "QBANK",
       orderLabel: "03",
-      kicker: "หมวดที่ 3 / 3 • คลังข้อสอบ • เรียงจากง่ายไปยาก",
-      title: "คลังข้อสอบ",
-      subtitle: "รวมโจทย์ฟิสิกส์แยกตามบทเรียน สสวท. ครบ 20 บท + 2 บทเสริม เรียงจากง่ายไปยาก เปิดอ่านโจทย์และกดดูเฉลยละเอียดได้ทันที",
+      kicker: "หมวดที่ 3 / 3 • คลังโจทย์ฟิสิกส์",
+      title: "คลังโจทย์ฟิสิกส์",
+      subtitle: "รวมโจทย์ฟิสิกส์ แยกตามที่อยู่และไม่อยู่ในหลักสูตรปัจจุบัน",
       categories: ["QBANK"],
       defaultSub: "QBANK"
     }

@@ -381,6 +381,7 @@
   }
 
   function switchAdminTab(tabKey) {
+    const prevTab = state.admin.activeTab;
     state.admin.activeTab = tabKey;
     document.querySelectorAll("[data-admin-tab]").forEach(function (btn) {
       const active = btn.getAttribute("data-admin-tab") === tabKey;
@@ -389,7 +390,12 @@
     });
     ["overview", "chapters", "attempts", "students", "sets", "reports", "settings"].forEach(function (k) {
       const panel = document.getElementById("admin-tab-" + k);
-      if (panel) panel.classList.toggle("hidden", k !== tabKey);
+      if (panel) {
+        panel.classList.toggle("hidden", k !== tabKey);
+        if (k === tabKey && prevTab !== tabKey && bridge && typeof bridge.triggerSmoothEnter === "function") {
+          bridge.triggerSmoothEnter(panel, "ui-panel-enter");
+        }
+      }
     });
   }
 

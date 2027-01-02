@@ -4335,7 +4335,7 @@ button, input, select, textarea {
 .qbank-ch-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
   border-top: 1px dashed var(--border-subtle, #e2e8f0);
@@ -6921,4 +6921,111 @@ html.has-saved-session #view-auth {
   background: rgba(217, 119, 6, 0.18);
   color: #fcd34d;
   border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* ==========================================================================
+   Smooth View, Stage, Tab, Modal & Question Transitions (v3.144.0)
+   ========================================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes uiViewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes uiPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes uiFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes uiBackdropFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes uiModalPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ui-view-enter {
+  animation: uiViewEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.ui-panel-enter {
+  animation: uiPanelEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.ui-fade-in {
+  animation: uiFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
+}
+
+.modal-backdrop:not(.hidden) {
+  animation: uiBackdropFadeIn 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop:not(.hidden) > .modal-panel,
+.modal-backdrop:not(.hidden) > .modal-card {
+  animation: uiModalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qbank-question-card {
+  animation: uiPanelEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qbank-solution-box:not(.hidden) {
+  animation: uiPanelEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ui-view-enter,
+  .ui-panel-enter,
+  .ui-fade-in,
+  .modal-backdrop:not(.hidden),
+  .modal-backdrop:not(.hidden) > .modal-panel,
+  .modal-backdrop:not(.hidden) > .modal-card,
+  .qbank-question-card,
+  .qbank-solution-box:not(.hidden) {
+    animation: none !important;
+    will-change: auto !important;
+  }
 }
