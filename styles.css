@@ -5308,40 +5308,40 @@ button, input, select, textarea {
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: hsl(222, 32%, 8%);
-  --bg-surface: hsl(222, 26%, 13%);
-  --bg-subtle: hsl(221, 24%, 18%);
-  --bg-elevated: hsl(222, 25%, 16%);
+  --bg-canvas: #060913;
+  --bg-surface: #0d1527;
+  --bg-subtle: #131e36;
+  --bg-elevated: #10192d;
 
-  --ink-primary: hsl(214, 32%, 93%);
-  --ink-secondary: hsl(215, 22%, 76%);
-  --ink-muted: hsl(215, 16%, 58%);
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #a8b6cc;
+  --ink-muted: #7c8da6;
 
-  --brand-navy: hsl(217, 78%, 54%);
-  --brand-navy-hover: hsl(217, 82%, 47%);
-  --brand-blue: hsl(213, 92%, 65%);
-  --brand-blue-soft: hsla(214, 88%, 58%, 0.16);
-  --brand-ink-accent: hsl(213, 94%, 76%);
+  --brand-navy: hsl(214, 78%, 46%);
+  --brand-navy-hover: hsl(214, 82%, 40%);
+  --brand-blue: #38bdf8;
+  --brand-blue-soft: rgba(56, 189, 248, 0.14);
+  --brand-ink-accent: #7dd3fc;
 
   --status-success: hsl(152, 68%, 54%);
-  --status-success-bg: hsla(152, 68%, 42%, 0.16);
+  --status-success-bg: hsla(152, 68%, 42%, 0.15);
   --status-warn: hsl(38, 95%, 60%);
-  --status-warn-bg: hsla(38, 92%, 48%, 0.16);
+  --status-warn-bg: hsla(38, 92%, 48%, 0.15);
   --status-danger: hsl(0, 84%, 67%);
-  --status-danger-bg: hsla(0, 74%, 52%, 0.16);
+  --status-danger-bg: hsla(0, 74%, 52%, 0.15);
 
-  --border-subtle: hsl(220, 22%, 23%);
-  --border-strong: hsl(220, 20%, 33%);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.24);
 
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.78);
 }
 
 /* Header, Exam Topbar & Score Hero */
 [data-theme="dark"] .site-header {
-  background: rgba(14, 19, 30, 0.90);
-  border-bottom-color: var(--border-subtle);
+  background: rgba(6, 9, 19, 0.86);
+  border-bottom-color: rgba(30, 41, 59, 0.72);
 }
 [data-theme="dark"] .btn-theme-toggle {
   background: var(--bg-subtle);
@@ -5349,25 +5349,31 @@ button, input, select, textarea {
   border-color: var(--border-strong);
 }
 [data-theme="dark"] .btn-theme-toggle:hover:not(:disabled) {
-  background: hsl(221, 24%, 23%);
+  background: #1a2744;
 }
 [data-theme="dark"] .btn-teacher-portfolio {
-  background: rgba(59, 130, 246, 0.16);
-  color: #93c5fd;
-  border-color: rgba(96, 165, 250, 0.38);
+  background: rgba(14, 165, 233, 0.14);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.36);
 }
 [data-theme="dark"] .btn-teacher-portfolio:hover {
-  background: rgba(59, 130, 246, 0.28);
-  border-color: rgba(96, 165, 250, 0.58);
-  color: #dbeafe;
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(56, 189, 248, 0.58);
+  color: #f0f9ff;
 }
 [data-theme="dark"] .exam-topbar {
-  background: linear-gradient(135deg, #111c33 0%, #192b4d 100%);
-  border-bottom: 1px solid #2b3f66;
+  background: linear-gradient(135deg, #070c18 0%, #0e182e 100%);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
 }
 [data-theme="dark"] .score-hero {
-  background: linear-gradient(135deg, #111c33 0%, #192b4d 100%);
-  border: 1px solid #2b3f66;
+  background: linear-gradient(135deg, #091020 0%, #0f1c36 100%);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+[data-theme="dark"] .modal-backdrop {
+  background: rgba(2, 4, 10, 0.78);
+}
+[data-theme="dark"] .modal-panel {
+  border: 1px solid var(--border-subtle);
 }
 
 /* Crisp light-blue accent text where light mode used --brand-navy */
@@ -5421,12 +5427,12 @@ button, input, select, textarea {
   color: var(--brand-ink-accent);
 }
 [data-theme="dark"] .choice-check-tag {
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(6, 9, 19, 0.76);
   color: var(--ink-primary);
 }
 [data-theme="dark"] .numeric-answer-panel.is-locked .digit-cell,
 [data-theme="dark"] .numeric-answer-panel.is-locked .form-input {
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(6, 9, 19, 0.62);
   color: var(--ink-secondary);
 }
 [data-theme="dark"] .admin-table tr:hover td {
@@ -5475,7 +5481,7 @@ button, input, select, textarea {
   color: #bae6fd;
 }
 [data-theme="dark"] .exam-sort-btn {
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(6, 9, 19, 0.62);
   border-color: hsla(194, 78%, 55%, 0.38);
   color: #bae6fd;
 }
@@ -5508,12 +5514,12 @@ button, input, select, textarea {
 
 /* Portal 3 Pillars & Exam Set Cards */
 [data-theme="dark"] .pillar-num-badge {
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(6, 9, 19, 0.76);
   border-color: var(--border-strong);
   color: var(--ink-primary);
 }
 [data-theme="dark"] .pillar-card.pillar-review {
-  background: linear-gradient(180deg, hsla(172, 68%, 40%, 0.18) 0%, var(--bg-surface) 48%);
+  background: linear-gradient(180deg, hsla(172, 68%, 40%, 0.13) 0%, var(--bg-surface) 48%);
 }
 [data-theme="dark"] .pillar-card.pillar-review:hover {
   border-color: hsl(172, 65%, 48%);
@@ -5530,7 +5536,10 @@ button, input, select, textarea {
   border-left-color: hsl(172, 68%, 48%);
 }
 [data-theme="dark"] .pillar-card.pillar-competition {
-  background: linear-gradient(180deg, hsla(216, 84%, 54%, 0.18) 0%, var(--bg-surface) 48%);
+  background: linear-gradient(180deg, hsla(216, 84%, 54%, 0.13) 0%, var(--bg-surface) 48%);
+}
+[data-theme="dark"] .pillar-card.pillar-competition:hover {
+  border-color: rgba(56, 189, 248, 0.45);
 }
 [data-theme="dark"] .pillar-competition .pillar-icon-box {
   background: hsla(216, 84%, 56%, 0.22);
@@ -5544,7 +5553,7 @@ button, input, select, textarea {
   border-left-color: hsl(216, 86%, 60%);
 }
 [data-theme="dark"] .pillar-card.pillar-qbank {
-  background: linear-gradient(180deg, hsla(268, 76%, 58%, 0.18) 0%, var(--bg-surface) 48%);
+  background: linear-gradient(180deg, hsla(268, 76%, 58%, 0.13) 0%, var(--bg-surface) 48%);
 }
 [data-theme="dark"] .pillar-qbank .pillar-icon-box {
   background: hsla(268, 76%, 58%, 0.22);
@@ -5636,7 +5645,7 @@ button, input, select, textarea {
   color: #93c5fd;
 }
 [data-theme="dark"] .qbank-skeleton {
-  background: linear-gradient(90deg, #1b2436 25%, #243047 50%, #1b2436 75%);
+  background: linear-gradient(90deg, #0d1527 25%, #16223d 50%, #0d1527 75%);
   background-size: 200% 100%;
   color: var(--ink-muted);
 }
@@ -5755,7 +5764,7 @@ button, input, select, textarea {
   color: #86efac;
 }
 [data-theme="dark"] .qdl-security-banner code {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(6, 9, 19, 0.68);
   color: #d1fae5;
 }
 [data-theme="dark"] .qdl-option-card {
@@ -6854,18 +6863,18 @@ html.has-saved-session #view-auth {
 
 /* Dark Mode Overrides for QBank IPST 2560 Split */
 [data-theme="dark"] .qbank-scope-filter {
-  background: rgba(15, 23, 42, 0.65);
-  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(6, 9, 19, 0.72);
+  border-color: rgba(148, 163, 184, 0.18);
 }
 [data-theme="dark"] .qbank-scope-btn {
   color: #cbd5e1;
 }
 [data-theme="dark"] .qbank-scope-btn:hover {
-  background: rgba(51, 65, 85, 0.75);
+  background: rgba(30, 41, 59, 0.68);
   color: #f8fafc;
 }
 [data-theme="dark"] .qbank-scope-btn.active {
-  background: #334155;
+  background: #1e293b;
   color: #f8fafc;
 }
 [data-theme="dark"] .qbank-scope-btn.is-core.active {
