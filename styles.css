@@ -6924,7 +6924,7 @@ html.has-saved-session #view-auth {
 }
 
 /* ==========================================================================
-   Smooth View, Stage, Tab, Modal & Question Transitions (v3.144.0)
+   Smooth Crossfade & Lift Page Transitions (850ms) & UI Motion (v3.145.0)
    ========================================================================== */
 html {
   scroll-behavior: smooth;
@@ -6933,7 +6933,7 @@ html {
 @keyframes uiViewEnter {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(24px) scale(0.992);
   }
   100% {
     opacity: 1;
@@ -6941,10 +6941,21 @@ html {
   }
 }
 
+@keyframes uiViewExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.99);
+  }
+}
+
 @keyframes uiPanelEnter {
   0% {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(14px);
   }
   100% {
     opacity: 1;
@@ -6973,7 +6984,7 @@ html {
 @keyframes uiModalPopIn {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.975);
+    transform: translateY(12px) scale(0.975);
   }
   100% {
     opacity: 1;
@@ -6982,35 +6993,52 @@ html {
 }
 
 .ui-view-enter {
-  animation: uiViewEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  position: relative;
+  z-index: 20;
+  animation: uiViewEnter 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+.ui-view-fade-enter {
+  position: relative;
+  z-index: 20;
+  animation: uiFadeIn 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity;
+}
+
+.ui-view-leaving {
+  position: fixed !important;
+  z-index: 15;
+  pointer-events: none !important;
+  animation: uiViewExit 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: opacity, transform;
 }
 
 .ui-panel-enter {
-  animation: uiPanelEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiPanelEnter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: opacity, transform;
 }
 
 .ui-fade-in {
-  animation: uiFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiFadeIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: opacity;
 }
 
 .modal-backdrop:not(.hidden) {
-  animation: uiBackdropFadeIn 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiBackdropFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .modal-backdrop:not(.hidden) > .modal-panel,
 .modal-backdrop:not(.hidden) > .modal-card {
-  animation: uiModalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiModalPopIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .qbank-question-card {
-  animation: uiPanelEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiPanelEnter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .qbank-solution-box:not(.hidden) {
-  animation: uiPanelEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uiPanelEnter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7018,6 +7046,8 @@ html {
     scroll-behavior: auto;
   }
   .ui-view-enter,
+  .ui-view-fade-enter,
+  .ui-view-leaving,
   .ui-panel-enter,
   .ui-fade-in,
   .modal-backdrop:not(.hidden),

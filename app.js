@@ -528,9 +528,65 @@
     }, durationMs);
   }
 
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function cancelSmoothLeave(el, shouldHide) {
+    if (!el) return;
+    if (el._smoothLeaveTimer) {
+      clearTimeout(el._smoothLeaveTimer);
+      el._smoothLeaveTimer = null;
+    }
+    if (el._smoothLeaveEndFn) {
+      el.removeEventListener("animationend", el._smoothLeaveEndFn);
+      el._smoothLeaveEndFn = null;
+    }
+    el.classList.remove("ui-view-leaving");
+    el.style.top = "";
+    el.style.left = "";
+    el.style.width = "";
+    el.style.margin = "";
+    if (shouldHide) {
+      el.classList.add("hidden");
+    }
+  }
+
+  function triggerSmoothLeave(el) {
+    if (!el) return;
+    if (el.classList.contains("hidden") || prefersReducedMotion()) {
+      cancelSmoothLeave(el, true);
+      return;
+    }
+    cancelSmoothLeave(el, false);
+    const rect = el.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("ui-view-enter", "ui-view-fade-enter", "ui-panel-enter", "ui-fade-in");
+    el.style.top = rect.top + "px";
+    el.style.left = rect.left + "px";
+    el.style.width = rect.width + "px";
+    el.style.margin = "0";
+    void el.offsetWidth;
+    el.classList.add("ui-view-leaving");
+    const finishLeave = function () {
+      cancelSmoothLeave(el, true);
+    };
+    el._smoothLeaveEndFn = finishLeave;
+    el.addEventListener("animationend", finishLeave, { once: true });
+    el._smoothLeaveTimer = setTimeout(finishLeave, 560);
+  }
+
   function triggerSmoothEnter(el, animClass) {
     if (!el) return;
     const cls = animClass || "ui-view-enter";
+    cancelSmoothLeave(el, false);
     if (el._smoothEnterTimer) {
       clearTimeout(el._smoothEnterTimer);
       el._smoothEnterTimer = null;
@@ -539,11 +595,13 @@
       el.removeEventListener("animationend", el._smoothEnterEndFn);
       el._smoothEnterEndFn = null;
     }
-    el.classList.remove("ui-view-enter", "ui-panel-enter", "ui-fade-in");
+    el.classList.remove("ui-view-enter", "ui-view-fade-enter", "ui-panel-enter", "ui-fade-in");
+    if (prefersReducedMotion()) return;
     void el.offsetWidth;
     el.classList.add(cls);
+    const fallbackMs = cls === "ui-view-enter" || cls === "ui-view-fade-enter" ? 960 : 640;
     const cleanup = function () {
-      el.classList.remove("ui-view-enter", "ui-panel-enter", "ui-fade-in");
+      el.classList.remove("ui-view-enter", "ui-view-fade-enter", "ui-panel-enter", "ui-fade-in");
       if (el._smoothEnterTimer) {
         clearTimeout(el._smoothEnterTimer);
         el._smoothEnterTimer = null;
@@ -555,12 +613,13 @@
     };
     el._smoothEnterEndFn = cleanup;
     el.addEventListener("animationend", cleanup, { once: true });
-    el._smoothEnterTimer = setTimeout(cleanup, 360);
+    el._smoothEnterTimer = setTimeout(cleanup, fallbackMs);
   }
 
   function showView(viewName) {
     const prevView = state.currentView;
-    const shouldAnimate = !state._hasShownInitialView || viewName !== prevView;
+    const hadInitialView = Boolean(state._hasShownInitialView);
+    const shouldAnimate = !hadInitialView || viewName !== prevView;
     state._hasShownInitialView = true;
     state.currentView = viewName;
     setSplashVisible(false);
@@ -569,10 +628,28 @@
     }
     const siteHeader = document.getElementById("site-header");
     const views = ["view-auth", "view-profile", "view-portal", "view-qbank", "view-exam", "view-review", "view-admin"];
+    const prevEl = prevView && prevView !== viewName ? document.getElementById(prevView) : null;
+    const nextEl = document.getElementById(viewName);
+
     views.forEach(function (id) {
       const el = document.getElementById(id);
-      if (el) el.classList.toggle("hidden", id !== viewName);
+      if (el && id !== viewName && id !== prevView) {
+        cancelSmoothLeave(el, true);
+      }
     });
+
+    if (prevEl) {
+      if (shouldAnimate && hadInitialView && !prevEl.classList.contains("hidden")) {
+        triggerSmoothLeave(prevEl);
+      } else {
+        cancelSmoothLeave(prevEl, true);
+      }
+    }
+
+    if (nextEl) {
+      cancelSmoothLeave(nextEl, false);
+      nextEl.classList.remove("hidden");
+    }
 
     if (siteHeader) {
       siteHeader.classList.toggle("hidden", viewName === "view-exam");
@@ -605,11 +682,13 @@
       setupBtn.classList.toggle("hidden", !canSeeSetup);
     }
     window.scrollTo({ top: 0, behavior: "instant" });
-    if (shouldAnimate) {
-      triggerSmoothEnter(
-        document.getElementById(viewName),
-        viewName === "view-exam" ? "ui-fade-in" : "ui-view-enter"
-      );
+    if (shouldAnimate && nextEl) {
+      if (viewName === "view-exam") {
+        triggerSmoothEnter(nextEl, "ui-view-fade-enter");
+        triggerSmoothEnter(nextEl.querySelector(".exam-workspace"), "ui-view-enter");
+      } else {
+        triggerSmoothEnter(nextEl, "ui-view-enter");
+      }
     }
   }
 
@@ -1856,24 +1935,50 @@
 
     if (!state.portalPillar) {
       state._lastPortalSubKey = undefined;
-      if (hubStage) hubStage.classList.remove("hidden");
-      if (statsSection) statsSection.classList.remove("hidden");
-      if (detailStage) detailStage.classList.add("hidden");
       if (stageChanged) {
-        triggerSmoothEnter(hubStage, "ui-panel-enter");
-        triggerSmoothEnter(statsSection, "ui-panel-enter");
+        triggerSmoothLeave(detailStage);
+        if (hubStage) {
+          cancelSmoothLeave(hubStage, false);
+          hubStage.classList.remove("hidden");
+        }
+        if (statsSection) {
+          cancelSmoothLeave(statsSection, false);
+          statsSection.classList.remove("hidden");
+        }
+        window.scrollTo({ top: 0, behavior: "instant" });
+        triggerSmoothEnter(hubStage, "ui-view-enter");
+        triggerSmoothEnter(statsSection, "ui-view-enter");
+      } else {
+        cancelSmoothLeave(detailStage, true);
+        if (hubStage) hubStage.classList.remove("hidden");
+        if (statsSection) statsSection.classList.remove("hidden");
       }
       return;
     }
 
-    if (hubStage) hubStage.classList.add("hidden");
-    if (statsSection) statsSection.classList.add("hidden");
-    if (detailStage) detailStage.classList.remove("hidden");
-    if (stageChanged) {
-      if (prevStageKey === "HOME") {
-        triggerSmoothEnter(detailStage, "ui-panel-enter");
-      } else {
-        triggerSmoothEnter(document.getElementById("catalog-section"), "ui-panel-enter");
+    if (stageChanged && prevStageKey === "HOME") {
+      triggerSmoothLeave(hubStage);
+      triggerSmoothLeave(statsSection);
+      if (detailStage) {
+        cancelSmoothLeave(detailStage, false);
+        detailStage.classList.remove("hidden");
+      }
+      window.scrollTo({ top: 0, behavior: "instant" });
+      triggerSmoothEnter(detailStage, "ui-view-enter");
+    } else if (stageChanged) {
+      cancelSmoothLeave(hubStage, true);
+      cancelSmoothLeave(statsSection, true);
+      if (detailStage) {
+        cancelSmoothLeave(detailStage, false);
+        detailStage.classList.remove("hidden");
+      }
+      triggerSmoothEnter(document.getElementById("catalog-section"), "ui-view-enter");
+    } else {
+      cancelSmoothLeave(hubStage, true);
+      cancelSmoothLeave(statsSection, true);
+      if (detailStage) {
+        cancelSmoothLeave(detailStage, false);
+        detailStage.classList.remove("hidden");
       }
     }
 
